@@ -9,7 +9,7 @@ direction = "ltr"
 
 [kit]
 name = "starter"
-version = "^0.1"
+version = "^0.2"
 
 [site]
 base_path = "/my-project/"
@@ -111,7 +111,7 @@ de = "Statische Seiten"
 
 [markdown]
 extensions = ["tables", "strikethrough", "task_lists", "footnotes"]
-math = "mathml"
+math = "katex"
 
 [markdown.tables]
 scroll_message = "starter-table-scroll"

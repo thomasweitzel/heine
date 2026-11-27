@@ -72,6 +72,12 @@ Give each post a different position. Heine creates a Series index and listing;
 the article template shows links between neighboring posts. See the
 [Series guide](https://heine.rs/docs/series/) for the full configuration.
 
+## Add math
+
+Math rendering is off by default. Follow the
+[math guide](https://heine.rs/docs/math/) to enable it and add the required
+stylesheet and fonts.
+
 ## Publish
 
 Set `[site] origin` in `heine.toml` to your real HTTPS origin so Heine can

@@ -1,14 +1,13 @@
 //! Markdown is a content transformation rather than a template concern.
 //!
 //! Templates may invoke the `markdown` filter, while content loading uses the
-//! same renderer to validate MathML input with its original source available.
+//! same renderer to validate math input with its original source available.
 
 use std::{collections::BTreeMap, ops::Range, path::Path, sync::Arc};
 
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use miette::{Diagnostic, NamedSource, SourceSpan};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
-use pulldown_latex::config::DisplayMode;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
@@ -614,9 +613,9 @@ pub(crate) fn analyze_segmented_source(
 
 pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError) -> SourceError {
     let (kind, label, help, span) = match &error {
-        RenderError::Math { span, .. } => (
+        RenderError::Math { span, message, .. } => (
             "math",
-            "invalid TeX here".into(),
+            message.clone(),
             "correct the TeX expression or set markdown.math = \"off\"".into(),
             span.clone(),
         ),
@@ -869,11 +868,11 @@ pub(super) fn validate_event(
     links: TransformLinks<'_>,
 ) -> Result<(), RenderError> {
     match event {
-        Event::InlineMath(tex) if links.math == MathMode::Mathml => {
-            validate_math(tex, "inline", span)?;
+        Event::InlineMath(tex) if matches!(links.math, MathMode::Katex | MathMode::Mathml) => {
+            validate_math(tex, false, "inline", span)?;
         }
-        Event::DisplayMath(tex) if links.math == MathMode::Mathml => {
-            validate_math(tex, "display", span)?;
+        Event::DisplayMath(tex) if matches!(links.math, MathMode::Katex | MathMode::Mathml) => {
+            validate_math(tex, true, "display", span)?;
         }
         Event::Start(Tag::Link { dest_url, .. }) => {
             resolve_link_destination(dest_url, span, links.assets, links.pages)?;
@@ -1051,14 +1050,18 @@ pub(super) fn transform_event(
                 .collect(),
         })),
         Event::InlineMath(tex) => match links.math {
-            MathMode::Mathml => render_math(&tex, DisplayMode::Inline, "inline", span)
-                .map(|mathml| Event::InlineHtml(mathml.into())),
+            MathMode::Katex | MathMode::Mathml => {
+                render_math(&tex, false, links.math, "inline", span)
+                    .map(|html| Event::InlineHtml(html.into()))
+            }
             MathMode::Tex => Ok(Event::Text(format!("${tex}$").into())),
             MathMode::Off => Ok(Event::Text(format!("${tex}$").into())),
         },
         Event::DisplayMath(tex) => match links.math {
-            MathMode::Mathml => render_math(&tex, DisplayMode::Block, "display", span)
-                .map(|mathml| Event::Html(mathml.into())),
+            MathMode::Katex | MathMode::Mathml => {
+                render_math(&tex, true, links.math, "display", span)
+                    .map(|html| Event::Html(html.into()))
+            }
             MathMode::Tex => Ok(Event::Text(format!("$${tex}$$").into())),
             MathMode::Off => Ok(Event::Text(format!("$${tex}$$").into())),
         },

@@ -100,7 +100,7 @@ fields use the following defaults.
 | `sitemap.include_pagers`                          | boolean              | `true`                                | Only `false`; requires `[sitemap]`                                                                                                                                         | Excludes derived pager pages while retaining each listing's first page                                 |
 | `markdown.extensions`                             | array of strings     | `[]`                                  | Unique subset of `"tables"`, `"strikethrough"`, `"task_lists"`, `"footnotes"`                                                                                              | Enables Markdown extensions                                                                            |
 | `markdown.tables.scroll_message`                  | string               | absent                                | Non-empty Fluent message identifier; enables responsive Markdown-table regions and requires `markdown.extensions` to include `"tables"`                                    | Localized accessible name for scrollable Markdown-table regions                                        |
-| `markdown.math`                                   | string               | `"off"`                               | `"off"`, `"mathml"`, `"tex"`                                                                                                                                               | Selects ordinary Markdown, build-time MathML, or escaped TeX passthrough                               |
+| `markdown.math`                                   | string               | `"off"`                               | `"off"`, `"katex"`, `"mathml"`, `"tex"`                                                                                                                                    | Selects ordinary Markdown, KaTeX HTML and MathML, native MathML, or escaped TeX passthrough            |
 | `markdown.margin_footnotes.marker_message`        | string               | absent                                | Non-empty Fluent message identifier; Heine supplies `$number` when formatting it; requires at least one effective page or directory footnote setting                       | Localized accessible name for margin-footnote controls                                                 |
 | `markdown.highlighting.stylesheet`                | string               | absent                                | Safe site-output-relative path ending in `.css`; cannot use [`__heine/`](glossary.md#heine)                                                                                | Generated class-based syntax stylesheet                                                                |
 | `markdown.highlighting.missing_language`          | string               | `"error"`                             | `"error"`, `"plain"`                                                                                                                                                       | Unknown explicitly named fenced-language policy; unlabelled and indented blocks use plain highlighting |
@@ -513,9 +513,16 @@ The following boundaries are part of the current contract:
 syntax-highlighting behavior described in the [`heine.toml`](#heinetoml)
 table. They do not add a general client-side JavaScript or CSS pipeline.
 
-With `math = "mathml"`, group a root index that contains more than one term:
-write `\sqrt[{n+1}]{x}` instead of `\sqrt[n+1]{x}`. The current TeX parser can
-place part of an ungrouped index outside the root without reporting an error.
+With `math = "katex"`, the site must link matching KaTeX CSS and supply its
+fonts. `math = "mathml"` emits MathML for native browser rendering; the site
+may supply a math font. Both modes use the same TeX parser. The commands
+`\href`, `\url`, `\includegraphics`, `\htmlClass`,
+`\htmlId`, `\htmlStyle`, and `\htmlData` are unavailable and produce a build
+diagnostic. Macro definitions do not persist between expressions, and each
+expression permits at most 100 macro expansions. Deep nesting can terminate
+the process through a stack overflow instead of producing a diagnostic.
+Attribute order in the generated math markup can vary across builds. See the
+[math guide](math.md) for setup and examples.
 
 ## Renderer adapters
 

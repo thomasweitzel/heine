@@ -623,6 +623,10 @@ fn assert_authored_pages_and_legal_output(output: &Path) {
         "{attributions}"
     );
     assert!(
+        attributions.contains("KaTeX_Main-Regular.woff2"),
+        "{attributions}"
+    );
+    assert!(
         attributions.contains("STIXTwoMath-Regular.woff2"),
         "{attributions}"
     );
@@ -677,7 +681,7 @@ fn assert_authored_pages_and_legal_output(output: &Path) {
     );
     assert!(post.contains("<table>"), "{post}");
     assert!(post.contains("class=\"footnote-reference\""), "{post}");
-    assert!(post.contains("<math display=\"inline\">"), "{post}");
+    assert!(post.contains("class=\"katex\""), "{post}");
     assert!(post.contains("class=\"table-of-contents\""), "{post}");
     assert!(
         output
@@ -802,6 +806,69 @@ fn assert_draft_preview(root: &Path, output: &Path) {
 
 #[test]
 fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
+    use std::cell::Cell;
+
+    use html5ever::tokenizer::{
+        BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
+    };
+
+    #[derive(Default)]
+    struct MathInProse {
+        div_depth: Cell<usize>,
+        prose_depth: Cell<Option<usize>>,
+        katex_parent: Cell<bool>,
+        found: Cell<bool>,
+    }
+
+    impl TokenSink for MathInProse {
+        type Handle = ();
+
+        fn process_token(&self, token: Token, _: u64) -> TokenSinkResult<()> {
+            if let Token::TagToken(tag) = token {
+                let name: &str = tag.name.as_ref();
+                if tag.kind == TagKind::StartTag && name == "div" {
+                    let depth = self.div_depth.get() + 1;
+                    self.div_depth.set(depth);
+                    if self.prose_depth.get().is_none()
+                        && tag.attrs.iter().any(|attr| {
+                            &*attr.name.local == "class"
+                                && attr
+                                    .value
+                                    .split_ascii_whitespace()
+                                    .any(|class| class == "prose")
+                        })
+                    {
+                        self.prose_depth.set(Some(depth));
+                    }
+                } else if tag.kind == TagKind::EndTag && name == "div" {
+                    let depth = self.div_depth.get();
+                    if self.prose_depth.get() == Some(depth) {
+                        self.prose_depth.set(None);
+                    }
+                    self.div_depth.set(depth.saturating_sub(1));
+                }
+                if tag.kind == TagKind::StartTag && name == "math" {
+                    self.found.set(
+                        self.found.get()
+                            || (self.prose_depth.get().is_some() && self.katex_parent.get()),
+                    );
+                }
+                self.katex_parent.set(
+                    tag.kind == TagKind::StartTag
+                        && name == "span"
+                        && tag.attrs.iter().any(|attr| {
+                            &*attr.name.local == "class"
+                                && attr
+                                    .value
+                                    .split_ascii_whitespace()
+                                    .any(|class| class == "katex")
+                        }),
+                );
+            }
+            TokenSinkResult::Continue
+        }
+    }
+
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("starter-site");
     let kit = source.join("kits/starter");
     let temporary = TestDirectory::new();
@@ -836,6 +903,46 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
     let reading_index = fs::read_to_string(output.join("de/lesen/index.html"))
         .expect("reference-site reading index");
     assert_reading_publications(&reading_index);
+
+    let config_path = root.join("heine.toml");
+    let config = fs::read_to_string(&config_path).expect("reference-site configuration");
+    fs::write(
+        &config_path,
+        config.replace("math = \"katex\"", "math = \"mathml\""),
+    )
+    .expect("switch math mode");
+    build_at(root, BuildMode::Full).expect("reference site builds with MathML");
+    let post = fs::read_to_string(output.join("blog/mathml-audio/index.html")).expect("math post");
+    let tokenizer = Tokenizer::new(MathInProse::default(), TokenizerOpts::default());
+    let queue = BufferQueue::default();
+    queue.push_back(post.clone().into());
+    let _ = tokenizer.feed(&queue);
+    tokenizer.end();
+    assert!(
+        tokenizer.sink.found.get(),
+        "MathML must be inside a KaTeX wrapper in prose"
+    );
+    assert!(!post.contains("katex-html"), "{post}");
+    assert!(post.contains("assets/katex/katex.css"), "{post}");
+    let stylesheet =
+        fs::read_to_string(output.join("assets/css/styles.v2.css")).expect("starter stylesheet");
+    assert!(
+        stylesheet.contains(".prose .katex > math {\n    font-family: \"STIX Two Math\", math;"),
+        "{stylesheet}"
+    );
+    assert!(
+        stylesheet.split('}').any(|rule| {
+            rule.contains("@font-face")
+                && rule.contains("font-family: \"STIX Two Math\"")
+                && rule.contains("url(\"../fonts/STIXTwoMath-Regular.woff2\")")
+        }),
+        "STIX font-face must reference the published font"
+    );
+    assert!(
+        output
+            .join("assets/fonts/STIXTwoMath-Regular.woff2")
+            .is_file()
+    );
 }
 
 fn assert_reading_publications(reading_index: &str) {

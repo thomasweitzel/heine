@@ -957,12 +957,8 @@ a:focus-visible {
     padding: 0;
 }
 
-.prose math {
-    font-family: "STIX Two Math";
-}
-
-.prose math[display="block"] {
-    font-size: 1.25em;
+.prose .katex > math {
+    font-family: "STIX Two Math", math;
 }
 
 .page-list {

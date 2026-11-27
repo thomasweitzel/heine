@@ -1,6 +1,38 @@
 use std::{fs, process::Command};
 
 #[test]
+fn recursive_math_macro_reports_a_diagnostic() {
+    let parent = tempfile::tempdir().expect("temporary parent");
+    let site = parent.path().join("site");
+    let binary = env!("CARGO_BIN_EXE_heine");
+    let created = Command::new(binary)
+        .arg("new")
+        .arg(&site)
+        .output()
+        .expect("create site");
+    assert!(created.status.success());
+    let config_path = site.join("heine.toml");
+    let config = fs::read_to_string(&config_path).expect("read configuration");
+    fs::write(
+        &config_path,
+        config.replace("[markdown]\n", "[markdown]\nmath = 'katex'\n"),
+    )
+    .expect("enable math");
+    fs::write(site.join("content/en/home.md"), "$\\def\\a{{\\a}}\\a$\n").expect("write math");
+    let output = Command::new(binary)
+        .current_dir(&site)
+        .output()
+        .expect("build site");
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "build must report an error rather than abort: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stderr).contains("math"));
+}
+
+#[test]
 fn command_creates_a_buildable_site_and_rejects_existing_destinations() {
     let parent = tempfile::tempdir().expect("temporary parent");
     let site = parent.path().join("my site");
@@ -128,6 +160,14 @@ fn prepared_templates_support_series_toc_math_and_pagination() {
     let temporary = tempfile::tempdir().expect("temporary parent");
     let site = temporary.path().join("site");
     heine::create_new_site(&site).expect("create site");
+
+    let config_path = site.join("heine.toml");
+    let config = fs::read_to_string(&config_path).expect("read configuration");
+    fs::write(
+        &config_path,
+        config.replace("[markdown]\n", "[markdown]\nmath = 'katex'\n"),
+    )
+    .expect("enable math");
 
     let readme = fs::read_to_string(site.join("README.md")).expect("README");
     let post_example = readme

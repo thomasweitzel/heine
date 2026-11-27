@@ -12,6 +12,9 @@ existing Heine site:
 
 The examples use external programs. Heine does not install them and executes
 them only when the build command includes `--allow-external-renderers`.
+For ordinary dollar-delimited TeX, Heine also provides [built-in math](math.md)
+without an external program. The KaTeX recipe here demonstrates a separately
+configured external renderer and uses its own version and assets.
 Run every command from the site root unless the command says otherwise. A block
 request normally begins with `:::render[profile]` and ends with `:::`. When its
 body contains a literal `:::` line, use a longer opening fence and an otherwise

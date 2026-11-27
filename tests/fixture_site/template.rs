@@ -322,15 +322,16 @@ fn table_scroll_messages_are_checked_and_escaped() {
 #[test]
 fn rejects_an_unknown_markdown_math_mode_at_the_configuration_value() {
     let fixture = Fixture::new();
-    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
+    fixture.write("heine.toml", "[markdown]\nmath = 'invalid'\n");
 
     let error =
         build_at(fixture.path(), BuildMode::Full).expect_err("configuration should be invalid");
     let diagnostic = format!("{error:?}");
 
     assert!(diagnostic.contains("heine.toml:2"), "{diagnostic}");
-    assert!(diagnostic.contains("katex"), "{diagnostic}");
+    assert!(diagnostic.contains("invalid"), "{diagnostic}");
     assert!(diagnostic.contains("mathml"), "{diagnostic}");
+    assert!(diagnostic.contains("katex"), "{diagnostic}");
     assert!(diagnostic.contains("tex"), "{diagnostic}");
 }
 
