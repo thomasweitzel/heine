@@ -20,7 +20,7 @@ rather than copying an example without understanding its limits.
 | build a reading sequence separate from a blog                                                              | `/my-project/heine/` and its next and previous links                                 | `[series]` in `heine.toml` and `content/en/heine/*/index.page`                                                                                                                   | [Series](../docs/series.md)                                                                                                                         |
 | add a site-owned browser search page                                                                       | `/my-project/search/`                                                                | `[search.site]` in `heine.toml`, `templates/search.tera`, and `kits/starter/assets/js/search.js`                                                                                 | [Search indexes](../docs/search.md)                                                                                                                 |
 | give feed readers and search engines structured discovery files                                            | `/my-project/atom.xml` and `/my-project/sitemap.xml`                                 | `[feeds.posts]`, `[sitemap]`, and `[site] origin` in `heine.toml`                                                                                                                | [Atom feeds](../docs/atom-feeds.md) and [sitemaps](../docs/sitemap.md)                                                                              |
-| present ordinary Markdown with a table of contents, footnotes, code, MathML, media, and right-to-left text | `/my-project/blog/mathml-audio/` and `/my-project/heine/life/`                       | their `index.page` and `main.md` files, plus `[markdown]` in `heine.toml`                                                                                                        | [Table of contents](../docs/table-of-contents.md), [margin footnotes](../docs/margin-footnotes.md), and [Markdown facts](../docs/markdown-facts.md) |
+| present ordinary Markdown with a table of contents, footnotes, code, math, media, and right-to-left text   | `/my-project/blog/mathml-audio/` and `/my-project/heine/life/`                       | their `index.page` and `main.md` files, `[markdown]` in `heine.toml`, and the kit's `assets/katex/` and `templates/base.tera`                                                  | [Math](../docs/math.md), [table of contents](../docs/table-of-contents.md), [margin footnotes](../docs/margin-footnotes.md), and [Markdown facts](../docs/markdown-facts.md) |
 | cite published sources and place a bibliography                                                            | `/my-project/de/lesen/nachtgedanken/`                                                | `content/de/lesen/nachtgedanken/index.page`, `content/de/lesen/nachtgedanken/reading.md`, `citations/heine.bib`, `citations/reading.csl`, and `templates/reading-citations.tera` | [Citations](../docs/citations.md)                                                                                                                   |
 | list works from a shared bibliography                                                                      | `/my-project/de/lesen/`                                                              | `[publications]` in `heine.toml`, `citations/heine.bib`, and `templates/reading-index.tera`                                                                                      | [Publication catalogs](../docs/publications.md)                                                                                                     |
 | wrap analyzed Markdown in a reusable presentation component or show light and dark image variants          | the note and portrait on `/my-project/heine/`                                        | `content/en/heine/main.md` and `kits/starter/templates/components.tera`                                                                                                          | [Markdown block components](../docs/markdown-components.md) and [color-scheme Markdown pictures](../docs/markdown-pictures.md)                      |
@@ -52,10 +52,14 @@ copy and adapt the script to its needs.
 ## Starter kit
 
 The example selects its bundled `starter` kit through `[kit]` in
-`heine.toml`. The kit owns the shared layout, interface messages, stylesheet,
-font, flags, search icon, and search script. This root keeps its content,
-site data, deployment files, legal declarations, and adapter templates. Each
-adapter explicitly extends one public `kit/starter/…` template.
+`heine.toml`. The kit owns the shared layout, interface messages, stylesheets,
+fonts, flags, search icon, and search script. Its base template links the
+bundled KaTeX stylesheet and the kit stylesheet selects STIX for native MathML.
+The site uses `math = "katex"` by default. Change it to `math = "mathml"` in
+`heine.toml` to use native MathML with STIX; no template or asset changes are
+needed. This root keeps its content, site data, deployment files, legal
+declarations, and adapter templates. Each adapter explicitly extends one
+public `kit/starter/…` template.
 
 `kits/starter/site/` is the kit's copyable reference-site snapshot. It shows
 the root inputs a new site receives after installing the kit. It is not a
@@ -70,8 +74,8 @@ See the [kit guide](../docs/kits.md) for the package and customization model.
 The starter site's authored content, configuration, templates, stylesheets,
 scripts, and example assets are available under MIT. The `LICENSES/MIT.txt`
 text records that license. Files with their own declarations, including the
-STIX font and historical portraits, retain those terms. Keep those declarations
-with redistributed or modified starter material.
+STIX and KaTeX fonts and historical portraits, retain those terms. Keep those
+declarations with redistributed or modified starter material.
 
 ## Custom 404 page
 

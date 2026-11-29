@@ -24,7 +24,6 @@ path = "search/index.json"
 
 [markdown]
 extensions = ["tables", "strikethrough", "footnotes"]
-math = "mathml"
 
 [markdown.tables]
 scroll_message = "table-scroll"

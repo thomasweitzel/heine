@@ -31,9 +31,23 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-29
+
 ### Changed
 
-- **Rust compiler.** Building Heine from source requires Rust 1.91 or later.
+- **Built-in math.** The `math = "katex"` setting renders TeX as visual HTML
+  and MathML; `math = "mathml"` emits native MathML using the same renderer.
+  Math markup attribute order can vary between builds, and deeply nested
+  expressions can terminate the process through a stack overflow. See the
+  [math guide](docs/math.md) for details.
+  **Migration:** Rebuild and check existing formulas: the supported TeX subset
+  has changed and macro expansions are limited. To use KaTeX's visual layout,
+  select `math = "katex"` and add its stylesheet and fonts as described in
+  the math guide.
+- **Starter kit.** Version 0.2 supports both math presentations and includes
+  KaTeX assets alongside its STIX math font. **Migration:** Select kit version
+  `^0.2` when upgrading to the new kit.
+- **Rust compiler.** Building Heine from source requires Rust 1.95 or later.
   **Migration:** Update the Rust toolchain before building from source.
 
 ### Fixed

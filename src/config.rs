@@ -1018,6 +1018,7 @@ pub(crate) enum MarkdownExtension {
 pub(crate) enum MathMode {
     #[default]
     Off,
+    Katex,
     Mathml,
     Tex,
 }

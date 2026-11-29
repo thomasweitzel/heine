@@ -229,7 +229,8 @@ The kit's supported integration API consists of the manifest's `[public]`
 members, every prefixed kit Fluent message and term, and the `[extra]` schema.
 A kit author uses semantic versioning for this public interface. Removing or
 renaming a public template, asset, component, kit message or term, or extra
-setting requires a major version increment. The message prefix and every
+setting requires a major version increment, or a minor version increment while
+the kit is at version `0.x`. The message prefix and every
 kit-defined message or term using it are part of that interface: a root site
 may override a specific existing entry, so removing or renaming that entry is
 breaking.

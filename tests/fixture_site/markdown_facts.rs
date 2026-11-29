@@ -26,7 +26,7 @@ fn exposes_per_input_unicode_word_counts_and_opt_in_reading_time() {
     let fixture = Fixture::new();
     fixture.write(
         "heine.toml",
-        "[site]\ntime_zone = 'Europe/Berlin'\n\n[markdown]\nmath = 'mathml'\nextensions = ['footnotes']\n\n[i18n]\ndefault_locale = 'en'\n\n[i18n.locales.en]\ndirection = 'ltr'\n\n[i18n.locales.de]\ndirection = 'ltr'\n\n[reading_time.words_per_minute]\nen = 4\nde = 3\n",
+        "[site]\ntime_zone = 'Europe/Berlin'\n\n[markdown]\nmath = 'katex'\nextensions = ['footnotes']\n\n[i18n]\ndefault_locale = 'en'\n\n[i18n.locales.en]\ndirection = 'ltr'\n\n[i18n.locales.de]\ndirection = 'ltr'\n\n[reading_time.words_per_minute]\nen = 4\nde = 3\n",
     );
     fixture.write(
         "templates/page.tera",

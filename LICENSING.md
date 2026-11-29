@@ -28,9 +28,11 @@ included wherever a user receives the starter material:
 - `starter-site/kits/starter/site/LICENSES/MIT.txt` for the copyable reference
   site.
 
-Files that declare another license remain under that license. In particular,
-the bundled STIX font is licensed under OFL-1.1, and the historical Heinrich
-Heine portraits retain their public-domain declarations in adjacent sidecars.
+Files that declare another license retain their own terms. The bundled KaTeX
+and STIX fonts are licensed under OFL-1.1, and the KaTeX stylesheet is licensed
+under MIT. Their adjacent sidecars record their copyright and license information.
+The historical Heinrich Heine portraits retain their public-domain declarations
+in adjacent sidecars.
 
 The copyable material in `new-site/`, including its profile illustration, is
 also available under MIT. Separately declared resources retain their own terms.

@@ -1933,7 +1933,7 @@ fn margin_footnotes_render_local_checked_note_instances() {
     let fixture = Fixture::new();
     fixture.write(
         "heine.toml",
-        "[markdown]\nextensions = ['footnotes', 'tables']\nmath = 'mathml'\n\n[markdown.tables]\nscroll_message = 'table-scroll'\n\n[markdown.margin_footnotes]\nmarker_message = 'footnote-marker'\n",
+        "[markdown]\nextensions = ['footnotes', 'tables']\nmath = 'katex'\n\n[markdown.tables]\nscroll_message = 'table-scroll'\n\n[markdown.margin_footnotes]\nmarker_message = 'footnote-marker'\n",
     );
     fixture.write(
         "locales/en/site.ftl",
@@ -1977,7 +1977,7 @@ fn margin_footnotes_render_local_checked_note_instances() {
         "{output}"
     );
     assert!(
-        output.contains("<p>A second paragraph has inline math <math display=\"inline\">"),
+        output.contains("<p>A second paragraph has inline math <span class=\"katex\">"),
         "{output}"
     );
     assert!(
@@ -2492,11 +2492,11 @@ fn source_aware_markdown_keeps_tables_plain_without_responsive_configuration() {
 }
 
 #[test]
-fn markdown_extensions_and_mathml_are_rendered_when_enabled() {
+fn markdown_extensions_and_katex_are_rendered_when_enabled() {
     let fixture = Fixture::new();
     fixture.write(
         "heine.toml",
-        "[markdown]\nextensions = ['tables', 'strikethrough', 'task_lists', 'footnotes']\nmath = 'mathml'\n\n[markdown.tables]\nscroll_message = 'table-scroll'\n",
+        "[markdown]\nextensions = ['tables', 'strikethrough', 'task_lists', 'footnotes']\nmath = 'katex'\n\n[markdown.tables]\nscroll_message = 'table-scroll'\n",
     );
     fixture.write(
         "content/en/index.page",
@@ -2537,67 +2537,43 @@ fn markdown_extensions_and_mathml_are_rendered_when_enabled() {
     );
     assert!(output.contains("footnote-reference"), "{output}");
     assert!(output.contains("<math"), "{output}");
-    assert!(output.contains("display=\"block\""), "{output}");
+    assert!(output.contains("class=\"katex-display\""), "{output}");
 }
 
 #[test]
-fn mathml_escapes_operator_characters_without_double_escaping_text() {
+fn katex_escapes_math_text_and_renders_the_complete_root_index() {
     let fixture = Fixture::new();
-    fixture.write("heine.toml", "[markdown]\nmath = 'mathml'\n");
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
     fixture.write(
         "content/en/index.page",
         "template = 'page.tera'\ncontent.main = 'index.md'\n",
     );
     fixture.write(
         "content/en/index.md",
-        r"$x < y$ $x \lt y$ $x \And y$ $x \with y$ $\text{a < b & c}$
+        r"$\sqrt[n+1]{x}$ $\text{</span><script>alert(1)</script>}$
 
-$\operatorname{</math><script>alert(1)</script>}$
-$\operatorname{<}$ $\operatorname{&}$
-$x \not< y$ $x \not\And y$
-$\sqrt[{n+1}]{x}$
+$x < y$ $x \mathbin{\&} y$ $x \not< y$
 
-$$x < y \And z$$
-",
+$$\begin{aligned}a &= \frac{1}{2} \\ b &= \sum_{i=1}^n i\end{aligned}$$",
     );
     fixture.write("templates/page.tera", "{{ page.content.main | markdown }}");
-
     build_at(fixture.path(), BuildMode::Full).expect("site builds");
     let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
-    assert_eq!(output.matches("<mo>&lt;</mo>").count(), 3, "{output}");
-    assert_eq!(output.matches("<mo>&amp;</mo>").count(), 3, "{output}");
-    assert!(output.contains("<mo>&lt;\u{338}</mo>"), "{output}");
-    assert!(output.contains("<mo>&amp;\u{338}</mo>"), "{output}");
     assert!(
-        output.contains("<mi mathvariant=\"normal\">&lt;</mi>"),
-        "{output}"
-    );
-    assert!(
-        output.contains("<mi mathvariant=\"normal\">&amp;</mi>"),
-        "{output}"
-    );
-    assert!(
-        output.contains(
-            "<mroot><mrow><mi>x</mi></mrow><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></mroot>"
-        ),
-        "{output}"
-    );
-    assert!(
-        output.contains("<mtext>a &lt; b &amp; c</mtext>"),
-        "{output}"
-    );
-    assert!(
-        output.contains("&lt;/math&gt;&lt;script&gt;alert(1)&lt;/script&gt;"),
+        output.contains("<mroot><mi>x</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></mroot>"),
         "{output}"
     );
     assert!(!output.contains("<script>"), "{output}");
-    assert!(!output.contains("<mo><</mo>"), "{output}");
-    assert!(!output.contains("<mo>&</mo>"), "{output}");
-
+    assert!(output.contains("&lt;script&gt;"), "{output}");
+    assert!(output.contains("<mo>&lt;</mo>"), "{output}");
+    assert!(output.contains("&amp;</mo>"), "{output}");
+    assert!(output.contains("<mo>&lt;\u{338}</mo>"), "{output}");
+    assert!(output.contains("<mfrac>"), "{output}");
+    assert!(output.contains("<munderover>"), "{output}");
     let document = format!("<root>{output}</root>");
     let mut reader = quick_xml::Reader::from_str(&document);
     loop {
-        match reader.read_event().expect("well-formed MathML fragment") {
+        match reader.read_event().expect("well-formed math markup") {
             quick_xml::events::Event::Eof => break,
             quick_xml::events::Event::Text(text) => {
                 quick_xml::escape::unescape(text.as_ref()).expect("valid character references");
@@ -2605,6 +2581,59 @@ $$x < y \And z$$
             _ => {}
         }
     }
+}
+
+#[test]
+fn mathml_mode_renders_inline_and_display_math_and_checks_input() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'mathml'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write("templates/page.tera", "{{ page.content.main | markdown }}");
+    fixture.write("content/en/index.md", "$x^2$\n\n$$\\frac{1}{2}$$\n");
+    build_at(fixture.path(), BuildMode::Full).expect("MathML site builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert_eq!(output.matches("<math ").count(), 2, "{output}");
+    assert!(output.contains("display=\"block\""), "{output}");
+    assert!(output.contains("<mfrac>"), "{output}");
+    assert!(!output.contains("katex-html"), "{output}");
+    fixture.write("content/en/index.md", "$\\href{https://example.org}{x}$\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("unavailable command");
+    let diagnostic = format!("{error:?}");
+    assert!(diagnostic.contains("content/en/index.md:1"), "{diagnostic}");
+    assert!(
+        diagnostic.contains("not available in Heine math"),
+        "{diagnostic}"
+    );
+}
+
+#[test]
+fn katex_checks_display_math_and_reports_unavailable_commands_at_the_source() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write("templates/page.tera", "{{ page.content.main | markdown }}");
+    fixture.write(
+        "content/en/index.md",
+        "$$\\begin{equation}x\\end{equation}$$\n",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("display environment builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert!(output.contains("class=\"katex-display\""), "{output}");
+
+    fixture.write("content/en/index.md", "$\\href{https://example.org}{x}$\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("link command is unavailable");
+    let diagnostic = format!("{error:?}");
+    assert!(diagnostic.contains("content/en/index.md:1"), "{diagnostic}");
+    assert!(
+        diagnostic.contains("not available in Heine math"),
+        "{diagnostic}"
+    );
 }
 
 #[test]
@@ -2707,7 +2736,7 @@ fn tex_math_preserves_delimiters_without_markdown_or_html_interpretation() {
 #[test]
 fn reports_invalid_math_in_markdown_content_at_its_source() {
     let fixture = Fixture::new();
-    fixture.write("heine.toml", "[markdown]\nmath = 'mathml'\n");
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
     fixture.write(
         "content/en/index.page",
         "template = 'page.tera'\ncontent.main = 'index.md'\n",
@@ -2725,14 +2754,13 @@ fn reports_invalid_math_in_markdown_content_at_its_source() {
         diagnostic.contains("content/en/index.md:1:58"),
         "{diagnostic}"
     );
-    assert!(diagnostic.contains("invalid TeX here"), "{diagnostic}");
-    assert!(diagnostic.contains("invalid TeX here"), "{diagnostic}");
+    assert!(diagnostic.contains("Double superscript"), "{diagnostic}");
 }
 
 #[test]
 fn reports_invalid_math_in_a_template_at_the_filter_call_site() {
     let fixture = Fixture::new();
-    fixture.write("heine.toml", "[markdown]\nmath = 'mathml'\n");
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
     fixture.write("content/en/index.page", "template = 'page.tera'\n");
     fixture.write("templates/page.tera", r"{{ '$a^b^c$' | markdown }}");
 

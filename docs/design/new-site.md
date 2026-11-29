@@ -76,11 +76,10 @@ the site can be extended with other locales without extracting template text.
 It does not claim to supply translations.
 
 The stylesheet uses system fonts and follows the system light or dark color
-scheme. The site ships neither a font nor a math example. Built-in MathML is
-available when an author adds mathematics; its appearance depends on the
-reader's browser and available fonts. The only authored image is the supplied
-profile SVG. The site also contains the CSS and JavaScript needed for its
-layout and search.
+scheme. The site ships neither a font nor a math example. Math is off by
+default; the README links to the guide for enabling it and adding KaTeX CSS
+and fonts. The only authored image is the supplied profile SVG. The site also
+contains the CSS and JavaScript needed for its layout and search.
 
 ## Capabilities without showcase content
 
@@ -93,7 +92,7 @@ The article layout includes a direct Series navigation hook, and the README
 explains how to configure a Series when the author needs one. An unconfigured
 site has no empty navigation or Series links.
 
-Enable built-in MathML and ordinary Markdown footnotes. Page templates support
+Enable ordinary Markdown footnotes. Page templates support
 a selected table of contents and Series navigation. The new site does not
 include citation or margin-footnote configuration, templates, or styles.
 Authors can add those features later using the relevant guides. Calls that
@@ -167,8 +166,8 @@ of the supplied material, and the independent-snapshot maintenance model.
   collisions, creation failures, and cleanup failures without overwriting user
   files. Diagnostics identify the path and underlying failure.
 - Exercise templates with temporary fixture content for pagination, tags,
-  Series, table of contents, ordinary footnotes, and MathML. The shipped posts
-  remain free of artificial demonstrations. Check both enabled and absent
+  Series, table of contents, ordinary footnotes, and math after enabling it.
+  The shipped posts remain free of artificial demonstrations. Check both enabled and absent
   settings, including an ordinary post with no table of contents or Series.
 - Check the generated README's configuration examples against a copy of the
   site, including Series setup and its generated index.

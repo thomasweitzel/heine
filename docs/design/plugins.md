@@ -209,9 +209,9 @@ that extracts images alongside an HTML result is not a single-output mode and
 therefore remains outside the first result contract. Modes that produce
 several primary artifacts remain outside it as well.
 
-KaTeX profiles use explicit `render` requests. They do not change the existing
-`markdown.math` modes or introduce another implicit math parser. A later
-integration with ordinary TeX delimiters needs its own concrete design.
+KaTeX profiles use explicit `render` requests and do not change the
+`markdown.math` modes. Built-in math handles ordinary TeX delimiters separately,
+as described in the [math guide](../math.md).
 
 ## Markdown renderer requests
 

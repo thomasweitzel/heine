@@ -606,7 +606,7 @@ highlighting are opt-in. Add these tables to `heine.toml`:
 ```toml
 [markdown]
 extensions = ["tables", "strikethrough", "footnotes"]
-math = "mathml"
+math = "katex"
 
 [markdown.highlighting]
 stylesheet = "css/highlighting.css"
@@ -623,7 +623,9 @@ add the generated highlighting stylesheet:
 <link rel="stylesheet" href="{{ highlight_css() }}">
 ```
 
-`math = "mathml"` renders supported TeX delimiters during the build.
+`math = "katex"` renders supported TeX delimiters during the build. Add the
+stylesheet and fonts described in the [math guide](math.md) before publishing
+math. `math = "mathml"` emits native MathML without requiring those assets.
 `math = "tex"` instead preserves escaped delimiters for a renderer such as
 KaTeX or MathJax that you add yourself. The [reference](reference.md#heinetoml)
 lists all allowed modes and highlighting settings.

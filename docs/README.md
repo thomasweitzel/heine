@@ -29,6 +29,7 @@ the rendered example, its authored files, and the relevant guide.
 
 ## Write and present pages
 
+- [Mathematics in Markdown](math.md): render TeX with site-owned styles and fonts.
 - [Declared content](declared-content.md): choose ordinary Markdown, named
   prose segments, structured data, or several page inputs.
 - [Table of contents](table-of-contents.md): add navigation from a page's
