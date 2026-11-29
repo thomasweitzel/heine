@@ -6,13 +6,15 @@ Header always set Content-Security-Policy " \
   base-uri 'self'                  ; \
   form-action 'self'               ; \
   frame-ancestors 'none'           ; \
+  frame-src 'self'                 ; \
   script-src 'self'                ; \
   script-src-elem 'self'           ; \
+  worker-src 'none'                ; \
   font-src 'self'                  ; \
   media-src 'self'                 ; \
   object-src 'none'                ; \
   img-src 'self' data:             ; \
-  style-src 'self'"
+  style-src 'self' 'unsafe-inline'"
 Header always set Cross-Origin-Resource-Policy "same-origin"
 Header always set Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), usb=()"
 Header always set Referrer-Policy "no-referrer"
