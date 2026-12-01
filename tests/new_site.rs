@@ -1,6 +1,71 @@
 use std::{fs, process::Command};
 
 #[test]
+fn math_builds_are_stable_and_excessive_nesting_reports_an_error() {
+    let parent = tempfile::tempdir().expect("temporary parent");
+    let site = parent.path().join("site");
+    let binary = env!("CARGO_BIN_EXE_heine");
+    assert!(
+        Command::new(binary)
+            .arg("new")
+            .arg(&site)
+            .status()
+            .expect("create site")
+            .success()
+    );
+    let config_path = site.join("heine.toml");
+    let config = fs::read_to_string(&config_path).expect("configuration");
+    let source = site.join("content/en/home.md");
+
+    for mode in ["katex", "mathml"] {
+        fs::write(
+            &config_path,
+            config.replace("[markdown]\n", &format!("[markdown]\nmath = '{mode}'\n")),
+        )
+        .expect("enable math");
+        fs::write(&source, r"$\frac{a}{b} + \sqrt{x}$").expect("write math");
+        let mut previous = None;
+        for _ in 0..3 {
+            let output = Command::new(binary)
+                .current_dir(&site)
+                .output()
+                .expect("build site");
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let html = fs::read(site.join("public/index.html")).expect("rendered page");
+            if let Some(expected) = &previous {
+                assert_eq!(
+                    &html, expected,
+                    "math output must be stable across processes"
+                );
+            }
+            previous = Some(html);
+        }
+
+        let expression = format!("${}x{}$", "{".repeat(100), "}".repeat(100));
+        fs::write(&source, expression).expect("write nested math");
+        let output = Command::new(binary)
+            .current_dir(&site)
+            .output()
+            .expect("build site");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{mode}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let diagnostic = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            diagnostic.contains("home.md") && diagnostic.to_lowercase().contains("nesting"),
+            "{diagnostic}"
+        );
+    }
+}
+
+#[test]
 fn recursive_math_macro_reports_a_diagnostic() {
     let parent = tempfile::tempdir().expect("temporary parent");
     let site = parent.path().join("site");
