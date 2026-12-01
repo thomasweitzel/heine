@@ -32,6 +32,11 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Starter kit font declarations.** KaTeX font sidecars identify the bundled
+  fonts as matching the 0.19.1 distribution in generated attributions.
+
 ## [0.14.1] - 2026-12-01
 
 ### Changed
