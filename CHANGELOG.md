@@ -31,6 +31,21 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Changed
+
+- **Math nesting.** Built-in math reports expressions that exceed the
+  renderer's nesting limits, rather than allowing unrestricted nesting.
+  **Migration:** Simplify formulas that exceed the limits described in the
+  [math guide](docs/math.md). Update KaTeX stylesheets to 0.19.1 when using
+  visual KaTeX output. Starter kit 0.2.1 includes the updated stylesheet.
+  The new reflection commands affect visual HTML but not MathML.
+
+### Fixed
+
+- **Built-in math output.** Repeated builds emit math markup attributes in a
+  stable order. Excessive nesting produces a diagnostic instead of exhausting
+  the renderer's stack for the guarded cases.
+
 ## [0.14.0] - 2026-11-29
 
 ### Changed

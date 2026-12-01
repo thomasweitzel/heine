@@ -519,10 +519,11 @@ may supply a math font. Both modes use the same TeX parser. The commands
 `\href`, `\url`, `\includegraphics`, `\htmlClass`,
 `\htmlId`, `\htmlStyle`, and `\htmlData` are unavailable and produce a build
 diagnostic. Macro definitions do not persist between expressions, and each
-expression permits at most 100 macro expansions. Deep nesting can terminate
-the process through a stack overflow instead of producing a diagnostic.
-Attribute order in the generated math markup can vary across builds. See the
-[math guide](math.md) for setup and examples.
+expression permits at most 100 macro expansions. The renderer limits active
+nesting during parsing, tree building, and markup serialization; exceeding a
+limit produces a diagnostic. The `\reflectbox` and `\mathreflectbox` commands
+reflect visual HTML but leave MathML unreflected. See the [math guide](math.md)
+for the limits, setup, and examples.
 
 ## Renderer adapters
 

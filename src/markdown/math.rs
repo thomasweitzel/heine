@@ -17,8 +17,7 @@ const UNAVAILABLE_COMMANDS: &[&str] = &[
     "\\htmlData",
 ];
 
-// A lower expansion limit catches some recursive macros before they exhaust
-// the stack. It cannot bound direct nesting or every recursive expression.
+// Bound macro expansion independently of the renderer's nesting limit.
 const MAX_EXPANSIONS: usize = 100;
 
 fn settings(display: bool) -> Settings {
@@ -164,54 +163,43 @@ mod tests {
     }
 
     #[test]
-    fn repeated_rendering_preserves_the_same_markup() {
-        fn normalized_events(markup: &str) -> Vec<String> {
-            fn tag_contents(tag: &quick_xml::events::BytesStart<'_>) -> String {
-                let mut attributes: Vec<_> = tag
-                    .attributes()
-                    .map(|attribute| {
-                        let attribute = attribute.expect("valid attribute");
-                        (
-                            attribute.key.as_ref().to_owned(),
-                            attribute.value.into_owned(),
-                        )
-                    })
-                    .collect();
-                attributes.sort_unstable();
-                format!("{:?} {attributes:?}", tag.name().as_ref())
-            }
-
-            let mut reader = quick_xml::Reader::from_str(markup);
-            let mut events = Vec::new();
-            loop {
-                match reader.read_event().expect("well-formed math markup") {
-                    quick_xml::events::Event::Eof => break,
-                    quick_xml::events::Event::Start(tag) => {
-                        events.push(format!("start {}", tag_contents(&tag)))
-                    }
-                    quick_xml::events::Event::Empty(tag) => {
-                        events.push(format!("empty {}", tag_contents(&tag)))
-                    }
-                    event => events.push(format!("{:?}", event.into_owned())),
-                }
-            }
-            events
-        }
-
-        let expression = r"\begin{aligned}a&=b+c\\x&=\frac{1}{2}\end{aligned}";
-        let render = || {
-            render_math(
+    fn reflection_commands_emit_the_visual_reflection_class() {
+        for expression in [r"\reflectbox{abc}", r"\mathreflectbox{x}"] {
+            let html = render_math(
                 expression,
-                true,
+                false,
                 MathMode::Katex,
-                "display",
+                "inline",
                 0..expression.len(),
             )
-            .expect("display math renders")
-        };
-        let expected = normalized_events(&render());
-        for _ in 0..20 {
-            assert_eq!(normalized_events(&render()), expected);
+            .expect("reflection renders");
+            assert!(html.contains("class=\"mord reflectbox\""), "{html}");
         }
+    }
+
+    #[test]
+    fn repeated_rendering_preserves_the_same_markup() {
+        let expression = r"\begin{aligned}a&=b+c\\x&=\frac{1}{2}\end{aligned}";
+        for mode in [MathMode::Katex, MathMode::Mathml] {
+            let render = || {
+                render_math(expression, true, mode, "display", 0..expression.len())
+                    .expect("display math renders")
+            };
+            let expected = render();
+            for _ in 0..20 {
+                assert_eq!(render(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn deeply_nested_math_reports_an_error() {
+        let expression = format!("{}x{}", "{".repeat(100), "}".repeat(100));
+        let error = validate_math(&expression, false, "inline", 0..expression.len())
+            .expect_err("nesting exceeds the renderer limit");
+        assert!(
+            error.to_string().to_lowercase().contains("nesting"),
+            "{error}"
+        );
     }
 }

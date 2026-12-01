@@ -24,7 +24,7 @@ tera = { version = "2.4.0", features = ["glob_fs"] }
 walkdir = "2.5.1"
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 html5ever = "0.40.1"
-katex-rs = "0.3.0"
+katex-rs = "0.4.0"
 giallo = { version = "0.6.0", features = ["dump"] }
 image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 base64 = "0.23.1"

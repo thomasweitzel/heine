@@ -539,6 +539,12 @@ fn assert_localized_indexes_and_catalogs(output: &Path) {
 }
 
 fn assert_authored_pages_and_legal_output(output: &Path) {
+    let katex_css = fs::read_to_string(output.join("assets/katex/katex.css"))
+        .expect("starter kit KaTeX stylesheet");
+    assert!(
+        katex_css.contains(".reflectbox{display:inline-block;transform:scaleX(-1)}"),
+        "starter stylesheet must support the renderer's reflection commands"
+    );
     let german_post = fs::read_to_string(output.join("de/blog/explicit-composition/index.html"))
         .expect("German post");
     assert!(
