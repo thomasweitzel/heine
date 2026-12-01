@@ -34,6 +34,8 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Fixed
 
+- **MathML documentation.** Document renderer and browser limitations that can
+  change or omit notation in native MathML output.
 - **Starter kit audio controls.** Native audio controls can follow the reader's
   light or dark color preference where the browser supports it.
 - **Starter kit font declarations.** KaTeX font sidecars identify the bundled

@@ -515,7 +515,9 @@ table. They do not add a general client-side JavaScript or CSS pipeline.
 
 With `math = "katex"`, the site must link matching KaTeX CSS and supply its
 fonts. `math = "mathml"` emits MathML for native browser rendering; the site
-may supply a math font. Both modes use the same TeX parser. The commands
+may supply a math font. Renderer and browser limitations can change or omit
+notation in MathML output; see the [math guide](math.md) for examples. Both
+modes use the same TeX parser. The commands
 `\href`, `\url`, `\includegraphics`, `\htmlClass`,
 `\htmlId`, `\htmlStyle`, and `\htmlData` are unavailable and produce a build
 diagnostic. Macro definitions do not persist between expressions, and each
