@@ -30,6 +30,11 @@ site can supply one as a WOFF2 asset or rely on the reader's available fonts.
 Both modes use the same TeX parser, so they accept the same expressions and
 share the limitations below.
 
+Browser MathML support can change or omit notation. For example, Chromium can
+render `\mathbb{R}` as an ordinary R and omit the line from `\cancel{x}`.
+The renderer also reverses horizontal and vertical outer array lines in MathML.
+Check your formulas in the browsers your readers use.
+
 ## Install the stylesheet and fonts
 
 The current renderer tracks KaTeX 0.19.1. Download its distribution, then copy
