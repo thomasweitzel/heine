@@ -4,9 +4,10 @@ All notable user-facing changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Until 1.0, Heine uses `0.y.0` for deliberate public contract additions or
-changes that can require an author migration. It uses `0.y.z` for
-backward-compatible fixes and documentation improvements. Each incompatible
-change names its smallest migration.
+changes expected to require migration in ordinary use. It uses `0.y.z` for
+fixes and documentation improvements that preserve practical compatibility.
+A patch fix may introduce a protective limit that rejects impractical inputs;
+its entry explains the limit and any required migration.
 
 ## Maintaining this file
 
@@ -21,8 +22,8 @@ Use a non-empty `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or
 `Security` subsection. Start every entry with a bold, short name, then state
 what changed and why it matters. When an existing site, template, command, or
 integration needs adjustment, label the smallest complete remedy as
-**Migration:**. An intentional tightening that makes formerly accepted
-authored input fail is incompatible and needs that guidance too.
+**Migration:**. Include that guidance when a protective limit rejects input
+that was previously accepted.
 
 At release, review `Unreleased` for omissions, move its contents unchanged
 under `## [<version>] - YYYY-MM-DD`, and begin a new empty `Unreleased`
@@ -30,6 +31,8 @@ section above it. The heading version must match `Cargo.toml`; released entries
 are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
+
+## [0.14.1] - 2026-12-01
 
 ### Changed
 
@@ -45,6 +48,10 @@ are corrected only to repair an error or explain a missed material migration.
 - **Built-in math output.** Repeated builds emit math markup attributes in a
   stable order. Excessive nesting produces a diagnostic instead of exhausting
   the renderer's stack for the guarded cases.
+- **Starter site security policy.** The example Apache policy permits the
+  inline styles used by KaTeX and updates its frame and worker directives.
+  **Migration:** Review and update the policy in existing sites copied from
+  the starter kit if they use the example Apache configuration.
 
 ## [0.14.0] - 2026-11-29
 
