@@ -32,11 +32,20 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-02
+
 ### Added
 
 - **Per-input math modes and facts.** Select a math mode for each declared
   Markdown input and use its source-derived math facts to conditionally load
   site resources. The Markdown filter also accepts an explicit math mode.
+
+### Changed
+
+- **Starter kit math resources.** Starter kit 0.2.2 links the KaTeX stylesheet
+  when its main Markdown input contains KaTeX math. It requires Heine 0.14.2.
+  **Migration:** Select starter kit `^0.2.2` when upgrading the kit. Templates
+  that render other math inputs must include the resources those inputs need.
 
 ### Fixed
 
@@ -44,7 +53,6 @@ are corrected only to repair an error or explain a missed material migration.
   checked or counted as Heine Markdown math.
 - **Math in image alternatives.** Image alternative text keeps recognized
   TeX as text instead of embedding escaped math markup in the `alt` attribute.
-
 - **MathML documentation.** Document renderer and browser limitations that can
   change or omit notation in native MathML output.
 - **Starter kit audio controls.** Native audio controls can follow the reader's
