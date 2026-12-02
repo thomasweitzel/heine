@@ -149,6 +149,8 @@ pub(super) struct RawPage {
     #[serde(default)]
     pub(super) content: BTreeMap<String, toml::Spanned<String>>,
     #[serde(default)]
+    pub(super) markdown: RawPageMarkdown,
+    #[serde(default)]
     pub(super) render: BTreeMap<toml::Spanned<String>, RawRendererSource>,
     #[serde(default)]
     pub(super) taxonomies: BTreeMap<toml::Spanned<String>, Vec<toml::Spanned<String>>>,
@@ -159,6 +161,13 @@ pub(super) struct RawPage {
     pub(super) pagination: Option<RawPagination>,
     #[serde(default = "default_suffix")]
     pub(super) suffix: toml::Spanned<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct RawPageMarkdown {
+    #[serde(default)]
+    pub(super) math: BTreeMap<String, toml::Spanned<crate::config::MathMode>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -362,6 +371,7 @@ pub(super) struct Page {
     pub(super) subdirs: Vec<String>,
     pub(super) content: BTreeMap<String, Value>,
     pub(super) markdown_content: BTreeSet<String>,
+    pub(super) markdown_modes: BTreeMap<String, crate::config::MathMode>,
     /// Original declared Markdown inputs are retained for source-derived
     /// generated resources such as search, not for template rendering.
     pub(super) markdown_sources: BTreeMap<String, MarkdownInput>,
@@ -617,6 +627,12 @@ impl Page {
         let mut search_sections = collect_search_sections.then(BTreeMap::new);
         let mut renderer_resources = Vec::new();
         for (name, source) in &self.markdown_sources {
+            let mode = self
+                .markdown_modes
+                .get(name)
+                .copied()
+                .unwrap_or(renderer.config().math());
+            let renderer = renderer.with_math(mode);
             let authored = source.text(&self.content[name]);
             let segmented = !self.content[name].is_string();
             let mut component_plan = if segmented {
@@ -655,7 +671,7 @@ impl Page {
             let analysis_inputs = SourceAnalysisInputs {
                 display_path: &source.display_path,
                 input,
-                renderer,
+                renderer: &renderer,
                 assets,
                 pages,
                 words_per_minute,
@@ -1234,6 +1250,11 @@ pub(crate) struct PageView {
 }
 
 impl PageView {
+    pub(crate) fn markdown_math_mode(&self, name: &str) -> Option<crate::config::MathMode> {
+        self.markdown
+            .get(name)
+            .map(crate::markdown::MarkdownFacts::math_mode)
+    }
     pub(crate) fn renderer_markers(&self) -> impl Iterator<Item = &str> {
         self.renderer_replacements
             .values()

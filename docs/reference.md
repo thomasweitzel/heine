@@ -215,9 +215,22 @@ stem, truncate, or derive text from rendered HTML.
 
 Every declared Markdown input exposes `page.markdown.<name>.word_count`.
 `<name>` is the same simple name used by `content.<name>`; non-Markdown inputs
-do not appear in `page.markdown`. The count uses Unicode default word
-segmentation over readable source-level Markdown text. See [word counts and
+do not appear in `page.markdown`. Each input also exposes `math.mode`, its
+effective math mode, and `math.present`, whether its parsed source contains
+inline or display math. `present` is false when math is off and combines all
+segments. These facts describe the source, not the final page or external
+renderer output. The count uses Unicode default word segmentation over
+readable source-level Markdown text. See [word counts and
 reading time](markdown-facts.md) for its inclusion rules and limitations.
+
+`math.present` is a boolean derived from the Markdown parser's math events,
+including events in headings, lists, quotations, links, tables, footnotes,
+and image alternatives. It is not a TeX-validity result. In `tex` mode,
+recognized expressions are preserved without TeX validation. In `katex` and
+`mathml` modes, invalid TeX fails the build. An unclosed delimiter that the
+parser treats as text does not count as math. Code and renderer directive
+bodies are not Markdown math. An image alternative keeps recognized TeX and
+its delimiters as plain text; it cannot contain rendered math markup.
 
 | Field                                    | Type             | Default | Constraints                                                                  | Effect                                      |
 |------------------------------------------|------------------|---------|------------------------------------------------------------------------------|---------------------------------------------|
@@ -300,6 +313,7 @@ Each `.page` defines a page. Its ID is its path below its `content/<locale>/` tr
 | `pagination.segment`           | string                     | `"page"`                 | Literal ASCII letters/digits or `-._~!$&'()*+,;=@`; no percent escapes, `.`/`..`, or trailing `.`                                        | Generated-pager route segment                                                |
 | `pagination.navigation.window` | integer                    | `1`                      | Integer from `1` through `3`                                                                                                             | Adjacent links on each side of the current pager; first and last always show |
 | `content.<name>`               | string                     | absent                   | `<name>` is a simple template identifier; path is relative to page and remains under its locale tree                                     | `page.content.<name>`; input is not copied                                   |
+| `markdown.math.<name>`         | string                     | site default             | Name of a declared Markdown input; `"off"`, `"katex"`, `"mathml"`, or `"tex"`                                                       | Overrides the math mode for that input                                        |
 | `extra`                        | TOML table                 | empty table              | Nested keys begin with ASCII letter or `_`, then letters, digits, or `_`                                                                 | `page.extra`                                                                 |
 
 `index.page` has no default `weight` and is excluded from sibling ordering unless it has a numeric weight.
@@ -485,9 +499,11 @@ Markdown, segments, structured data, or several inputs fit a page.
 
 ## Markdown
 
-The `markdown` filter renders
-arbitrary trusted text. The `markdown(content="…")` function reads one named,
-unsegmented Markdown declaration from the current authored page. Use the
+The `markdown` filter renders arbitrary trusted text. Its optional `math`
+argument accepts `"off"`, `"katex"`, `"mathml"`, or `"tex"`; otherwise it uses
+the site default. The `markdown(content="…")` function reads one named,
+unsegmented Markdown declaration from the current authored page and uses its
+effective mode. Use the
 function for a page's selected [table of contents](table-of-contents.md) or
 [margin-footnote](margin-footnotes.md) source so its heading IDs, local note
 instances, and page facts agree. Renderer directives also require this function
@@ -713,7 +729,7 @@ they are scoped to the locale currently being rendered unless noted otherwise.
 | `site`              | `url` is present only when `site.origin` is configured. It is the canonical site root formed from the origin and base path, including the trailing slash. Templates never receive the raw origin. See [absolute URLs](absolute-urls.md).                                                                                                                                                                                    |
 | `locale`            | `code` is the configured BCP-47 locale; `direction` is its configured `"ltr"` or `"rtl"` value. Use both on the document element.                                                                                                                                                                                                                                                                                           |
 | `page`              | An authored page's `id`, `path`, `filename`, `dir`, `subdirs`, `content`, `markdown`, `title`, `description`, `summary`, `authors`, `published`, `updated`, `extra`, `directory`, `taxonomies`, `series`, `toc`, `footnotes`, `draft`, `weight`, `translations`, and `absolute_url`; `null` for taxonomy and Series templates. Authored listing pagers retain their page. `absolute_url` requires `site.origin`.            |
-| `page.markdown`     | Facts keyed by declared Markdown content name. Each record has deterministic `word_count` and nullable `reading_time`; non-Markdown inputs are absent. See [word counts and reading time](markdown-facts.md).                                                                                                                                                                                                               |
+| `page.markdown`     | Facts keyed by declared Markdown content name. Each record has deterministic `word_count`, nullable `reading_time`, and `math` facts (`mode` and `present`); non-Markdown inputs are absent. See [word counts and reading time](markdown-facts.md).                                                                                                                                                                                                               |
 | `page.draft`        | `true` for an authored draft included through `heine serve --drafts`, otherwise `false`. Authored listing pagers retain this value; taxonomy and Series templates have no page. See [drafts](drafts.md).                                                                                                                                                                                                                    |
 | `page.toc`          | `null` unless the authored page has an effective table-of-contents setting. Otherwise `content` names the selected declaration and `headings` is the source-order array of `level`, `depth`, `text`, and `fragment`. See [table of contents](table-of-contents.md).                                                                                                                                                         |
 | `page.footnotes`    | `null` unless the authored page has an effective margin-footnote setting. Otherwise `content` names the selected declaration. Render that source exactly once through `markdown(content="…")`. See [margin footnotes](margin-footnotes.md).                                                                                                                                                                                 |
@@ -800,7 +816,7 @@ It is available only when `[markdown.highlighting]` is configured.
 
 | Filter       | Input           | Result                                                                                                                                                                                                                        |
 |--------------|-----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `markdown`   | text            | Trusted HTML under `[markdown]` settings. Use `markdown(content="…")` for the current page when its content needs source-aware rendering. Content from another page cannot use the filter if it contains renderer directives. |
+| `markdown`   | text            | Trusted HTML under `[markdown]` settings; `math=` overrides the site math mode for this call. Use `markdown(content="…")` for the current page when its content needs source-aware rendering. Content from another page cannot use the filter if it contains renderer directives. |
 | `latest`     | copied asset ID | URL for the highest versioned matching asset                                                                                                                                                                                  |
 | `dimensions` | copied asset ID | `width` and `height` for an image, or no dimensions for a known non-image                                                                                                                                                     |
 

@@ -32,7 +32,18 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Added
+
+- **Per-input math modes and facts.** Select a math mode for each declared
+  Markdown input and use its source-derived math facts to conditionally load
+  site resources. The Markdown filter also accepts an explicit math mode.
+
 ### Fixed
+
+- **External renderer math.** TeX-like text inside renderer directives is not
+  checked or counted as Heine Markdown math.
+- **Math in image alternatives.** Image alternative text keeps recognized
+  TeX as text instead of embedding escaped math markup in the `alt` attribute.
 
 - **MathML documentation.** Document renderer and browser limitations that can
   change or omit notation in native MathML output.

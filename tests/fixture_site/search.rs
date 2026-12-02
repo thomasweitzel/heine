@@ -11,6 +11,24 @@ fn search_index_path(directory: &Path) -> PathBuf {
 }
 
 #[test]
+fn search_and_word_counts_follow_each_inputs_math_mode() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'off'\n[collections.posts]\norder = 'id-asc'\n[search.site]\ncollections = ['posts']\npath = 'search/site.json'\n");
+    fixture.write("content/en/index.page", "template = 'page.tera'\ntitle = 'Post'\ncollections = ['posts']\n[content]\nmain = 'main.md'\n[markdown.math]\nmain = 'mathml'\n");
+    fixture.write("content/en/main.md", "Before $specialmath$ after.\n");
+    fixture.write(
+        "templates/page.tera",
+        "{{ page.markdown.main.word_count }}|{{ markdown(content='main') }}",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("math search builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert!(output.starts_with("2|"), "{output}");
+    let index = fs::read_to_string(search_index_path(&fixture.path().join("public/search")))
+        .expect("index");
+    assert!(index.contains("specialmath"), "{index}");
+}
+
+#[test]
 fn search_indexes_each_segment_using_its_own_markdown_boundaries() {
     let fixture = Fixture::new();
     fixture.write("heine.toml", "[collections.posts]\norder = 'id-asc'\n[search.site]\ncollections = ['posts']\npath = 'search/site.json'\n");

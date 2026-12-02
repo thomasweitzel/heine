@@ -311,7 +311,7 @@ pub(crate) enum InitializationError {
 pub(crate) struct Renderer {
     config: MarkdownConfig,
     highlighter: Option<Arc<Highlighter>>,
-    renderer_profiles: RendererProfiles,
+    renderer_profiles: Arc<RendererProfiles>,
     allow_external_renderers: bool,
     refresh_renderers: bool,
     renderer_runtime: crate::renderer::RendererRuntime,
@@ -355,7 +355,7 @@ impl Renderer {
         Ok(Self {
             config,
             highlighter,
-            renderer_profiles,
+            renderer_profiles: Arc::new(renderer_profiles),
             allow_external_renderers,
             refresh_renderers,
             renderer_runtime,
@@ -364,6 +364,15 @@ impl Renderer {
 
     pub(crate) fn config(&self) -> &MarkdownConfig {
         &self.config
+    }
+
+    pub(crate) fn with_math(&self, mode: MathMode) -> std::borrow::Cow<'_, Self> {
+        if self.config.math() == mode {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        let mut renderer = self.clone();
+        renderer.config.set_math(mode);
+        std::borrow::Cow::Owned(renderer)
     }
 
     pub(crate) fn refresh_renderers(&self) -> bool {
@@ -608,6 +617,7 @@ pub(crate) fn analyze_segmented_source(
     Ok(analysis::MarkdownAnalysis::combine_segments(
         segments,
         inputs.words_per_minute,
+        inputs.renderer.config().math(),
     ))
 }
 
@@ -616,7 +626,7 @@ pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError)
         RenderError::Math { span, message, .. } => (
             "math",
             message.clone(),
-            "correct the TeX expression or set markdown.math = \"off\"".into(),
+            "correct the TeX expression or select a different math mode for this input".into(),
             span.clone(),
         ),
         RenderError::Asset { span, message, .. } => (
@@ -1022,6 +1032,7 @@ pub(super) fn transform_event(
     anchors: &mut std::slice::Iter<'_, String>,
     task_labels: &mut std::slice::Iter<'_, Option<String>>,
     anchors_enabled: bool,
+    in_image: bool,
     ordinary_footnotes: Option<&mut OrdinaryFootnotes>,
 ) -> Result<Event<'static>, RenderError> {
     match event {
@@ -1049,6 +1060,18 @@ pub(super) fn transform_event(
                 })
                 .collect(),
         })),
+        Event::InlineMath(tex) if in_image => {
+            if matches!(links.math, MathMode::Katex | MathMode::Mathml) {
+                validate_math(&tex, false, "inline", span)?;
+            }
+            Ok(Event::Text(format!("${tex}$").into()))
+        }
+        Event::DisplayMath(tex) if in_image => {
+            if matches!(links.math, MathMode::Katex | MathMode::Mathml) {
+                validate_math(&tex, true, "display", span)?;
+            }
+            Ok(Event::Text(format!("$${tex}$$").into()))
+        }
         Event::InlineMath(tex) => match links.math {
             MathMode::Katex | MathMode::Mathml => {
                 render_math(&tex, false, links.math, "inline", span)

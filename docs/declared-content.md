@@ -20,7 +20,9 @@ page body, and it is required when that Markdown source supplies a table of
 contents, margin footnotes, or citations, or contains block components or
 renderer directives. For those features, render the input with
 `markdown(content="main")` instead of the filter shown above.
-This function renders a declaration on the current page. To use content from
+This function renders a declaration on the current page and uses its effective
+math mode. The filter uses the site default unless passed `math=...`; see
+[mathematics in Markdown](math.md#choose-a-mode-for-an-input). To use content from
 another page with the filter, choose content without renderer directives.
 
 Some pages need a different arrangement. Their prose still belongs in one

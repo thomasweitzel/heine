@@ -35,6 +35,80 @@ render `\mathbb{R}` as an ordinary R and omit the line from `\cancel{x}`.
 The renderer also reverses horizontal and vertical outer array lines in MathML.
 Check your formulas in the browsers your readers use.
 
+## Choose a mode for an input
+
+A page can override the site default for each declared Markdown input:
+
+```toml
+[content]
+main = "article.md"
+example = "example.md"
+
+[markdown.math]
+example = "tex"
+```
+
+`main` inherits the site default. Both inline and display math in `example`
+use `tex`. Every override must name a declared Markdown input and use one of
+`off`, `katex`, `mathml`, or `tex`. Render an unsegmented input with
+`markdown(content="example")` to apply its effective mode automatically.
+In `heine.toml`, `markdown.math` is a single site-wide default. In a `.page`
+file, `[markdown.math]` maps declared input names to overrides. Use
+`main = "off"` there to leave dollar signs in that input as ordinary Markdown.
+
+The `markdown` filter accepts arbitrary text, so it uses the site default unless
+you pass `math`. For a segment, pass its declared input's effective mode:
+
+```tera
+{{ page.content.example.lead | markdown(math=page.markdown.example.math.mode) }}
+```
+
+This also applies when the text comes from another page. The filter cannot
+recover a source identity from the text. Source-aware features retain their
+existing requirement to use `markdown(content="…")`.
+
+For example, to render another page's declared input with that page's mode:
+
+```tera
+{% set other = page(id="guide/example") %}
+{{ other.content.main | markdown(math=other.markdown.main.math.mode) }}
+```
+
+A quick build may leave a page that reads another page's facts unchanged after
+those facts change. Use a full build when cross-page content or facts change.
+
+## Load resources for declared math
+
+Each declared Markdown input exposes its effective mode and whether it
+contains recognized math as `page.markdown.<name>.math.mode` and
+`page.markdown.<name>.math.present`. The facts describe the input, not all
+content the template may render. In `off` mode, math parsing is disabled and
+`present` is false. For segmented inputs, `present` covers all segments.
+It records parsed math, not TeX validity: `tex` preserves recognized expressions
+without validating them, while invalid TeX fails a `katex` or `mathml` build.
+Math in image alternative text stays as TeX with its delimiters, because an
+HTML `alt` attribute cannot contain rendered math. Write a plain-language
+alternative when readers need the mathematical meaning described.
+The fact can therefore be true when math occurs only in an image alternative or
+an unrendered segment, even though neither needs KaTeX CSS on the page.
+
+A template that renders `main` can use its facts to link KaTeX CSS:
+
+```tera
+{% if page.markdown.main.math.mode == "katex" and page.markdown.main.math.present %}
+  {% set math_css = asset(id="assets/katex/katex.min.css") %}
+  <link rel="stylesheet" href="{{ math_css.url }}"{% if math_css.integrity %} integrity="{{ math_css.integrity }}" crossorigin="anonymous"{% endif %}>
+{% endif %}
+```
+
+When a template renders other inputs, uses a different mode in the Markdown
+filter, or adds math through raw HTML or an external renderer, include the
+resources those uses need as well.
+Heine does not infer a complete resource list for the rendered page.
+For example, a page combining `katex` and `tex` inputs needs the KaTeX
+stylesheet for the former and any resources required by the site's chosen TeX
+renderer for the latter.
+
 ## Install the stylesheet and fonts
 
 The current renderer tracks KaTeX 0.19.1. Download its distribution, then copy
@@ -73,8 +147,11 @@ For long display formulas, a site may add horizontal scrolling:
 
 The starter kit includes the KaTeX assets and STIX Two Math. The starter site
 uses KaTeX by default; changing only `math = "katex"` to `math = "mathml"` in
-its `heine.toml` switches to native MathML with STIX. A site created with
-`heine new` leaves math off and does not include these assets.
+its `heine.toml` switches to native MathML with STIX. The kit links its KaTeX
+stylesheet when a page's `main` Markdown input contains KaTeX math in its
+declared mode. Templates that render other inputs, use a different filter mode,
+or add math in another way must link the resources those uses need. A site
+created with `heine new` leaves math off and does not include these assets.
 
 ## Supported input and diagnostics
 

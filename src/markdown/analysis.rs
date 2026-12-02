@@ -52,6 +52,19 @@ use super::{
 pub(crate) struct MarkdownFacts {
     word_count: u64,
     reading_time: Option<u64>,
+    math: MathFacts,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+struct MathFacts {
+    mode: crate::config::MathMode,
+    present: bool,
+}
+
+impl MarkdownFacts {
+    pub(crate) fn math_mode(&self) -> crate::config::MathMode {
+        self.math.mode
+    }
 }
 
 /// Source-derived values used by independent features that read declared
@@ -69,17 +82,24 @@ impl MarkdownAnalysis {
     pub(super) fn combine_segments(
         segments: impl IntoIterator<Item = Self>,
         words_per_minute: Option<NonZeroU64>,
+        mode: crate::config::MathMode,
     ) -> Self {
         let mut word_count = 0;
+        let mut math_present = false;
         let mut search_sections = Vec::new();
         for segment in segments {
             word_count += segment.facts.word_count;
+            math_present |= segment.facts.math.present;
             search_sections.extend(segment.search_sections);
         }
         Self {
             facts: MarkdownFacts {
                 word_count,
                 reading_time: words_per_minute.map(|rate| word_count.div_ceil(rate.get())),
+                math: MathFacts {
+                    mode,
+                    present: math_present,
+                },
             },
             search_sections,
             renderer_requests: Vec::new(),
@@ -205,18 +225,23 @@ fn analyze_inner(
         .map(|_| UnresolvedFootnoteReferenceScanner::default());
     let mut events = Parser::new_ext(input, options(config)).into_offset_iter();
     let mut request_index = 0;
+    let mut math_present = false;
 
     while let Some((event, span)) = events.next() {
+        while request_index < renderer_requests.len()
+            && renderer_requests[request_index].span().end <= span.start
+        {
+            request_index += 1;
+        }
+        let inside_request = renderer_requests.get(request_index).is_some_and(|request| {
+            let request = request.span();
+            span.start >= request.start && span.end <= request.end
+        });
+        let is_math = matches!(event, Event::InlineMath(_) | Event::DisplayMath(_));
+        if is_math && !inside_request {
+            math_present = true;
+        }
         if let Some(collector) = &mut citations {
-            while request_index < renderer_requests.len()
-                && renderer_requests[request_index].span().end <= span.start
-            {
-                request_index += 1;
-            }
-            let inside_request = renderer_requests.get(request_index).is_some_and(|request| {
-                let request = request.span();
-                span.start >= request.start && span.end <= request.end
-            });
             if inside_request {
                 collector.clear_pending();
             } else {
@@ -251,7 +276,9 @@ fn analyze_inner(
             }
             continue;
         }
-        if let Some(validation) = validation {
+        if let Some(validation) = validation
+            && !(inside_request && is_math)
+        {
             validate_event(&event, span.clone(), validation.renderer, validation.links)?;
         }
         if starts_source_text_structure(&event) {
@@ -340,6 +367,10 @@ fn analyze_inner(
         facts: MarkdownFacts {
             word_count,
             reading_time,
+            math: MathFacts {
+                mode: config.math(),
+                present: math_present,
+            },
         },
         search_sections: sections,
         renderer_requests: resolved_renderer_requests,

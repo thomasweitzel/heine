@@ -278,9 +278,15 @@ fn transformed_events_with_citations(
     let events = apply_renderer_replacements(events, replacements);
     let events = super::citation::replace_events(events, citations)?;
     let mut footnote_definition_depth = 0usize;
+    let mut image_depth = 0usize;
     let mut transformed_events = Vec::with_capacity(events.len());
     for (event, span) in events {
         let outside_footnote = footnote_definition_depth == 0;
+        match &event {
+            Event::Start(Tag::Image { .. }) => image_depth += 1,
+            Event::End(TagEnd::Image) => image_depth -= 1,
+            _ => {}
+        }
         match &event {
             Event::Start(Tag::FootnoteDefinition(_)) => footnote_definition_depth += 1,
             Event::End(TagEnd::FootnoteDefinition) => footnote_definition_depth -= 1,
@@ -292,6 +298,7 @@ fn transformed_events_with_citations(
             &mut anchors,
             &mut task_labels,
             outside_footnote,
+            image_depth > 0,
             Some(&mut ordinary_footnotes),
         )?;
         transformed_events.push((transformed, span));

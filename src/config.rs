@@ -832,9 +832,9 @@ pub(crate) struct AssetConfig {
 pub(crate) struct MarkdownConfig {
     extensions: Vec<MarkdownExtension>,
     math: MathMode,
-    highlighting: Option<HighlightingConfig>,
-    tables: Option<TablesConfig>,
-    margin_footnotes: Option<MarginFootnotesConfig>,
+    highlighting: Option<Arc<HighlightingConfig>>,
+    tables: Option<Arc<TablesConfig>>,
+    margin_footnotes: Option<Arc<MarginFootnotesConfig>>,
 }
 
 impl MarkdownConfig {
@@ -846,16 +846,29 @@ impl MarkdownConfig {
         self.math
     }
 
+    pub(crate) fn with_math(&self, math: MathMode) -> std::borrow::Cow<'_, Self> {
+        if self.math == math {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        let mut config = self.clone();
+        config.math = math;
+        std::borrow::Cow::Owned(config)
+    }
+
+    pub(crate) fn set_math(&mut self, math: MathMode) {
+        self.math = math;
+    }
+
     pub(crate) fn highlighting(&self) -> Option<&HighlightingConfig> {
-        self.highlighting.as_ref()
+        self.highlighting.as_deref()
     }
 
     pub(crate) fn tables(&self) -> Option<&TablesConfig> {
-        self.tables.as_ref()
+        self.tables.as_deref()
     }
 
     pub(crate) fn margin_footnotes(&self) -> Option<&MarginFootnotesConfig> {
-        self.margin_footnotes.as_ref()
+        self.margin_footnotes.as_deref()
     }
 }
 
@@ -1013,7 +1026,7 @@ pub(crate) enum MarkdownExtension {
     Footnotes,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum MathMode {
     #[default]
@@ -1057,13 +1070,15 @@ impl SiteConfig {
         diagnostics: &crate::source_diagnostic::DiagnosticPaths,
     ) {
         if let Some(margin_footnotes) = &mut self.markdown.margin_footnotes {
-            margin_footnotes.attach_source(diagnostics.named_source(path, source, "TOML"));
+            Arc::make_mut(margin_footnotes)
+                .attach_source(diagnostics.named_source(path, source, "TOML"));
         }
         if let Some(tables) = &mut self.markdown.tables {
-            tables.attach_source(diagnostics.named_source(path, source, "TOML"));
+            Arc::make_mut(tables).attach_source(diagnostics.named_source(path, source, "TOML"));
         }
         if let Some(highlighting) = &mut self.markdown.highlighting {
-            highlighting.stylesheet_source = Some(diagnostics.named_source(path, source, "TOML"));
+            Arc::make_mut(highlighting).stylesheet_source =
+                Some(diagnostics.named_source(path, source, "TOML"));
         }
         let licensing_source = Arc::new(diagnostics.named_source(path, source, "TOML"));
         self.licensing.attach_source(licensing_source.clone());

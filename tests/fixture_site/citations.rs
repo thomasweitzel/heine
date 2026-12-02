@@ -1,5 +1,37 @@
 use super::*;
 
+#[test]
+fn per_input_math_works_with_citations_and_margin_footnotes() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nextensions = ['footnotes']\nmath = 'off'\n[markdown.margin_footnotes]\nmarker_message = 'footnote-marker'\n");
+    fixture.write(
+        "locales/en/site.ftl",
+        "footnote-marker = Footnote { $number }\n",
+    );
+    fixture.write("content/en/index.page", "template = 'page.tera'\ncontent.main = 'index.md'\n[citations]\ncontent = 'main'\nbibliography = ['works.bib']\nstyle = 'style.csl'\n[footnotes]\ncontent = 'main'\n[markdown.math]\nmain = 'mathml'\n");
+    fixture.write(
+        "content/en/index.md",
+        "An equation $x$ and citation [@work].[^one]\n\n[^one]: Note with $y$ and ![Plot $z$](https://example.org/a.png).\n",
+    );
+    fixture.write(
+        "citations/works.bib",
+        "@book{work, title={Example}, author={Smith, Alice}, year={2024}}\n",
+    );
+    fixture.write("citations/style.csl", r#"<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text"><info><title>Example</title><id>https://example.org/style</id></info><citation><layout><text variable="title"/></layout></citation><bibliography><layout><text variable="title"/></layout></bibliography></style>"#);
+    fixture.write(
+        "templates/page.tera",
+        "{{ markdown(content='main') }}{{ bibliography() }}",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("math, citation and note build");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert_eq!(output.matches("<math").count(), 2, "{output}");
+    assert!(output.contains("alt=\"Plot $z$\""), "{output}");
+    assert!(
+        output.contains("csl-bibliography") && output.contains("__heine-footnote"),
+        "{output}"
+    );
+}
+
 /// Page and directory settings both reach the published output.
 #[test]
 fn citation_settings_render_citations_and_bibliography() {

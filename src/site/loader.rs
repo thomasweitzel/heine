@@ -521,6 +521,18 @@ pub(super) fn load_page(
         }
         content.insert(name, loaded.value);
     }
+    let mut markdown_modes = BTreeMap::new();
+    for (name, mode) in raw.markdown.math {
+        if !markdown_names.contains(&name) {
+            return Err(invalid(
+                path,
+                &text,
+                mode.span().into(),
+                format!("markdown.math entry {name:?} must name a declared Markdown input"),
+            ));
+        }
+        markdown_modes.insert(name, mode.into_inner());
+    }
     let page_citations = raw
         .citations
         .map(|value| policy::parse_citations(value, path, &text, false))
@@ -702,6 +714,11 @@ pub(super) fn load_page(
 
     let mut shared_footnotes = None;
     let toc = toc_input.map(|(settings, markdown)| {
+        let mode = markdown_modes
+            .get(&settings.content)
+            .copied()
+            .unwrap_or(context.markdown.math());
+        let markdown_config = context.markdown.with_math(mode);
         let input = component_plans
             .get(&settings.content)
             .map_or(markdown, |plan| plan.normalized());
@@ -713,7 +730,7 @@ pub(super) fn load_page(
                 &source.display_path,
                 settings.content.clone(),
                 (input, authored),
-                context.markdown,
+                &markdown_config,
                 (*marker).to_owned(),
                 settings.min_level,
                 settings.max_level,
@@ -724,13 +741,18 @@ pub(super) fn load_page(
             crate::markdown::toc_plan(
                 settings.content.clone(),
                 input,
-                context.markdown,
+                &markdown_config,
                 settings.min_level,
                 settings.max_level,
             )
         }
     });
     let footnotes = if let Some((settings, source, authored, marker)) = footnote_input {
+        let mode = markdown_modes
+            .get(&settings.content)
+            .copied()
+            .unwrap_or(context.markdown.math());
+        let markdown_config = context.markdown.with_math(mode);
         let input = component_plans
             .get(&settings.content)
             .map_or(authored, |plan| plan.normalized());
@@ -741,7 +763,7 @@ pub(super) fn load_page(
                     &source.display_path,
                     settings.content.clone(),
                     (input, authored),
-                    context.markdown,
+                    &markdown_config,
                     marker.to_owned(),
                 ),
             }
@@ -858,6 +880,7 @@ pub(super) fn load_page(
         subdirs,
         content,
         markdown_content: markdown_names,
+        markdown_modes,
         markdown_sources,
         renderer_sources,
         renderer_requests: BTreeMap::new(),
