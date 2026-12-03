@@ -1,4 +1,8 @@
-//! Raw and validated page representations, plus the template-facing page view.
+//! Validated page representations and the template-facing page view.
+
+mod raw;
+
+pub(super) use raw::{RawPage, RawPagination, RawRendererSource, RawSeriesMembership};
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -11,7 +15,7 @@ use std::{
 
 use jiff::Timestamp;
 use miette::{NamedSource, SourceSpan};
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Serialize, Serializer};
 use serde_json::Value;
 
 use crate::{
@@ -122,103 +126,6 @@ pub(super) struct LoadedPage {
     pub(super) content_inputs: BTreeSet<PathBuf>,
 }
 
-/// The TOML shape written by site authors. This is intentionally separate
-/// from `Page`, whose fields represent only validated application state.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct RawPage {
-    // `PageProbe` validates draft syntax before full page loading. Keeping the
-    // field here preserves this strict schema without repeating that work.
-    #[serde(rename = "draft")]
-    pub(super) _draft: Option<toml::Spanned<bool>>,
-    pub(super) template: Option<toml::Spanned<toml::Value>>,
-    pub(super) title: Option<toml::Spanned<String>>,
-    pub(super) description: Option<toml::Spanned<String>>,
-    pub(super) summary: Option<toml::Spanned<String>>,
-    pub(super) authors: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
-    pub(super) translationid: Option<toml::Spanned<String>>,
-    #[serde(rename = "date")]
-    pub(super) legacy_date: Option<toml::Spanned<toml::Value>>,
-    pub(super) published: Option<toml::Spanned<toml::Value>>,
-    pub(super) updated: Option<toml::Spanned<toml::Value>>,
-    pub(super) sitemap: Option<toml::Spanned<bool>>,
-    pub(super) toc: Option<toml::Spanned<toml::Value>>,
-    pub(super) footnotes: Option<toml::Spanned<toml::Value>>,
-    pub(super) citations: Option<toml::Spanned<toml::Value>>,
-    pub(super) extra: Option<toml::Spanned<toml::Value>>,
-    #[serde(default)]
-    pub(super) content: BTreeMap<String, toml::Spanned<String>>,
-    #[serde(default)]
-    pub(super) markdown: RawPageMarkdown,
-    #[serde(default)]
-    pub(super) render: BTreeMap<toml::Spanned<String>, RawRendererSource>,
-    #[serde(default)]
-    pub(super) taxonomies: BTreeMap<toml::Spanned<String>, Vec<toml::Spanned<String>>>,
-    pub(super) collections: Option<Vec<toml::Spanned<String>>>,
-    #[serde(default)]
-    pub(super) series: Vec<RawSeriesMembership>,
-    pub(super) weight: Option<toml::Spanned<toml::Value>>,
-    pub(super) pagination: Option<RawPagination>,
-    #[serde(default = "default_suffix")]
-    pub(super) suffix: toml::Spanned<String>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct RawPageMarkdown {
-    #[serde(default)]
-    pub(super) math: BTreeMap<String, toml::Spanned<crate::config::MathMode>>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct RawRendererSource {
-    pub(super) file: Option<toml::Spanned<String>>,
-    pub(super) root: Option<toml::Spanned<String>>,
-    pub(super) entry: Option<toml::Spanned<String>>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct RawSeriesMembership {
-    pub(super) id: toml::Spanned<String>,
-    pub(super) position: toml::Spanned<i64>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct RawPagination {
-    pub(super) collection: toml::Spanned<String>,
-    pub(super) per_page: toml::Spanned<usize>,
-    #[serde(default = "default_pagination_segment")]
-    pub(super) segment: toml::Spanned<String>,
-    #[serde(default)]
-    pub(super) navigation: RawPaginationNavigation,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct RawPaginationNavigation {
-    #[serde(default = "default_navigation_window")]
-    pub(super) window: toml::Spanned<usize>,
-}
-
-impl Default for RawPaginationNavigation {
-    fn default() -> Self {
-        Self {
-            window: default_navigation_window(),
-        }
-    }
-}
-
-fn default_pagination_segment() -> toml::Spanned<String> {
-    toml::Spanned::new(0..0, "page".into())
-}
-
-fn default_navigation_window() -> toml::Spanned<usize> {
-    toml::Spanned::new(0..0, 1)
-}
-
 /// The common authored metadata shape for pages and directory descriptors.
 #[derive(Debug, Default)]
 pub(super) struct RawMetadata {
@@ -321,10 +228,6 @@ impl Metadata {
                 .is_some(),
         }
     }
-}
-
-fn default_suffix() -> toml::Spanned<String> {
-    toml::Spanned::new(0..0, ".html".into())
 }
 
 /// A single filename extension used to derive a rendered page path.
