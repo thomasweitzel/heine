@@ -940,6 +940,31 @@ fn page_toml_error(
     error: toml::de::Error,
     diagnostics: &crate::source_diagnostic::DiagnosticPaths,
 ) -> Error {
+    if error.message().starts_with("unknown field")
+        && error.message().contains("expected `math`")
+        && let Some(span) = error.span()
+        && let Some(key) = text.get(span.clone())
+        && let Ok(parsed_key) = toml::from_str::<toml::Table>(&format!("{key} = ''"))
+        && let Some(name) = parsed_key.keys().next()
+        && let Ok(value) = toml::from_str::<toml::Value>(text)
+        && value
+            .get("content")
+            .and_then(toml::Value::as_table)
+            .is_some_and(|content| content.contains_key(name))
+        && value
+            .get("markdown")
+            .and_then(|markdown| markdown.get(name))
+            .and_then(toml::Value::as_table)
+            .is_some_and(|table| table.contains_key("math"))
+    {
+        return invalid_with(
+            diagnostics,
+            path,
+            text,
+            span.into(),
+            format!("use [markdown.math] and set {key} to the desired mode for this input"),
+        );
+    }
     Error::PageToml(Box::new(PageTomlDiagnostic {
         path: diagnostics.display_path(path),
         message: error.message().to_owned(),

@@ -63,9 +63,15 @@ you pass `math`. For a segment, pass its declared input's effective mode:
 {{ page.content.example.lead | markdown(math=page.markdown.example.math.mode) }}
 ```
 
-This also applies when the text comes from another page. The filter cannot
-recover a source identity from the text. Source-aware features retain their
-existing requirement to use `markdown(content="…")`.
+The filter cannot recover a source identity from the text, including when that
+text comes from another page. Source-aware features retain their existing
+requirement to use `markdown(content="…")`.
+
+Heine checks declared Markdown before rendering templates, using the input's
+effective mode. A filter argument changes only that rendering call. For
+example, passing `math="tex"` to the filter does not prevent an input declared
+as `katex` from failing its earlier TeX check. Set the input's `.page` override
+to `tex` when it needs to preserve expressions that KaTeX cannot parse.
 
 For example, to render another page's declared input with that page's mode:
 

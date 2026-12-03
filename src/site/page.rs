@@ -685,10 +685,11 @@ impl Page {
                 crate::markdown::analyze_segmented_source(
                     analysis_inputs,
                     &crate::content::segment_ranges(authored),
-                )?
+                )
             } else {
-                crate::markdown::analyze_source_with_links(analysis_inputs)?
-            };
+                crate::markdown::analyze_source_with_links(analysis_inputs)
+            }
+            .map_err(|error| error.with_math_context(self.source.name(), name, mode))?;
             if let Some(collector) = citation_collector {
                 if let Some(problem) = collector.problems.into_iter().next() {
                     return Err(Box::new(crate::markdown::source_error(

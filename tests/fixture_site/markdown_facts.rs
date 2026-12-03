@@ -33,12 +33,15 @@ fn math_overrides_check_input_names_and_filter_modes() {
     fixture.write("heine.toml", "[markdown]\nmath = 'tex'\n");
     fixture.write("content/en/index.md", "Text $x$.\n");
     fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
-    for (name, value) in [("missing", "tex"), ("main", "invalid")] {
+    for (name, value, message) in [
+        ("missing", "tex", "declared Markdown input"),
+        ("main", "invalid", "invalid math mode"),
+    ] {
         fixture.write("content/en/index.page", &format!("template = 'page.tera'\ncontent.main = 'index.md'\n[markdown.math]\n{name} = '{value}'\n"));
         let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid override");
         let report = format!("{error:?}");
         assert!(
-            report.contains("index.page") && report.contains(value),
+            report.contains("index.page") && report.contains(value) && report.contains(message),
             "{report}"
         );
     }
@@ -51,7 +54,88 @@ fn math_overrides_check_input_names_and_filter_modes() {
         "{{ '$x$' | markdown(math='invalid') }}",
     );
     let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid filter mode");
-    assert!(format!("{error:?}").contains("markdown math must be"));
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("invalid math mode")
+            && report.contains("invalid")
+            && report.contains("mathml"),
+        "{report}"
+    );
+}
+
+#[test]
+fn misplaced_per_input_math_table_reports_the_correct_form() {
+    for key in ["main", "\"main\"", "'main'", "\"ma\\u0069n\""] {
+        let fixture = Fixture::new();
+        fixture.write(
+            "content/en/index.page",
+            &format!("template = 'page.tera'\ncontent.main = 'index.md'\n[markdown.{key}]\nmath = 'tex'\n"),
+        );
+        fixture.write("content/en/index.md", "$x$\n");
+        fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+        let error = build_at(fixture.path(), BuildMode::Full).expect_err("misplaced table");
+        let report = format!("{error:?}");
+        assert!(
+            report.contains("index.page")
+                && report.contains("[markdown.math]")
+                && report.contains(key),
+            "{key}: {report}"
+        );
+    }
+}
+
+#[test]
+fn shared_markdown_error_identifies_page_input_and_mode() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'off'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'shared.md'\n[markdown.math]\nmain = 'tex'\n",
+    );
+    fixture.write(
+        "content/en/other.page",
+        "template = 'page.tera'\ncontent.main = 'shared.md'\n[markdown.math]\nmain = 'katex'\n",
+    );
+    fixture.write("content/en/shared.md", "$\\notreal{x}$\n");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid math");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("shared.md")
+            && report.contains("other.page")
+            && report.contains("main")
+            && report.contains("katex"),
+        "{report}"
+    );
+}
+
+#[test]
+fn filter_math_mode_does_not_change_declared_input_validation() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write("content/en/index.md", "$\\notreal{x}$\n");
+    fixture.write(
+        "templates/page.tera",
+        "{{ page.content.main | markdown(math='tex') }}",
+    );
+    let error =
+        build_at(fixture.path(), BuildMode::Full).expect_err("declared mode is checked first");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("index.md") && report.contains("katex"),
+        "{report}"
+    );
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n[markdown.math]\nmain = 'tex'\n",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("declared tex mode preserves input");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert!(output.contains("$\\notreal{x}$"), "{output}");
 }
 
 #[test]

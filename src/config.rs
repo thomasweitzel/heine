@@ -1026,14 +1026,54 @@ pub(crate) enum MarkdownExtension {
     Footnotes,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "String")]
 pub(crate) enum MathMode {
     #[default]
     Off,
     Katex,
     Mathml,
     Tex,
+}
+
+impl MathMode {
+    const ALL: [Self; 4] = [Self::Off, Self::Katex, Self::Mathml, Self::Tex];
+
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Katex => "katex",
+            Self::Mathml => "mathml",
+            Self::Tex => "tex",
+        }
+    }
+}
+
+impl std::str::FromStr for MathMode {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|mode| mode.as_str() == value)
+            .ok_or_else(|| {
+                format!("invalid math mode {value:?}; expected off, katex, mathml, or tex")
+            })
+    }
+}
+
+impl TryFrom<String> for MathMode {
+    type Error = String;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        value.parse()
+    }
+}
+
+impl serde::Serialize for MathMode {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
 }
 
 impl AssetConfig {
@@ -1146,6 +1186,19 @@ pub(crate) struct ConfigDiagnostic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn math_mode_names_round_trip_through_parser_and_serialization() {
+        for mode in MathMode::ALL {
+            let name = mode.as_str();
+            assert_eq!(name.parse::<MathMode>().expect("mode parses"), mode);
+            assert_eq!(serde_json::to_value(mode).expect("mode serializes"), name);
+            assert_eq!(
+                serde_json::from_value::<MathMode>(name.into()).expect("mode deserializes"),
+                mode
+            );
+        }
+    }
 
     #[test]
     fn integrity_algorithm_deserializes_from_config() {

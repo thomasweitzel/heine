@@ -49,6 +49,8 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Fixed
 
+- **Math configuration diagnostics.** Reports identify misplaced per-input
+  settings and the page and mode responsible for invalid math in shared input.
 - **External renderer math.** TeX-like text inside renderer directives is not
   checked or counted as Heine Markdown math.
 - **Math in image alternatives.** Image alternative text keeps recognized

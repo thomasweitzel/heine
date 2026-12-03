@@ -40,14 +40,11 @@ pub(super) fn register(
               state: &tera::State|
               -> tera::TeraResult<tera::Value> {
             arguments::only("markdown", &kwargs, &["math"])?;
-            let mode = match kwargs.get::<&str>("math")? {
-                None => markdown_filter_renderer.config().math(),
-                Some("off") => crate::config::MathMode::Off,
-                Some("katex") => crate::config::MathMode::Katex,
-                Some("mathml") => crate::config::MathMode::Mathml,
-                Some("tex") => crate::config::MathMode::Tex,
-                Some(_) => return Err(tera::Error::message("markdown math must be off, katex, mathml, or tex")),
-            };
+            let mode = kwargs.get::<&str>("math")?
+                .map(str::parse::<crate::config::MathMode>)
+                .transpose()
+                .map_err(tera::Error::message)?
+                .unwrap_or(markdown_filter_renderer.config().math());
             let renderer = markdown_filter_renderer.with_math(mode);
             if markdown_runtime.contains_renderer_marker(input) {
                 return Err(tera::Error::message(

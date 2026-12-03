@@ -500,6 +500,24 @@ pub(crate) struct SourceError {
     help: String,
 }
 
+impl SourceError {
+    pub(crate) fn with_math_context(
+        mut self: Box<Self>,
+        page: &str,
+        input: &str,
+        mode: MathMode,
+    ) -> Box<Self> {
+        if self.kind == "math" {
+            self.help = format!(
+                "{}; input {input:?} in {page} uses math mode {:?}",
+                self.help,
+                mode.as_str()
+            );
+        }
+        self
+    }
+}
+
 /// Keeps parsed tables semantic while giving site CSS one scrollable owner.
 ///
 /// Changing a table's own `display` can remove its table semantics for assistive
