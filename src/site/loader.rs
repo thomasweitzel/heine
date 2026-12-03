@@ -1,8 +1,10 @@
 //! Filesystem discovery and source-aware loading of page definitions.
 
 mod discovery;
+mod memberships;
 mod pagination;
 mod policy;
+mod renderer_sources;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -15,13 +17,9 @@ use std::{
 use miette::{Diagnostic, NamedSource, SourceSpan};
 use serde_json::Value;
 use thiserror::Error as ThisError;
-use walkdir::WalkDir;
 
 use crate::{
-    config::{
-        CollectionsConfig, EditorialTimeZone, SeriesConfig, SeriesName, TaxonomiesConfig,
-        TaxonomyName,
-    },
+    config::{CollectionsConfig, EditorialTimeZone, SeriesConfig, TaxonomiesConfig},
     content,
     locale::Locale,
     output::OutputPath,
@@ -30,14 +28,15 @@ use crate::{
         metadata::{Requirement, key_span, parse_metadata},
         page::{
             DirectoryView, LoadedPage, Metadata, OutputSuffix, Page, PageId, RawMetadata, RawPage,
-            RawRendererSource, SeriesMembership, SiblingWeight, Task, TaxonomyMembership,
-            TaxonomyTermMembership, TranslationId,
+            RawRendererSource, SiblingWeight, Task, TranslationId,
         },
     },
     source_path,
 };
 
 pub(super) use discovery::{content_entries, relative_path, subdirectories};
+pub(crate) use memberships::{DuplicateSeriesMembership, DuplicateTaxonomyTerm};
+use memberships::{series_for, taxonomies_for};
 use pagination::pagination_for;
 pub(crate) use policy::DuplicateCollectionMembership;
 pub(super) use policy::load_descriptors;
@@ -45,6 +44,7 @@ use policy::{
     DirectoryDescriptor, FootnotesPolicy, authors_for, collections_for, descriptor_ancestors,
     effective_footnotes, footnotes_for, parse_footnotes, parse_toc, template_for, toc_for,
 };
+use renderer_sources::renderer_sources_for;
 
 /// Keeps Markdown-owned interface messages source-aware through locale
 /// validation, rather than turning a missing translation into a render error.
@@ -116,56 +116,11 @@ impl MarkdownMessageConfigurationDiagnostic {
 }
 
 #[derive(Debug, Diagnostic, ThisError)]
-#[error("Series {series:?} is declared more than once")]
-#[diagnostic(code(heine::series::duplicate_membership))]
-pub(crate) struct DuplicateSeriesMembership {
-    series: String,
-    #[source_code]
-    source_code: Arc<NamedSource<String>>,
-    #[label("duplicate membership declared here")]
-    span: SourceSpan,
-    #[related]
-    first: Vec<FirstSeriesMembership>,
-}
-
-#[derive(Debug, Diagnostic, ThisError)]
-#[error("first Series membership is declared here")]
-struct FirstSeriesMembership {
-    #[source_code]
-    source_code: Arc<NamedSource<String>>,
-    #[label("first membership")]
-    span: SourceSpan,
-}
-
-#[derive(Debug, Diagnostic, ThisError)]
 #[error("first declaration of this collection membership")]
 struct FirstCollectionMembership {
     #[source_code]
     source_code: Arc<NamedSource<String>>,
     #[label("first membership here")]
-    span: SourceSpan,
-}
-
-#[derive(Debug, Diagnostic, ThisError)]
-#[error("taxonomy term {term:?} is declared more than once for taxonomy {taxonomy:?}")]
-#[diagnostic(code(heine::taxonomy::duplicate_term))]
-pub(crate) struct DuplicateTaxonomyTerm {
-    taxonomy: String,
-    term: String,
-    #[source_code]
-    source_code: Arc<NamedSource<String>>,
-    #[label("duplicate term here")]
-    span: SourceSpan,
-    #[related]
-    first: Vec<FirstTaxonomyTerm>,
-}
-
-#[derive(Debug, Diagnostic, ThisError)]
-#[error("first declaration of this taxonomy term")]
-struct FirstTaxonomyTerm {
-    #[source_code]
-    source_code: Arc<NamedSource<String>>,
-    #[label("first term here")]
     span: SourceSpan,
 }
 
@@ -1033,176 +988,6 @@ fn sitemap_for(
     Ok(false)
 }
 
-/// Parses page-local Series memberships. Unlike collections, Series never
-/// inherit from a directory because each page owns its own position.
-fn series_for(
-    values: Vec<super::page::RawSeriesMembership>,
-    config: Option<&SeriesConfig>,
-    path: &Path,
-    source: &str,
-) -> Result<Vec<SeriesMembership>, Error> {
-    if values.is_empty() {
-        return Ok(Vec::new());
-    }
-    let first_span: SourceSpan = values[0].id.span().into();
-    let config = config.ok_or_else(|| {
-        invalid(
-            path,
-            source,
-            first_span,
-            "field `series` requires a [series] table in heine.toml",
-        )
-    })?;
-    let named_source = Arc::new(crate::source_diagnostic::named_source_at_display_path(
-        path,
-        source.to_owned(),
-        "TOML",
-    ));
-    let mut memberships = Vec::with_capacity(values.len());
-    for value in values {
-        let span: SourceSpan = value.id.span().into();
-        let raw = value.id.into_inner();
-        let name = SeriesName::parse(raw.clone())
-            .map_err(|message| invalid(path, source, span, message))?;
-        if !config.contains(&name) {
-            let available = config
-                .definitions()
-                .keys()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>();
-            let detail = if available.is_empty() {
-                "no Series definitions are configured".to_owned()
-            } else {
-                format!("available Series: {}", available.join(", "))
-            };
-            return Err(invalid(
-                path,
-                source,
-                span,
-                format!("series {raw:?} is not configured; {detail}"),
-            ));
-        }
-        if let Some(first) = memberships
-            .iter()
-            .find(|membership: &&SeriesMembership| membership.name == name)
-        {
-            return Err(Error::DuplicateSeriesMembership(Box::new(
-                DuplicateSeriesMembership {
-                    series: raw,
-                    source_code: named_source,
-                    span,
-                    first: vec![FirstSeriesMembership {
-                        source_code: first.source.clone(),
-                        span: first.span,
-                    }],
-                },
-            )));
-        }
-        let position_span: SourceSpan = value.position.span().into();
-        let position = value.position.into_inner();
-        let position = usize::try_from(position)
-            .ok()
-            .filter(|value| *value > 0)
-            .ok_or_else(|| {
-                invalid(
-                    path,
-                    source,
-                    position_span,
-                    "series position must be a positive integer",
-                )
-            })?;
-        memberships.push(SeriesMembership {
-            name,
-            position,
-            source: named_source.clone(),
-            span,
-            position_span,
-        });
-    }
-    Ok(memberships)
-}
-
-fn taxonomies_for(
-    values: BTreeMap<toml::Spanned<String>, Vec<toml::Spanned<String>>>,
-    config: &TaxonomiesConfig,
-    path: &Path,
-    source: &str,
-) -> Result<Vec<TaxonomyMembership>, Error> {
-    let named_source = Arc::new(crate::source_diagnostic::named_source_at_display_path(
-        path,
-        source.to_owned(),
-        "TOML",
-    ));
-    let mut memberships = Vec::with_capacity(values.len());
-    for (name, values) in values {
-        let name_span: SourceSpan = name.span().into();
-        let raw_name = name.into_inner();
-        let name = TaxonomyName::parse(raw_name.clone())
-            .map_err(|message| invalid(path, source, name_span, message))?;
-        if !config.contains(&name) {
-            return Err(invalid(
-                path,
-                source,
-                name_span,
-                format!("taxonomy {raw_name:?} is not configured"),
-            ));
-        }
-        if values.is_empty() {
-            return Err(invalid(
-                path,
-                source,
-                name_span,
-                "taxonomy term lists must contain at least one term",
-            ));
-        }
-        let mut terms = Vec::with_capacity(values.len());
-        for value in values {
-            let span: SourceSpan = value.span().into();
-            let term = value.into_inner();
-            if term.is_empty() {
-                return Err(invalid(
-                    path,
-                    source,
-                    span,
-                    "taxonomy terms must not be empty",
-                ));
-            }
-            if !crate::output::is_safe_output_component(&term) {
-                return Err(invalid(
-                    path,
-                    source,
-                    span,
-                    "taxonomy terms must be portable output filename components",
-                ));
-            }
-            if let Some(first) = terms
-                .iter()
-                .find(|existing: &&TaxonomyTermMembership| existing.term == term)
-            {
-                return Err(Error::DuplicateTaxonomyTerm(Box::new(
-                    DuplicateTaxonomyTerm {
-                        taxonomy: name.to_string(),
-                        term,
-                        source_code: named_source,
-                        span,
-                        first: vec![FirstTaxonomyTerm {
-                            source_code: first.source.clone(),
-                            span: first.span,
-                        }],
-                    },
-                )));
-            }
-            terms.push(TaxonomyTermMembership {
-                term,
-                source: named_source.clone(),
-                span,
-            });
-        }
-        memberships.push(TaxonomyMembership { name, terms });
-    }
-    Ok(memberships)
-}
-
 fn validate_requirements<'a>(
     subject: &str,
     path: &Path,
@@ -1261,213 +1046,6 @@ fn resolve_content_path(
         }
     }
     Ok(content_root.join(relative))
-}
-
-fn renderer_sources_for(
-    declarations: BTreeMap<toml::Spanned<String>, RawRendererSource>,
-    project_content_root: &Path,
-    page_path: &Path,
-    diagnostic_path: &Path,
-    source: &str,
-) -> Result<BTreeMap<String, crate::renderer::Source>, Error> {
-    let mut resolved = BTreeMap::new();
-    for (name, declaration) in declarations {
-        let name_span = name.span().into();
-        let name = name.into_inner();
-        if !source_path::is_simple_identifier(&name) {
-            return Err(invalid(
-                diagnostic_path,
-                source,
-                name_span,
-                format!("renderer source name {name:?} must be a simple identifier"),
-            ));
-        }
-        let RawRendererSource { file, root, entry } = declaration;
-        let renderer_source = match (file, root, entry) {
-            (Some(file), None, None) => {
-                let span = file.span().into();
-                let reference = file.into_inner();
-                let path = resolve_renderer_path(project_content_root, page_path, &reference)
-                    .map_err(|message| invalid(diagnostic_path, source, span, message))?;
-                check_renderer_file(&path, diagnostic_path, source, span, &reference)?;
-                crate::renderer::Source::file(path, span)
-            }
-            (None, Some(root), Some(entry)) => {
-                let root_span = root.span().into();
-                let root_reference = root.into_inner();
-                let root = resolve_renderer_path(project_content_root, page_path, &root_reference)
-                    .map_err(|message| invalid(diagnostic_path, source, root_span, message))?;
-                let metadata = fs::symlink_metadata(&root).map_err(|error| {
-                    invalid(
-                        diagnostic_path,
-                        source,
-                        root_span,
-                        format!("could not access renderer source bundle root {root_reference:?}: {error}"),
-                    )
-                })?;
-                if metadata.file_type().is_symlink() || !metadata.is_dir() {
-                    return Err(invalid(
-                        diagnostic_path,
-                        source,
-                        root_span,
-                        format!(
-                            "renderer source bundle root {root_reference:?} must be a non-symbolic-link directory"
-                        ),
-                    ));
-                }
-                let entry_span = entry.span().into();
-                let entry_reference = entry.into_inner();
-                let entry_path = resolve_renderer_path_from(&root, &root, &entry_reference)
-                    .map_err(|message| invalid(diagnostic_path, source, entry_span, message))?;
-                check_renderer_file(
-                    &entry_path,
-                    diagnostic_path,
-                    source,
-                    entry_span,
-                    &entry_reference,
-                )?;
-                let mut files = Vec::new();
-                for discovered in WalkDir::new(&root).sort_by_file_name() {
-                    let discovered = discovered.map_err(|error| {
-                        invalid(
-                            diagnostic_path,
-                            source,
-                            root_span,
-                            format!(
-                                "could not walk renderer source bundle {root_reference:?}: {error}"
-                            ),
-                        )
-                    })?;
-                    if discovered.file_type().is_symlink() {
-                        return Err(invalid(
-                            diagnostic_path,
-                            source,
-                            root_span,
-                            format!(
-                                "renderer source bundle {root_reference:?} contains symbolic link {}",
-                                discovered.path().display()
-                            ),
-                        ));
-                    }
-                    if discovered.file_type().is_file() {
-                        files.push(discovered.into_path());
-                    }
-                }
-                crate::renderer::Source::bundle(root, entry_path, files, root_span)
-            }
-            _ => {
-                return Err(invalid(
-                    diagnostic_path,
-                    source,
-                    (0, 0).into(),
-                    format!(
-                        "renderer source {name:?} must declare either file = \"...\" or both root = \"...\" and entry = \"...\""
-                    ),
-                ));
-            }
-        };
-        resolved.insert(name, renderer_source);
-    }
-    let mut owners = BTreeMap::new();
-    for (name, renderer_source) in &resolved {
-        for file in renderer_source.files() {
-            if let Some(first) = owners.insert(file, name) {
-                return Err(invalid(
-                    diagnostic_path,
-                    source,
-                    renderer_source.declaration_span(),
-                    format!(
-                        "renderer source {name:?} overlaps renderer source {first:?} at {}",
-                        file.display()
-                    ),
-                ));
-            }
-        }
-    }
-    Ok(resolved)
-}
-
-fn resolve_renderer_path(
-    project_content_root: &Path,
-    page_path: &Path,
-    reference: &str,
-) -> Result<PathBuf, String> {
-    let page_dir = page_path
-        .parent()
-        .ok_or_else(|| "page has no parent directory".to_owned())?;
-    resolve_renderer_path_from(project_content_root, page_dir, reference)
-}
-
-fn resolve_renderer_path_from(
-    root: &Path,
-    start: &Path,
-    reference: &str,
-) -> Result<PathBuf, String> {
-    if Path::new(reference).is_absolute() {
-        return Err(format!(
-            "renderer source {reference:?} must be relative to its page file"
-        ));
-    }
-    let mut path = start.to_path_buf();
-    for component in Path::new(reference).components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if path == root {
-                    return Err(format!(
-                        "renderer source {reference:?} escapes the content directory"
-                    ));
-                }
-                path.pop();
-            }
-            Component::Normal(part) if part.to_str().is_some_and(|part| !part.contains('\\')) => {
-                path.push(part)
-            }
-            Component::Normal(_) => {
-                return Err(format!(
-                    "renderer source {reference:?} must use UTF-8 path components without backslashes"
-                ));
-            }
-            Component::RootDir | Component::Prefix(_) => {
-                return Err(format!(
-                    "renderer source {reference:?} must be relative to its page file"
-                ));
-            }
-        }
-    }
-    if path.starts_with(root) {
-        Ok(path)
-    } else {
-        Err(format!(
-            "renderer source {reference:?} escapes the content directory"
-        ))
-    }
-}
-
-fn check_renderer_file(
-    path: &Path,
-    diagnostic_path: &Path,
-    source: &str,
-    span: SourceSpan,
-    reference: &str,
-) -> Result<(), Error> {
-    let metadata = fs::symlink_metadata(path).map_err(|error| {
-        invalid(
-            diagnostic_path,
-            source,
-            span,
-            format!("could not access renderer source {reference:?}: {error}"),
-        )
-    })?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err(invalid(
-            diagnostic_path,
-            source,
-            span,
-            format!("renderer source {reference:?} must be a regular non-symbolic-link file"),
-        ));
-    }
-    Ok(())
 }
 
 fn metadata_modified(path: &Path) -> Result<SystemTime, Error> {
