@@ -443,6 +443,15 @@ links directly to the GitHub Release assets. Publish the site after the assets
 exist, then check the rendered download page and every linked file. Confirm
 the crates.io link and installation instructions after the crate is available.
 
+## Update the live starter site
+
+Run `scripts/deploy-starter-site.sh v<version>` to build and upload the starter
+site from a committed Heine release. The script defaults to `HEAD` when no
+revision is supplied; it does not include uncommitted changes. It applies the
+live site's configuration in a temporary copy, minifies HTML, and synchronizes
+the result to `starter.heine.rs`, preserving the server's `stats/` and `error/`
+directories. It requires Heine, `minify`, `rsync`, and SSH access.
+
 ## Recover from a failed, canceled, or timed-out run
 
 A timed-out job is canceled and marked failed. Jobs that depend on it do not
