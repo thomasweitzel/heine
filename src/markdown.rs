@@ -591,16 +591,7 @@ pub(crate) fn analyze_segmented_source(
             scan_renderer_requests: false,
         })
         .map_err(|mut diagnostic| {
-            diagnostic.span = (
-                diagnostic.span.offset() + range.start,
-                diagnostic.span.len(),
-            )
-                .into();
-            diagnostic.source_code = crate::source_diagnostic::named_source_at_display_path(
-                inputs.display_path,
-                inputs.input,
-                "Markdown",
-            );
+            diagnostic.rebase(inputs.display_path, inputs.input, range.start);
             diagnostic
         })?;
         segments.push(result);
@@ -621,13 +612,7 @@ fn check_segmented_directives(
     let segment = &source[range.clone()];
     let located = |error| {
         let mut diagnostic = source_error(path, segment, error);
-        diagnostic.span = (
-            diagnostic.span.offset() + range.start,
-            diagnostic.span.len(),
-        )
-            .into();
-        diagnostic.source_code =
-            crate::source_diagnostic::named_source_at_display_path(path, source, "Markdown");
+        diagnostic.rebase(path, source, range.start);
         Box::new(diagnostic)
     };
     if let Some(plan) = ComponentPlan::parse(segment).map_err(located)?

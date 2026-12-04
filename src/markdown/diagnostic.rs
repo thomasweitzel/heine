@@ -17,15 +17,21 @@ pub(crate) struct SourceError {
     kind: &'static str,
     message: String,
     #[source_code]
-    pub(super) source_code: NamedSource<String>,
+    source_code: NamedSource<String>,
     #[label("{label}")]
-    pub(super) span: SourceSpan,
+    span: SourceSpan,
     label: String,
     #[help]
     help: String,
 }
 
 impl SourceError {
+    pub(super) fn rebase(&mut self, path: &Path, source: &str, offset: usize) {
+        self.span = (self.span.offset() + offset, self.span.len()).into();
+        self.source_code =
+            crate::source_diagnostic::named_source_at_display_path(path, source, "Markdown");
+    }
+
     pub(crate) fn with_math_context(
         mut self: Box<Self>,
         page: &str,
