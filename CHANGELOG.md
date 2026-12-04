@@ -32,7 +32,7 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
-## [0.14.2] - 2026-12-02
+## [0.14.2] - 2026-12-04
 
 ### Added
 
