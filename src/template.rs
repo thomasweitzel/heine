@@ -582,6 +582,12 @@ impl TemplateEngine {
         let assets = self.runtime.assets().with_locale(locale.clone());
         let pages = self.runtime.pages().with_locale(locale.clone());
         for name in page.component_markdown_names() {
+            let mode = page.markdown_math_mode(name).ok_or_else(|| Error::Render {
+                template: "Markdown block component".into(),
+                rendering: format!(" (while {rendering})"),
+                source: tera::Error::message("Markdown input has no resolved math mode"),
+            })?;
+            let markdown_renderer = self.markdown_renderer.with_math(mode);
             let Some((source, replacements, plan)) = page.content_markdown(name) else {
                 continue;
             };
@@ -605,7 +611,7 @@ impl TemplateEngine {
                 crate::markdown::margin_footnotes::render_with_components(
                     source,
                     crate::markdown::margin_footnotes::RenderContext {
-                        renderer: &self.markdown_renderer,
+                        renderer: &markdown_renderer,
                         assets: Some(&assets),
                         pages: Some(&pages),
                         anchors,
@@ -625,7 +631,7 @@ impl TemplateEngine {
                 crate::markdown::render::render_with_components(
                     source,
                     crate::markdown::render::ComponentRenderContext {
-                        renderer: &self.markdown_renderer,
+                        renderer: &markdown_renderer,
                         assets: Some(&assets),
                         pages: Some(&pages),
                         anchors,

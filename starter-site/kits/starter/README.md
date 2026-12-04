@@ -1,4 +1,6 @@
-# Starter kit licensing
+# Starter kit
+
+## Licensing
 
 The authored files in this kit are available under MIT. This includes its
 templates, components, stylesheets, scripts, configuration, locale messages,
@@ -12,4 +14,11 @@ contains historical portrait assets with public-domain declarations.
 
 The KaTeX 0.19.1 stylesheet is MIT-licensed. Its font paths have been reduced
 to WOFF2 files. The bundled fonts match the 0.19.1 distribution.
+
+## Math resources
+
 The kit stylesheet selects STIX Two Math for native MathML output.
+The base template links the KaTeX stylesheet when the page's `main` Markdown
+input contains KaTeX math in its declared mode. Templates that render other
+inputs, use a different mode in the Markdown filter, or add math in another
+way must include the resources those uses need.

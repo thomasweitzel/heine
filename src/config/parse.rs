@@ -940,9 +940,9 @@ impl TryFrom<RawSiteConfig> for SiteConfig {
             markdown: MarkdownConfig {
                 extensions,
                 math: raw.markdown.math,
-                highlighting,
-                tables,
-                margin_footnotes,
+                highlighting: highlighting.map(std::sync::Arc::new),
+                tables: tables.map(std::sync::Arc::new),
+                margin_footnotes: margin_footnotes.map(std::sync::Arc::new),
             },
             reading_time,
             i18n: I18nConfig {

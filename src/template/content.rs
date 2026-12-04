@@ -39,7 +39,13 @@ pub(super) fn register(
               kwargs: tera::Kwargs,
               state: &tera::State|
               -> tera::TeraResult<tera::Value> {
-            arguments::only("markdown", &kwargs, &[])?;
+            arguments::only("markdown", &kwargs, &["math"])?;
+            let mode = kwargs.get::<&str>("math")?
+                .map(str::parse::<crate::config::MathMode>)
+                .transpose()
+                .map_err(tera::Error::message)?
+                .unwrap_or(markdown_filter_renderer.config().math());
+            let renderer = markdown_filter_renderer.with_math(mode);
             if markdown_runtime.contains_renderer_marker(input) {
                 return Err(tera::Error::message(
                     "Markdown containing a renderer directive cannot use the markdown filter; render that content on its own page with markdown(content=\"…\"), or use content without renderer directives",
@@ -56,7 +62,7 @@ pub(super) fn register(
             let table_scroll_label = markdown_runtime.table_scroll_label(state)?;
             crate::markdown::render_with_links(
                 input,
-                &markdown_filter_renderer,
+                &renderer,
                 Some(&asset_links),
                 Some(&page_links),
                 table_scroll_label.as_deref(),
@@ -78,6 +84,7 @@ pub(super) fn register(
                 .with_locale(locale.clone());
             let page_links = markdown_content_runtime.pages().with_locale(locale);
             let content = markdown_content_runtime.markdown_content(state, name)?;
+            let renderer = markdown_renderer.with_math(content.math);
             if let Some(prepared) = markdown_content_runtime.prepared_markdown(name)? {
                 if content.toc.is_some()
                     || content.footnotes.is_some()
@@ -102,7 +109,7 @@ pub(super) fn register(
                 crate::markdown::margin_footnotes::render(
                     content.source,
                     crate::markdown::margin_footnotes::RenderContext {
-                        renderer: &markdown_renderer,
+                        renderer: &renderer,
                         assets: Some(&asset_links),
                         pages: Some(&page_links),
                         anchors: content.toc.map(crate::markdown::TocPlan::anchors),
@@ -116,7 +123,7 @@ pub(super) fn register(
             } else {
                 crate::markdown::render::render_with_citations(
                     content.source,
-                    &markdown_renderer,
+                    &renderer,
                     Some(&asset_links),
                     Some(&page_links),
                     content.toc.map(crate::markdown::TocPlan::anchors),

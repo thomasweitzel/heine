@@ -1,6 +1,6 @@
 [package]
 name = "heine"
-version = "0.14.1"
+version = "0.14.2"
 edition = "2024"
 rust-version = "1.95"
 description = "A small, checked static-site generator"
@@ -52,7 +52,7 @@ icu_calendar = "2.4.0"
 icu_locale = "2.4.0"
 icu_collator = { version = "2.4.0", features = ["compiled_data"] }
 spdx = "0.13.7"
-jiff = { version = "1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
+jiff = { version = "1.1.0", default-features = false, features = ["std", "tzdb-bundle-always"] }
 url = "2.5.9"
 biblatex = "0.12.0"
 hayagriva = { version = "0.10.1", features = ["archive"] }

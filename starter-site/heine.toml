@@ -9,7 +9,7 @@ direction = "ltr"
 
 [kit]
 name = "starter"
-version = "^0.2"
+version = "^0.2.2"
 
 [site]
 base_path = "/my-project/"

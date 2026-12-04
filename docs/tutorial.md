@@ -630,6 +630,10 @@ math. `math = "mathml"` emits native MathML without requiring those assets.
 KaTeX or MathJax that you add yourself. The [reference](reference.md#heinetoml)
 lists all allowed modes and highlighting settings.
 
+A page can override the math mode for each declared Markdown input and use
+source facts to decide which resources to link. See the [math guide](math.md)
+for the configuration and template examples.
+
 Ordinary Markdown tables work with the `tables` extension alone. To opt into
 responsive, keyboard-scrollable table regions, add this setting and its label
 to the default-locale Fluent resource. Use ordinary locale fallback or

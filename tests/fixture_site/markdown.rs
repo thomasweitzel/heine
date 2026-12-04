@@ -1,5 +1,53 @@
 use super::*;
 
+#[test]
+fn image_alternative_math_preserves_tex_without_markup() {
+    for mode in ["katex", "mathml", "tex", "off"] {
+        let fixture = Fixture::new();
+        fixture.write("heine.toml", &format!("[markdown]\nmath = '{mode}'\n"));
+        fixture.write(
+            "content/en/index.page",
+            "template = 'page.tera'\ncontent.main = 'index.md'\n",
+        );
+        fixture.write(
+            "content/en/index.md",
+            "![Area $x^2$ & more](https://example.org/a.png)\n\nOutside $x^2$.\n",
+        );
+        fixture.write(
+            "templates/page.tera",
+            "{{ markdown(content='main') }}|{{ page.content.main | markdown }}",
+        );
+        build_at(fixture.path(), BuildMode::Full).expect("image math builds");
+        let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+        assert_eq!(
+            output.matches("alt=\"Area $x^2$ &amp; more\"").count(),
+            2,
+            "{mode}: {output}"
+        );
+        assert!(!output.contains("alt=\"Area &lt;"), "{mode}: {output}");
+        if matches!(mode, "katex" | "mathml") {
+            assert!(output.contains("<math"), "{mode}: {output}");
+        }
+    }
+}
+
+#[test]
+fn invalid_math_in_filtered_image_alternative_is_checked() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.raw = 'raw.txt'\n",
+    );
+    fixture.write(
+        "content/en/raw.txt",
+        "![Bad $\\notreal{x}$](https://example.org/a.png)",
+    );
+    fixture.write("templates/page.tera", "{{ page.content.raw | markdown }}");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid math is checked");
+    assert!(format!("{error:?}").contains("notreal"));
+}
+
 fn stream_copy_profile(name: &str, inputs: &str, result: &str) -> String {
     let (program, arguments) = if cfg!(windows) {
         ("cmd", "[\"/C\", \"more\"]")
@@ -90,6 +138,67 @@ fn markdown_filter_rejects_renderer_markers_and_named_content_renders_them() {
         assert!(output.contains("<span>rendered</span>"), "{output}");
         assert!(!output.contains("⟦heine-renderer-"), "{output}");
     }
+}
+
+#[test]
+fn per_input_math_works_with_renderer_directives() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        &format!(
+            "[markdown]\nmath = 'off'\n{}",
+            stream_copy_profile("copy", "[\"body\"]", "html")
+        ),
+    );
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n[markdown.math]\nmain = 'mathml'\n",
+    );
+    fixture.write(
+        "content/en/index.md",
+        "Before $x$.\n\n:::render[copy]\n<strong>rendered</strong>\n:::\n\nAfter $y$.\n",
+    );
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    build_at_with_options(
+        fixture.path(),
+        BuildOptions::new(BuildMode::Full).allow_external_renderers(),
+    )
+    .expect("renderer and math build");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert_eq!(output.matches("<math").count(), 2, "{output}");
+    assert!(output.contains("<strong>rendered</strong>"), "{output}");
+}
+
+#[test]
+fn renderer_directive_body_is_not_checked_or_counted_as_markdown_math() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        &format!(
+            "[markdown]\nmath = 'katex'\n{}",
+            stream_copy_profile("copy", "[\"body\"]", "html")
+        ),
+    );
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write(
+        "content/en/index.md",
+        ":::render[copy]\n<span>$\\notreal{x}$</span>\n:::\n",
+    );
+    fixture.write(
+        "templates/page.tera",
+        "{{ page.markdown.main.math.present }}|{{ markdown(content='main') }}",
+    );
+    build_at_with_options(
+        fixture.path(),
+        BuildOptions::new(BuildMode::Full).allow_external_renderers(),
+    )
+    .expect("renderer source is independent of Markdown math");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert!(output.starts_with("false|"), "{output}");
+    assert!(output.contains("$\\notreal{x}$"), "{output}");
 }
 
 #[test]

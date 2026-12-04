@@ -23,6 +23,7 @@ use super::TemplateResources;
 /// its authored text.
 pub(super) struct MarkdownContent<'a> {
     pub(super) source: &'a str,
+    pub(super) math: crate::config::MathMode,
     pub(super) replacements: &'a [crate::markdown::RendererReplacement],
     pub(super) toc: Option<&'a crate::markdown::TocPlan>,
     pub(super) footnotes: Option<&'a crate::site::FootnotesView>,
@@ -540,6 +541,9 @@ impl TemplateRuntime {
         let (content, replacements, components) = content;
         Ok(MarkdownContent {
             source: content,
+            math: page
+                .markdown_math_mode(name)
+                .ok_or_else(|| tera::Error::message("Markdown input has no resolved math mode"))?,
             replacements,
             toc,
             footnotes,

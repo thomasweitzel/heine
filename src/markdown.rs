@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, ops::Range, path::Path, sync::Arc};
 
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use miette::{Diagnostic, NamedSource, SourceSpan};
-use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, Options, Tag, TagEnd};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
@@ -25,6 +25,7 @@ mod analysis;
 pub(crate) mod citation;
 mod class_list;
 pub(crate) mod component;
+mod diagnostic;
 mod directive;
 mod highlighting;
 pub(crate) mod margin_footnotes;
@@ -35,14 +36,18 @@ pub(crate) mod render;
 mod renderer_request;
 mod search_text;
 mod toc;
+mod transform;
 pub(crate) use analysis::MarkdownFacts;
 #[cfg(test)]
 pub(crate) use analysis::observe_citations;
 pub(crate) use class_list::HtmlClassList;
 pub(crate) use component::ComponentPlan;
+pub(crate) use diagnostic::{
+    SourceError, citation_bibliography_error, citation_configuration_error, source_error,
+};
 use highlighting::Highlighter;
 pub(crate) use margin_footnotes::{MarginFootnoteDiagnostic, MarginFootnotePlan};
-use math::{render_math, validate_math};
+use math::validate_math;
 #[cfg(test)]
 pub(crate) use render::render;
 pub(crate) use render::render_with_links;
@@ -52,8 +57,11 @@ pub(crate) use renderer_request::{
     LicensingRecordOrigin, LicensingRecordSelection, ResolvedInput, ResolvedRequest,
 };
 pub(crate) use search_text::SearchTextSection;
-use search_text::raw_html_text;
 pub(crate) use toc::{TocPlan, toc_plan};
+use transform::{
+    OrdinaryFootnotes, TransformLinks, resolve_image_destination, resolve_link_destination,
+    task_labels, transform_event,
+};
 
 /// One checked renderer replacement held outside the Markdown source until
 /// Markdown has determined the authored document structure.
@@ -311,7 +319,7 @@ pub(crate) enum InitializationError {
 pub(crate) struct Renderer {
     config: MarkdownConfig,
     highlighter: Option<Arc<Highlighter>>,
-    renderer_profiles: RendererProfiles,
+    renderer_profiles: Arc<RendererProfiles>,
     allow_external_renderers: bool,
     refresh_renderers: bool,
     renderer_runtime: crate::renderer::RendererRuntime,
@@ -355,7 +363,7 @@ impl Renderer {
         Ok(Self {
             config,
             highlighter,
-            renderer_profiles,
+            renderer_profiles: Arc::new(renderer_profiles),
             allow_external_renderers,
             refresh_renderers,
             renderer_runtime,
@@ -364,6 +372,15 @@ impl Renderer {
 
     pub(crate) fn config(&self) -> &MarkdownConfig {
         &self.config
+    }
+
+    pub(crate) fn with_math(&self, mode: MathMode) -> std::borrow::Cow<'_, Self> {
+        if self.config.math() == mode {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        let mut renderer = self.clone();
+        renderer.config.set_math(mode);
+        std::borrow::Cow::Owned(renderer)
     }
 
     pub(crate) fn refresh_renderers(&self) -> bool {
@@ -474,23 +491,6 @@ pub(super) enum PageReferenceFailure {
     ExcludedDraft,
 }
 
-#[derive(Debug, Diagnostic, Error)]
-#[error("invalid {domain} {kind} in {path}")]
-#[diagnostic(code(heine::markdown::invalid))]
-pub(crate) struct SourceError {
-    domain: &'static str,
-    path: Box<Path>,
-    kind: &'static str,
-    message: String,
-    #[source_code]
-    source_code: NamedSource<String>,
-    #[label("{label}")]
-    span: SourceSpan,
-    label: String,
-    #[help]
-    help: String,
-}
-
 /// Keeps parsed tables semantic while giving site CSS one scrollable owner.
 ///
 /// Changing a table's own `display` can remove its table semantics for assistive
@@ -591,16 +591,7 @@ pub(crate) fn analyze_segmented_source(
             scan_renderer_requests: false,
         })
         .map_err(|mut diagnostic| {
-            diagnostic.span = (
-                diagnostic.span.offset() + range.start,
-                diagnostic.span.len(),
-            )
-                .into();
-            diagnostic.source_code = crate::source_diagnostic::named_source_at_display_path(
-                inputs.display_path,
-                inputs.input,
-                "Markdown",
-            );
+            diagnostic.rebase(inputs.display_path, inputs.input, range.start);
             diagnostic
         })?;
         segments.push(result);
@@ -608,184 +599,8 @@ pub(crate) fn analyze_segmented_source(
     Ok(analysis::MarkdownAnalysis::combine_segments(
         segments,
         inputs.words_per_minute,
+        inputs.renderer.config().math(),
     ))
-}
-
-pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError) -> SourceError {
-    let (kind, label, help, span) = match &error {
-        RenderError::Math { span, message, .. } => (
-            "math",
-            message.clone(),
-            "correct the TeX expression or set markdown.math = \"off\"".into(),
-            span.clone(),
-        ),
-        RenderError::Asset { span, message, .. } => (
-            "asset reference",
-            format!("invalid asset reference here: {message}"),
-            "use an existing asset ID relative to content/, without a leading '/', or '.' or '..' path segments".into(),
-            span.clone(),
-        ),
-        RenderError::Page {
-            span,
-            message,
-            reason: PageReferenceFailure::ExcludedDraft,
-            ..
-        } => (
-            "page reference",
-            "draft page referenced here".into(),
-            format!(
-                "{message}; remove this reference until the page is published, or use heine serve --drafts when the draft is intended to render in a local preview"
-            ),
-            span.clone(),
-        ),
-        RenderError::Page { span, .. } => (
-            "page reference",
-            "invalid page reference here".into(),
-            "use page:<id> for the current locale or page:<locale>:<id> for an explicitly configured locale".into(),
-            span.clone(),
-        ),
-        RenderError::Highlight { span, .. } => (
-            "code fence",
-            "invalid language here".into(),
-            "use a bundled Giallo language name, omit the fence language, or set markdown.highlighting.missing_language = \"plain\"".into(),
-            span.clone(),
-        ),
-        RenderError::MarginFootnote { span, .. } => (
-            "margin footnotes",
-            "margin-footnote rendering is inconsistent here".into(),
-            "rebuild the site after correcting the selected Markdown source".into(),
-            span.clone(),
-        ),
-        RenderError::Citation { message, span } => (
-            "citation",
-            message.clone(),
-            "correct the citation or its bibliography; escape a literal @ as \\@".into(),
-            span.clone(),
-        ),
-        RenderError::Footnote { span, .. } => (
-            "footnote",
-            "reference without a matching definition".into(),
-            "add one [^label]: definition, or remove this reference".into(),
-            span.clone(),
-        ),
-        RenderError::Picture(error) => (
-            "picture",
-            error.label().into(),
-            error.help().into(),
-            error.span(),
-        ),
-        RenderError::RendererRequest(error) => (
-            "renderer request",
-            error.message.clone(),
-            "use a renderer name and TOML scalar options in the documented render syntax"
-                .into(),
-            error.span.clone(),
-        ),
-        RenderError::RendererPermission { span } => (
-            "renderer request",
-            "external renderer permission is required here".into(),
-            "rerun with --allow-external-renderers after reviewing the selected renderer profile"
-                .into(),
-            span.clone(),
-        ),
-        RenderError::RendererLicensing { span } => (
-            "renderer request",
-            "resource request without a licensing declaration".into(),
-            "set licensing_record on this request or its renderer profile".into(),
-            span.clone(),
-        ),
-        RenderError::RendererResourcePage { span } => (
-            "renderer request",
-            "resource request on a page without rendered output".into(),
-            "select a page template, or use embedded renderer output instead".into(),
-            span.clone(),
-        ),
-        RenderError::RendererOffsets { span } => (
-            "renderer request",
-            "replacement offsets exceed the supported range".into(),
-            "reduce the size of this Markdown source or its renderer replacements".into(),
-            span.clone(),
-        ),
-        RenderError::Component { message, span } => (
-            "Markdown block component",
-            message.clone(),
-            "use a top-level :::component[name key = value] block with a non-empty Markdown body".into(),
-            span.clone(),
-        ),
-        RenderError::SegmentedDirective { kind, span } => (
-            "directive",
-            format!("{kind} in segmented Markdown"),
-            "move this directive into an unsegmented Markdown source rendered with markdown(content=\"…\")".into(),
-            span.clone(),
-        ),
-        RenderError::DirectivePlacement { container, span } => (
-            "directive",
-            format!("block directive in a {container}"),
-            directive_placement_help(container),
-            span.clone(),
-        ),
-        RenderError::RendererProcess {
-            message,
-            diagnostics,
-            staged_body_input,
-            span,
-        } => (
-            "renderer request",
-            format!("renderer failed here: {message}"),
-            renderer_process_help(diagnostics.as_deref(), *staged_body_input),
-            span.clone(),
-        ),
-    };
-    SourceError {
-        domain: "Markdown",
-        path: display_path.into(),
-        kind,
-        message: error.to_string(),
-        source_code: crate::source_diagnostic::named_source_at_display_path(
-            display_path,
-            input,
-            "Markdown",
-        ),
-        span: span.into(),
-        label,
-        help,
-    }
-}
-
-pub(crate) fn citation_bibliography_error(
-    path: &Path,
-    source: &str,
-    span: Range<usize>,
-    message: String,
-) -> SourceError {
-    SourceError {
-        domain: "citation",
-        path: path.into(),
-        kind: "bibliography",
-        label: format!("invalid bibliography field: {message}"),
-        message,
-        source_code: crate::source_diagnostic::named_source_at_display_path(path, source, "BibTeX"),
-        span: span.into(),
-        help: "correct the bibliography field".into(),
-    }
-}
-
-pub(crate) fn citation_configuration_error(
-    path: &Path,
-    source: &str,
-    span: Range<usize>,
-    message: String,
-) -> SourceError {
-    SourceError {
-        domain: "citation",
-        path: path.into(),
-        kind: "configuration",
-        label: format!("style selected here: {message}"),
-        message,
-        source_code: crate::source_diagnostic::named_source_at_display_path(path, source, "TOML"),
-        span: span.into(),
-        help: "choose a compatible local CSL style or adjust its selection".into(),
-    }
 }
 
 /// Check each independently rendered segment while retaining authored spans.
@@ -797,13 +612,7 @@ fn check_segmented_directives(
     let segment = &source[range.clone()];
     let located = |error| {
         let mut diagnostic = source_error(path, segment, error);
-        diagnostic.span = (
-            diagnostic.span.offset() + range.start,
-            diagnostic.span.len(),
-        )
-            .into();
-        diagnostic.source_code =
-            crate::source_diagnostic::named_source_at_display_path(path, source, "Markdown");
+        diagnostic.rebase(path, source, range.start);
         Box::new(diagnostic)
     };
     if let Some(plan) = ComponentPlan::parse(segment).map_err(located)?
@@ -826,14 +635,6 @@ fn check_segmented_directives(
     Ok(())
 }
 
-fn directive_placement_help(container: &str) -> String {
-    if container == "paragraph continuation" {
-        "begin the directive after a paragraph break, or write it as inline code when documenting literal syntax".into()
-    } else {
-        "move the directive to an ordinary top-level block, or write it as inline code when documenting literal syntax".into()
-    }
-}
-
 pub(crate) fn renderer_process_error(
     error: crate::renderer::RendererError,
     staged_body_input: bool,
@@ -847,21 +648,8 @@ pub(crate) fn renderer_process_error(
     }
 }
 
-fn renderer_process_help(diagnostics: Option<&str>, staged_body_input: bool) -> String {
-    let Some(diagnostics) = diagnostics else {
-        return "inspect the configured renderer profile and its diagnostic output".into();
-    };
-    let context = staged_body_input.then_some(
-        "the renderer received the request body as an isolated staged input; paths and line numbers below refer to that input\n\n",
-    );
-    format!(
-        "{}renderer output:\n{diagnostics}\ncorrect the renderer input or its configured invocation",
-        context.unwrap_or_default(),
-    )
-}
-
 /// Validates one parsed event that needs the resolved site relationship model.
-pub(super) fn validate_event(
+fn validate_event(
     event: &Event<'_>,
     span: Range<usize>,
     renderer: &Renderer,
@@ -1009,235 +797,6 @@ pub(super) fn options(config: &MarkdownConfig) -> Options {
     options
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct TransformLinks<'a> {
-    math: MathMode,
-    assets: Option<&'a AssetLinks>,
-    pages: Option<&'a PageLinks>,
-}
-
-pub(super) fn transform_event(
-    (event, span): (Event<'_>, Range<usize>),
-    links: TransformLinks<'_>,
-    anchors: &mut std::slice::Iter<'_, String>,
-    task_labels: &mut std::slice::Iter<'_, Option<String>>,
-    anchors_enabled: bool,
-    ordinary_footnotes: Option<&mut OrdinaryFootnotes>,
-) -> Result<Event<'static>, RenderError> {
-    match event {
-        Event::Start(Tag::Heading {
-            level,
-            classes,
-            attrs,
-            ..
-        }) => Ok(Event::Start(Tag::Heading {
-            level,
-            id: anchors_enabled
-                .then(|| anchors.next().map(|value| value.clone().into()))
-                .flatten(),
-            classes: classes
-                .into_iter()
-                .map(pulldown_cmark::CowStr::into_static)
-                .collect(),
-            attrs: attrs
-                .into_iter()
-                .map(|(name, value)| {
-                    (
-                        name.into_static(),
-                        value.map(pulldown_cmark::CowStr::into_static),
-                    )
-                })
-                .collect(),
-        })),
-        Event::InlineMath(tex) => match links.math {
-            MathMode::Katex | MathMode::Mathml => {
-                render_math(&tex, false, links.math, "inline", span)
-                    .map(|html| Event::InlineHtml(html.into()))
-            }
-            MathMode::Tex => Ok(Event::Text(format!("${tex}$").into())),
-            MathMode::Off => Ok(Event::Text(format!("${tex}$").into())),
-        },
-        Event::DisplayMath(tex) => match links.math {
-            MathMode::Katex | MathMode::Mathml => {
-                render_math(&tex, true, links.math, "display", span)
-                    .map(|html| Event::Html(html.into()))
-            }
-            MathMode::Tex => Ok(Event::Text(format!("$${tex}$$").into())),
-            MathMode::Off => Ok(Event::Text(format!("$${tex}$$").into())),
-        },
-        Event::Start(Tag::Link {
-            link_type,
-            dest_url,
-            title,
-            id,
-        }) => resolve_link_destination(&dest_url, span, links.assets, links.pages).map(|url| {
-            Event::Start(Tag::Link {
-                link_type,
-                dest_url: url.into(),
-                title: title.into_static(),
-                id: id.into_static(),
-            })
-        }),
-        Event::Start(Tag::Image {
-            link_type,
-            dest_url,
-            title,
-            id,
-        }) => resolve_image_destination(&dest_url, span, links.assets).map(|url| {
-            Event::Start(Tag::Image {
-                link_type,
-                dest_url: url.into(),
-                title: title.into_static(),
-                id: id.into_static(),
-            })
-        }),
-        Event::TaskListMarker(checked) => Ok(Event::Html(
-            task_list_marker(
-                checked,
-                task_labels.next().and_then(|label| label.as_deref()),
-            )
-            .into(),
-        )),
-        Event::FootnoteReference(label) => match ordinary_footnotes {
-            Some(footnotes) => Ok(Event::Html(
-                ordinary_footnote_reference(footnotes.number(&label)).into(),
-            )),
-            None => Ok(Event::FootnoteReference(label.into_static())),
-        },
-        Event::Start(Tag::FootnoteDefinition(label)) => match ordinary_footnotes {
-            Some(footnotes) => Ok(Event::Html(
-                ordinary_footnote_definition(footnotes.number(&label)).into(),
-            )),
-            None => Ok(Event::Start(Tag::FootnoteDefinition(label.into_static()))),
-        },
-        Event::End(TagEnd::FootnoteDefinition) if ordinary_footnotes.is_some() => {
-            Ok(Event::Html("</div>\n".into()))
-        }
-        event => Ok(event.into_static()),
-    }
-}
-
-/// Keeps pulldown-cmark's encounter-order footnote numbering while reserving
-/// generated definition fragments outside the heading-fragment namespace.
-#[derive(Default)]
-pub(super) struct OrdinaryFootnotes {
-    numbers: BTreeMap<String, usize>,
-}
-
-impl OrdinaryFootnotes {
-    fn number(&mut self, label: &str) -> usize {
-        let next = self.numbers.len() + 1;
-        *self.numbers.entry(label.into()).or_insert(next)
-    }
-}
-
-fn ordinary_footnote_reference(number: usize) -> String {
-    let target = ordinary_footnote_id(number);
-    format!("<sup class=\"footnote-reference\"><a href=\"#{target}\">{number}</a></sup>")
-}
-
-fn ordinary_footnote_definition(number: usize) -> String {
-    let id = ordinary_footnote_id(number);
-    format!(
-        "<div class=\"footnote-definition\" id=\"{id}\"><sup class=\"footnote-definition-label\">{number}</sup>"
-    )
-}
-
-fn ordinary_footnote_id(number: usize) -> String {
-    format!("{GENERATED_FOOTNOTE_ID_PREFIX}-definition-{number}")
-}
-
-#[derive(Default)]
-struct ListItem {
-    task: Option<(usize, usize)>,
-}
-
-/// Collects each task item's direct authored text for its native checkbox.
-/// Nested list text is a separate task or list item, never part of its parent.
-fn task_labels(input: &str, config: &MarkdownConfig) -> Vec<Option<String>> {
-    let mut labels = Vec::new();
-    let mut items = Vec::<ListItem>::new();
-    let mut list_depth = 0;
-
-    for event in Parser::new_ext(input, options(config)) {
-        match event {
-            Event::Start(Tag::List(_)) => list_depth += 1,
-            Event::End(TagEnd::List(_)) => list_depth -= 1,
-            Event::Start(Tag::Item) => items.push(ListItem::default()),
-            Event::End(TagEnd::Item) => {
-                items.pop();
-            }
-            Event::TaskListMarker(_) => {
-                let index = labels.len();
-                labels.push(Some(String::new()));
-                if let Some(item) = items.last_mut() {
-                    item.task = Some((index, list_depth));
-                }
-            }
-            Event::Text(text)
-            | Event::Code(text)
-            | Event::InlineMath(text)
-            | Event::DisplayMath(text) => {
-                append_task_label(&mut labels, &items, list_depth, &text);
-            }
-            Event::SoftBreak | Event::HardBreak => {
-                append_task_label(&mut labels, &items, list_depth, " ");
-            }
-            Event::Html(html) | Event::InlineHtml(html) => {
-                let text = raw_html_text(&html);
-                append_task_label(&mut labels, &items, list_depth, &text);
-            }
-            _ => {}
-        }
-    }
-
-    labels
-        .into_iter()
-        .map(|label| label.and_then(collapse_task_label))
-        .collect()
-}
-
-fn append_task_label(
-    labels: &mut [Option<String>],
-    items: &[ListItem],
-    list_depth: usize,
-    text: &str,
-) {
-    let Some((index, task_depth)) = items.last().and_then(|item| item.task) else {
-        return;
-    };
-    if task_depth == list_depth
-        && let Some(label) = &mut labels[index]
-    {
-        label.push_str(text);
-    }
-}
-
-fn collapse_task_label(label: String) -> Option<String> {
-    let mut collapsed = String::with_capacity(label.len());
-    for word in label.split_whitespace() {
-        if !collapsed.is_empty() {
-            collapsed.push(' ');
-        }
-        collapsed.push_str(word);
-    }
-    (!collapsed.is_empty()).then_some(collapsed)
-}
-
-fn task_list_marker(checked: bool, label: Option<&str>) -> String {
-    let mut output = String::from("<input disabled=\"\" type=\"checkbox\"");
-    if checked {
-        output.push_str(" checked=\"\"");
-    }
-    if let Some(label) = label {
-        output.push_str(" aria-label=\"");
-        push_html_attribute(label, &mut output);
-        output.push('"');
-    }
-    output.push('>');
-    output
-}
-
 pub(super) fn push_html_text(value: &str, output: &mut String) {
     for character in value.chars() {
         match character {
@@ -1260,81 +819,6 @@ fn push_html_attribute(value: &str, output: &mut String) {
             _ => output.push(character),
         }
     }
-}
-
-fn resolve_link_destination(
-    destination: &str,
-    span: Range<usize>,
-    assets: Option<&AssetLinks>,
-    pages: Option<&PageLinks>,
-) -> Result<String, RenderError> {
-    if let Some(destination) = destination.strip_prefix("page:") {
-        let Some(pages) = pages else {
-            return Ok(format!("page:{destination}"));
-        };
-        let (reference, suffix) = split_link_suffix(destination);
-        let (locale, id) = reference
-            .split_once(':')
-            .map_or((None, reference), |(locale, id)| (Some(locale), id));
-        return pages
-            .resolve(id, locale)
-            .map(|target| format!("{}{suffix}", target.url))
-            .map_err(|error| RenderError::Page {
-                id: destination.into(),
-                reason: if matches!(error, crate::site::PageResolveError::DraftExcluded { .. }) {
-                    PageReferenceFailure::ExcludedDraft
-                } else {
-                    PageReferenceFailure::Ordinary
-                },
-                message: error.to_string(),
-                span,
-            });
-    }
-    resolve_asset_destination(destination, span, assets)
-}
-
-fn resolve_image_destination(
-    destination: &str,
-    span: Range<usize>,
-    assets: Option<&AssetLinks>,
-) -> Result<String, RenderError> {
-    if let Some(id) = destination.strip_prefix("page:") {
-        return Err(RenderError::Page {
-            id: id.into(),
-            message: "a page reference cannot be used as an image source".into(),
-            reason: PageReferenceFailure::Ordinary,
-            span,
-        });
-    }
-    resolve_asset_destination(destination, span, assets)
-}
-
-fn resolve_asset_destination(
-    destination: &str,
-    span: Range<usize>,
-    assets: Option<&AssetLinks>,
-) -> Result<String, RenderError> {
-    let Some(id) = destination.strip_prefix("asset:") else {
-        return Ok(destination.into());
-    };
-    let Some(assets) = assets else {
-        return Ok(destination.into());
-    };
-    assets
-        .resolve(id)
-        .map(|asset| asset.url().into())
-        .map_err(|error| RenderError::Asset {
-            id: id.into(),
-            message: error.to_string(),
-            span,
-        })
-}
-
-fn split_link_suffix(destination: &str) -> (&str, &str) {
-    destination
-        .find(['?', '#'])
-        .map(|index| destination.split_at(index))
-        .unwrap_or((destination, ""))
 }
 
 #[cfg(test)]

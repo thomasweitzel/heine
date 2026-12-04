@@ -16,6 +16,7 @@ guides and the [reference](../reference.md) instead.
 - [Localized value formatting](localized-value-formatting.md)
 - [Markdown block components](markdown-block-components.md)
 - [Markdown facts](markdown-facts.md)
+- [Per-input math modes and Markdown facts](per-input-math.md)
 - [Multilingual sitemap alternates](multilingual-sitemap-alternates.md)
 - [Margin footnotes](margin-footnotes.md)
 - [Search](search.md)

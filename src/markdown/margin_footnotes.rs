@@ -562,15 +562,22 @@ fn transformed_events(
     let events = apply_renderer_replacements(events, context.replacements);
     let events = super::citation::replace_events(events, context.citations)?;
     let mut in_definition = 0usize;
+    let mut image_depth = 0usize;
     let mut transformed_events = Vec::with_capacity(events.len());
     for (event, span) in events {
         let anchors_enabled = in_definition == 0;
+        match &event {
+            Event::Start(Tag::Image { .. }) => image_depth += 1,
+            Event::End(TagEnd::Image) => image_depth -= 1,
+            _ => {}
+        }
         let transformed = transform_event(
             (event.clone(), span.clone()),
             links,
             &mut anchors,
             &mut task_labels,
             anchors_enabled,
+            image_depth > 0,
             None,
         )?;
         match event {

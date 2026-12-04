@@ -832,9 +832,9 @@ pub(crate) struct AssetConfig {
 pub(crate) struct MarkdownConfig {
     extensions: Vec<MarkdownExtension>,
     math: MathMode,
-    highlighting: Option<HighlightingConfig>,
-    tables: Option<TablesConfig>,
-    margin_footnotes: Option<MarginFootnotesConfig>,
+    highlighting: Option<Arc<HighlightingConfig>>,
+    tables: Option<Arc<TablesConfig>>,
+    margin_footnotes: Option<Arc<MarginFootnotesConfig>>,
 }
 
 impl MarkdownConfig {
@@ -846,16 +846,29 @@ impl MarkdownConfig {
         self.math
     }
 
+    pub(crate) fn with_math(&self, math: MathMode) -> std::borrow::Cow<'_, Self> {
+        if self.math == math {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        let mut config = self.clone();
+        config.math = math;
+        std::borrow::Cow::Owned(config)
+    }
+
+    pub(crate) fn set_math(&mut self, math: MathMode) {
+        self.math = math;
+    }
+
     pub(crate) fn highlighting(&self) -> Option<&HighlightingConfig> {
-        self.highlighting.as_ref()
+        self.highlighting.as_deref()
     }
 
     pub(crate) fn tables(&self) -> Option<&TablesConfig> {
-        self.tables.as_ref()
+        self.tables.as_deref()
     }
 
     pub(crate) fn margin_footnotes(&self) -> Option<&MarginFootnotesConfig> {
-        self.margin_footnotes.as_ref()
+        self.margin_footnotes.as_deref()
     }
 }
 
@@ -1014,13 +1027,53 @@ pub(crate) enum MarkdownExtension {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(try_from = "String")]
 pub(crate) enum MathMode {
     #[default]
     Off,
     Katex,
     Mathml,
     Tex,
+}
+
+impl MathMode {
+    const ALL: [Self; 4] = [Self::Off, Self::Katex, Self::Mathml, Self::Tex];
+
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Katex => "katex",
+            Self::Mathml => "mathml",
+            Self::Tex => "tex",
+        }
+    }
+}
+
+impl std::str::FromStr for MathMode {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|mode| mode.as_str() == value)
+            .ok_or_else(|| {
+                format!("invalid math mode {value:?}; expected off, katex, mathml, or tex")
+            })
+    }
+}
+
+impl TryFrom<String> for MathMode {
+    type Error = String;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        value.parse()
+    }
+}
+
+impl serde::Serialize for MathMode {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
 }
 
 impl AssetConfig {
@@ -1057,13 +1110,15 @@ impl SiteConfig {
         diagnostics: &crate::source_diagnostic::DiagnosticPaths,
     ) {
         if let Some(margin_footnotes) = &mut self.markdown.margin_footnotes {
-            margin_footnotes.attach_source(diagnostics.named_source(path, source, "TOML"));
+            Arc::make_mut(margin_footnotes)
+                .attach_source(diagnostics.named_source(path, source, "TOML"));
         }
         if let Some(tables) = &mut self.markdown.tables {
-            tables.attach_source(diagnostics.named_source(path, source, "TOML"));
+            Arc::make_mut(tables).attach_source(diagnostics.named_source(path, source, "TOML"));
         }
         if let Some(highlighting) = &mut self.markdown.highlighting {
-            highlighting.stylesheet_source = Some(diagnostics.named_source(path, source, "TOML"));
+            Arc::make_mut(highlighting).stylesheet_source =
+                Some(diagnostics.named_source(path, source, "TOML"));
         }
         let licensing_source = Arc::new(diagnostics.named_source(path, source, "TOML"));
         self.licensing.attach_source(licensing_source.clone());
@@ -1131,6 +1186,19 @@ pub(crate) struct ConfigDiagnostic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn math_mode_names_round_trip_through_parser_and_serialization() {
+        for mode in MathMode::ALL {
+            let name = mode.as_str();
+            assert_eq!(name.parse::<MathMode>().expect("mode parses"), mode);
+            assert_eq!(serde_json::to_value(mode).expect("mode serializes"), name);
+            assert_eq!(
+                serde_json::from_value::<MathMode>(name.into()).expect("mode deserializes"),
+                mode
+            );
+        }
+    }
 
     #[test]
     fn integrity_algorithm_deserializes_from_config() {

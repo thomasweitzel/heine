@@ -539,6 +539,7 @@ fn assert_localized_indexes_and_catalogs(output: &Path) {
 }
 
 fn assert_authored_pages_and_legal_output(output: &Path) {
+    let index = fs::read_to_string(output.join("index.html")).expect("home page");
     let katex_css = fs::read_to_string(output.join("assets/katex/katex.css"))
         .expect("starter kit KaTeX stylesheet");
     assert!(
@@ -564,6 +565,8 @@ fn assert_authored_pages_and_legal_output(output: &Path) {
     );
 
     let post = fs::read_to_string(output.join("blog/mathml-audio/index.html")).expect("post page");
+    assert!(post.contains("assets/katex/katex.css"), "{post}");
+    assert!(!index.contains("assets/katex/katex.css"), "{index}");
     assert!(
         post.contains("href=\"../../blog/explicit-composition/index.html\""),
         "{post}"
@@ -929,7 +932,7 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
         "MathML must be inside a KaTeX wrapper in prose"
     );
     assert!(!post.contains("katex-html"), "{post}");
-    assert!(post.contains("assets/katex/katex.css"), "{post}");
+    assert!(!post.contains("assets/katex/katex.css"), "{post}");
     let stylesheet =
         fs::read_to_string(output.join("assets/css/styles.v2.css")).expect("starter stylesheet");
     assert!(
