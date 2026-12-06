@@ -88,8 +88,8 @@ Alternate elements count toward serialized sitemap bytes, but not toward the
 Sitemap Protocol's URL-entry count. The XHTML namespace is emitted whenever
 `hreflang = true`, which keeps the size calculation independent of the
 contents of an individual split child sitemap. If one URL entry, including its
-alternate set, cannot fit within the conservative byte limit, Heine reports
-that canonical URL rather than emitting an oversized sitemap.
+alternate set, cannot fit within the conservative byte limit, the build fails
+with the canonical URL.
 
 Quick builds do not update sitemaps and therefore do not update alternate
 annotations. A full build is required after any change that can affect a page,

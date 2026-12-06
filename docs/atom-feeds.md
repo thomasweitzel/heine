@@ -5,10 +5,9 @@ Use an Atom feed when feed readers should discover recent pages from one
 orders them by publication time, and generates the feed as a checked output
 file.
 
-Feeds are opt-in. They are locale-local, checked generated resources: one
-configured feed produces one document for every configured locale. An English
-and German site therefore gets separate English and German feeds, never an
-implicit mixed-language feed.
+Feeds are opt-in. Each configured feed produces a separate document for every
+configured locale. An English and German site therefore gets an English feed
+and a German feed.
 
 ## Smallest configuration
 
@@ -74,8 +73,7 @@ feed name used by templates; it is not a URL segment.
 
 The table is shared policy for every locale-local document in that family.
 For example, `limit` is the same for English and German feeds, while their
-members and Fluent-resolved title text may differ. Heine does not add
-per-locale feed overrides without a concrete use case and a complete contract.
+members and Fluent-resolved title text may differ.
 
 | Field           |      Required | Meaning                                                                 |
 |-----------------|--------------:|-------------------------------------------------------------------------|
@@ -94,7 +92,7 @@ output-collision check.
 
 `site.origin` is required whenever any feed is configured. It supplies the
 scheme and authority for Atom identifiers and links; `site.base_path` supplies
-the deployment path. Heine does not guess the eventual host.
+the deployment path.
 
 ## Locale behavior
 
@@ -210,6 +208,4 @@ when that host does not already associate the extension with Atom.
 
 This feature generates Atom 1.0 only. It does not generate RSS or JSON Feed,
 create feeds directly from taxonomies or directories, render entry bodies,
-offer feed templates, or support arbitrary XML extensions. Those capabilities
-need their own use cases and contracts rather than becoming incidental options
-on a collection feed.
+offer feed templates, or support arbitrary XML extensions.

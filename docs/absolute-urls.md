@@ -63,10 +63,9 @@ is published beneath a subdirectory, and concatenating strings would bypass
 Heine's checked output relationships. There is no general `absolute_url()`
 function for the same reason.
 
-`site.origin` remains optional for sites that do not need canonical public
-URLs. Directly rendering `site.url` or `absolute_url` requires it. If it is
-absent, Heine stops with a source-located template error instead of emitting an
-empty value, a development-server address, or an unchecked URL.
+`site.origin` is optional for sites that do not need canonical public URLs.
+Directly rendering `site.url` or `absolute_url` requires it. If it is absent,
+Heine reports a source-located template error.
 
 Do not use Tera conditionals or `default` to turn canonical markup into an
 optional feature. Those constructs can intentionally suppress an absent value,

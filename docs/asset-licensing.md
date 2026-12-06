@@ -55,7 +55,7 @@ the corresponding `LICENSES/<identifier>.txt` file. A local declaration such
 as `LicenseRef-Public-Domain` similarly requires
 `LICENSES/LicenseRef-Public-Domain.txt`. Heine checks expressions with the
 SPDX license list, diagnoses malformed sidecars at their authored value, and
-rejects an orphaned sidecar rather than silently ignoring it.
+rejects orphaned sidecars.
 
 This rule applies to every identifier named by a compound expression. For
 example, `OFL-1.1 AND MIT` requires both `LICENSES/OFL-1.1.txt` and

@@ -40,10 +40,8 @@ locations. Segments provide that narrow form of structure.
 | Independently authored documents                                            | Several declared content files    |
 
 Use a declared JSON or TOML input for data owned by one page. A file below
-`data/` provides data shared across templates. JSON and TOML provide structured
-data. Segments provide structured text content. A segment remains authored
-text, usually Markdown, rather than a field whose prose has been moved into a
-data format.
+`data/` provides data shared across templates. Segments organize authored text,
+usually Markdown, within one file.
 
 ## Render named prose parts
 
@@ -85,9 +83,8 @@ Its template can render each part where it belongs:
 </article>
 ```
 
-This keeps the page's prose together for editing while letting the template
-choose its presentation. It does not create a general page-composition system:
-the template still owns the structure and must name the parts it expects.
+This keeps the page's prose together for editing. The template owns the
+structure and must name the parts it expects.
 
 ## Segment boundaries
 

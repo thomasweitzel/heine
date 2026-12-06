@@ -79,9 +79,9 @@ records the examples and the limits of the checks considered.
 Bibliography URLs must be absolute HTTP or HTTPS URLs without credentials.
 Heine checks them before conversion because the processor can discard invalid
 URLs. URL fields are literal: an escaped character such as `\&` receives a
-source-located diagnostic rather than being silently rewritten. Consecutive
-hyphens within a single value fragment also produce an error because the parser
-would change them. See the [URL findings](citations-feasibility.md#formatting-and-links).
+source-located diagnostic. Consecutive hyphens within a single value fragment
+also produce an error because the parser would change them. See the
+[URL findings](citations-feasibility.md#formatting-and-links).
 
 ## Evidence and build behavior
 

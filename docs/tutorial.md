@@ -80,7 +80,7 @@ so its URL has no language prefix.
 **See it now:** the browser shows the `My site` heading at `/`.
 
 Heine uses strict schemas for `heine.toml`, `.page`, and `_directory.toml`:
-a misspelled field is reported instead of being ignored. The
+it reports misspelled fields. The
 [reference](reference.md) lists every accepted field.
 
 ## 2. Add a shared template and Markdown content

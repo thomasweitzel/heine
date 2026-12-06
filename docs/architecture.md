@@ -100,10 +100,8 @@ resolves `guide/install` against the current locale's page catalog during
 Markdown analysis. A missing page reports the link's authored source location.
 A known page renders with its resolved URL.
 
-Ordinary literal web URLs remain ordinary content. Heine does not pretend that
-it can verify arbitrary external URLs or rewrite all HTML, CSS, and JavaScript
-references. When an author needs a checked internal relationship, they use the
-corresponding typed Markdown form or template function.
+For a checked internal relationship, use the corresponding Markdown form or
+template function.
 
 ## Markdown, templates, and external tools
 

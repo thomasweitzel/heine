@@ -26,10 +26,10 @@ local preview treatment when it has a real reason to do so.
 
 An ordinary `heine` build, `heine --quick`, and `heine serve` exclude every
 page with `draft = true` before Heine resolves page relationships. A published
-page that links to a draft is therefore a checked error, rather than a link to
-an unpublished output file. The diagnostic names the target's source path and
-its `draft = true` state. It also explains that a local `heine serve --drafts`
-preview can include the target when the draft has an effective template.
+page that links to a draft produces a checked error. The diagnostic names the
+target's source path and its `draft = true` state. It also explains that a local
+`heine serve --drafts` preview can include the target when the draft has an
+effective template.
 
 Removing a final active member also removes its derived taxonomy term or Series
 listing. Configured empty outputs keep their usual behavior.

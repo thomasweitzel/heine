@@ -81,9 +81,8 @@ the example produces a term route below `tags/Rust.html` and one below
 
 Terms must be nonempty portable filename components. In particular, they
 cannot contain a path separator, end with a dot or space, or collide by case
-or Unicode normalization. Heine rejects an invalid
-or ambiguous term at its authored membership value instead of inventing a
-slug.
+or Unicode normalization. Heine rejects an invalid or ambiguous term and
+identifies its authored membership value.
 
 A page may assign terms only for a taxonomy whose source collection contains
 that page. A `posts` taxonomy cannot silently

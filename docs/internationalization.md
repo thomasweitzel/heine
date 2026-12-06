@@ -243,9 +243,9 @@ text:
 </time>
 ```
 
-Long-form prose belongs in locale-specific content files, rather than being
-assembled from message fragments. A template may safely place `t()` output
-inside its HTML structure; messages themselves are not trusted HTML.
+Put long-form prose in locale-specific content files. A template may safely
+place `t()` output inside its HTML structure; messages themselves are not
+trusted HTML.
 
 Message lookup first uses the current locale, then the configured default
 locale, but only when the requested message or attribute is absent. A malformed
@@ -253,7 +253,7 @@ current-locale message or invalid formatting argument is not hidden by a
 fallback value. A message absent after fallback is a build error with the
 message call site and attempted locale chain. Invalid Fluent resources,
 duplicate IDs, invalid arguments, and invalid locale configuration are build
-errors. Heine does not use warnings for translation-resolution failures.
+errors.
 
 ## Render boundary and checks
 

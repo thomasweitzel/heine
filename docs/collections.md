@@ -54,7 +54,7 @@ Finally, let a listing template read the collection:
 the template the post's title, summary, and checked URL.
 
 For a directory of posts, put `collections = ["posts"]` in its
-`_directory.toml` under `[pages]` instead of repeating it on every page. Give
+`_directory.toml` under `[pages]`. Give
 the directory's own `index.page` `collections = []` when it should not list
 itself. The [Membership](#membership) section describes that inheritance rule
 in full.

@@ -13,8 +13,7 @@ Heine derives two source-level facts for every declared Markdown input:
 - `word_count`, a deterministic count of readable Markdown text; and
 - `reading_time`, an optional whole-minute estimate derived from that count.
 
-Facts are exposed beside, rather than inside, the existing renderable content
-values:
+Facts are exposed beside the existing renderable content values:
 
 ```tera
 {{ page.markdown.main.word_count }}
