@@ -18,12 +18,16 @@ the entries in their authored order:
 {% endfor %}
 ```
 
+## Select works
+
 For a curated list, keep keys in site data and resolve each with
 `publication(key=key)`. A BibTeX `ids` alias resolves to the canonical work.
 An unknown key or a call without `[publications]` fails at the template call.
 The full list contains every entry in the selected files, including works by
 other authors and parent entries. Use a dedicated bibliography or curated keys
 when a page should show only selected works.
+
+## Work fields
 
 Works expose `key`, `type`, `title`, `authors`, `editors`, `date`, `year`,
 `journal`, `book_title`, `publisher`, `doi`, `url`, and `extra`. See the
@@ -44,6 +48,8 @@ quick builds do not track these changes completely.
 An unparsed `date`, such as `date = {forthcoming}`, remains available as text.
 The legacy `year` field must contain a year Heine can parse;
 `year = {forthcoming}` causes a mapping error when the work is rendered.
+
+## Rendering a catalog
 
 `publication(key=...)` converts only the selected work. Each `publications()`
 call constructs a view of every entry, so its time and memory grow with the
