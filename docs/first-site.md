@@ -24,9 +24,9 @@ About page is `about.md`, and the example posts are under `blog/`. Each
 can also declare Markdown files for its text. Put page metadata in the
 `.page` file, rather than Markdown front matter.
 
-Change the site name and navigation labels in `locales/en/site.ftl`. The
-generated README explains how to add a post and where to find the templates
-and assets.
+Change the site name and navigation labels in `locales/en/site.ftl`. To add
+your first post, follow the instructions in the generated site's README. It
+also explains where to find the templates and assets.
 
 The generated site belongs to you: its files can be edited directly, and
 Heine does not update them when you upgrade the executable. See the

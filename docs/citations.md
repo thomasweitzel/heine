@@ -58,6 +58,8 @@ the template. Citation links target the bibliography section. In a Markdown
 heading, the table of contents displays the formatted citation; the heading
 ID remains derived from the authored Markdown.
 
+## Settings and styles
+
 To apply the same setting to a directory, use `[pages.citations]` in its
 `_directory.toml`. A nearer complete table replaces it; `citations = false`
 suppresses an inherited setting. `content` is resolved separately for each
@@ -70,6 +72,8 @@ Heine looks for the selected locale and an applicable language fallback; a
 term it cannot find can fall back to US English. These terms do not come from
 the site's Fluent messages. The style decides which terms to display and
 whether to use their short or long forms.
+
+## Citation syntax
 
 Citation groups use semicolons. Locators accept `p.`, `pp.`, `chap.`, and
 `chapter` in every locale. These identify the kind of locator; the CSL style
@@ -84,6 +88,8 @@ literal; use `\[@smith2024]` to write citation-shaped prose literally. An
 unclosed bracket such as `[@smith2024` remains literal Markdown. Citations in ordinary
 and margin footnotes and in Markdown block components are supported.
 
+## Author names
+
 Heine's fixture tests exercise representative APA and IEEE styles. Citations
 can fail to distinguish different authors with the same surname in
 author-date citations. For example, works by Alice Smith and
@@ -93,6 +99,8 @@ citations and their reference entries when authors share a surname, especially
 when their works have the same year. See the
 [upstream name-disambiguation issue](https://github.com/typst/hayagriva/issues/470)
 for its status.
+
+## Bibliography entries and output
 
 BibTeX `ids` aliases identify the same work as its key. Keys and aliases must
 be unique across the selected bibliography files; Heine reports both

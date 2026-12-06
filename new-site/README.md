@@ -80,10 +80,17 @@ stylesheet and fonts.
 
 ## Publish
 
-Set `[site] origin` in `heine.toml` to your real HTTPS origin so Heine can
-provide canonical absolute URLs to templates. A sitemap or feed also needs its
-own configuration; see the [sitemap](https://heine.rs/docs/sitemap/) and
+If the site is hosted under a URL subdirectory, set `base_path` in the
+`[site]` table in `heine.toml`, for example `base_path = "/blog/"`. Set
+`origin` to your public origin when templates need canonical absolute URLs.
+The [absolute URLs guide](https://heine.rs/docs/absolute-urls/) explains both
+settings. A sitemap or feed also needs its own configuration; see the
+[sitemap](https://heine.rs/docs/sitemap/) and
 [Atom feed](https://heine.rs/docs/atom-feeds/) guides.
+
+Run `heine` in this directory for a full build, then publish the contents of
+the output directory using your hosting provider's tools. The default output
+directory is `public/`; `build.output_dir` selects a different one.
 
 ## Supplied material
 
