@@ -42,7 +42,7 @@ A checked path relative to generated output, such as `blog/post.html`.
 Pages, copied assets, deployment files, license texts, and generated resources
 all make output claims; Heine rejects collisions before writing.
 
-### `__heine/`
+### Heine reserved namespace
 
 A URL and output-path namespace reserved for Heine’s development-server
 endpoints. It is never published as site output. Pages, copied assets,

@@ -140,6 +140,11 @@ fn every_authored_tutorial_step_builds_the_evolving_site() {
     );
     write(
         root,
+        "data/site.toml",
+        "name = 'My site'\n\n[[navigation]]\nlabel = 'nav-home'\npage = 'index'\n",
+    );
+    write(
+        root,
         "locales/en/site.ftl",
         "nav-home = Home\nnav-main = Main navigation\ntable-scroll = Scrollable table\n",
     );
@@ -151,10 +156,12 @@ fn every_authored_tutorial_step_builds_the_evolving_site() {
     write(
         root,
         "templates/base.tera",
-        "<!doctype html><html lang=\"{{ locale.code }}\" dir=\"{{ locale.direction }}\"><head><title>{% block title %}{{ page.title }}{% endblock %}</title>{% set site_css = asset(id='assets/css/site.css') %}<link rel=\"stylesheet\" href=\"{{ site_css.url }}\"></head><body><header>{% set home = page(id='index') %}<nav aria-label=\"{{ t(id='nav-main') }}\"><a href=\"{{ home.url }}\">{{ t(id='nav-home') }}</a></nav></header><main>{% block content %}{% endblock %}</main></body></html>",
+        "<!doctype html><html lang=\"{{ locale.code }}\" dir=\"{{ locale.direction }}\"><head><title>{% block title %}{{ page.title }}{% endblock %}</title>{% set site_css = asset(id='assets/css/site.css') %}<link rel=\"stylesheet\" href=\"{{ site_css.url }}\"></head><body><header><nav aria-label=\"{{ t(id='nav-main') }}\">{% for item in data.site.navigation %}{% set target = page(id=item.page) %}<a href=\"{{ target.url }}\">{{ t(id=item.label) }}</a>{% endfor %}</nav></header><main>{% block content %}{% endblock %}</main></body></html>",
     );
     build_step(root, 5);
     assert!(output(root, "de/index.html").contains("Hauptnavigation"));
+    assert!(output(root, "de/index.html").contains(">Startseite</a>"));
+    assert!(output(root, "index.html").contains(">Home</a>"));
 
     // 6. Create an ordered post collection.
     write(
@@ -244,7 +251,7 @@ fn every_authored_tutorial_step_builds_the_evolving_site() {
     write(
         root,
         "templates/base.tera",
-        "<!doctype html><html lang=\"{{ locale.code }}\" dir=\"{{ locale.direction }}\"><head><title>{% block title %}{{ page.title }}{% endblock %}</title>{% set site_css = asset(id='assets/css/site.css') %}<link rel=\"stylesheet\" href=\"{{ site_css.url }}\"><link rel=\"stylesheet\" href=\"{{ highlight_css() }}\"></head><body><header>{% set home = page(id='index') %}<nav aria-label=\"{{ t(id='nav-main') }}\"><a href=\"{{ home.url }}\">{{ t(id='nav-home') }}</a></nav></header><main>{% block content %}{% endblock %}</main></body></html>",
+        "<!doctype html><html lang=\"{{ locale.code }}\" dir=\"{{ locale.direction }}\"><head><title>{% block title %}{{ page.title }}{% endblock %}</title>{% set site_css = asset(id='assets/css/site.css') %}<link rel=\"stylesheet\" href=\"{{ site_css.url }}\"><link rel=\"stylesheet\" href=\"{{ highlight_css() }}\"></head><body><header><nav aria-label=\"{{ t(id='nav-main') }}\">{% for item in data.site.navigation %}{% set target = page(id=item.page) %}<a href=\"{{ target.url }}\">{{ t(id=item.label) }}</a>{% endfor %}</nav></header><main>{% block content %}{% endblock %}</main></body></html>",
     );
     write(
         root,

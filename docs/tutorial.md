@@ -7,7 +7,8 @@ rules when you need them.
 
 Start with the minimal site in step 1, even if you have already created a site
 with `heine new`. The generated site has a different structure. Use a separate
-directory for this tutorial so your existing site stays available.
+directory for this tutorial so your existing site stays available. The commands
+assume `heine` is on your `PATH`; otherwise use the executable's full path.
 
 The final site has Markdown posts, copied assets, shared data, English and
 German pages, localized UI text, a post collection, pagination, and tags.
@@ -51,21 +52,25 @@ title = "My site"
 </html>
 ```
 
-Run a full build:
+From the `tutorial-site` directory, run a full build:
 
 ```bash
-/path/to/heine --root /path/to/tutorial-site
+heine
 ```
 
-Then start the development server in a second terminal and leave it running as
-you follow the tutorial:
+In a second terminal, change to `tutorial-site`, start the development server,
+and leave it running as you follow the tutorial:
 
 ```bash
-/path/to/heine serve --root /path/to/tutorial-site
+heine serve
 ```
 
 Open the local address it prints, normally `http://127.0.0.1:1111/`. Each later
 successful rebuild reloads that browser page automatically.
+
+Templates use [Tera 2](https://keats.github.io/tera/#template). Here,
+`{{ page.title }}` inserts the title from the page file, while `locale.code`
+and `locale.direction` describe the current language.
 
 `content/en/index.page` is a [page file](glossary.md#page-file): its filename
 becomes the page's [page ID](glossary.md#page-id), `index`, and it renders to
@@ -96,6 +101,9 @@ template and a post:
   </body>
 </html>
 ```
+
+`{% set %}` assigns the checked home page to a template variable. The named
+`{% block %}` sections let a child template replace parts of this layout.
 
 The post below declares `published`. Add this `[site]` table to `heine.toml` so
 Heine can resolve that local publication time to one unambiguous instant:
@@ -132,6 +140,9 @@ Hello from **Heine**.
   </article>
 {% endblock %}
 ```
+
+`{% extends %}` selects the base template, and the `content` block fills its
+matching section. The `markdown` filter renders the declared text as HTML.
 
 `main` is a declared content input. This tutorial renders one unsegmented
 Markdown document in one reading flow. The [declared-content guide](declared-content.md)
@@ -221,7 +232,8 @@ page = "index"
 ```
 
 Data is not published. Templates receive it through `data`. In `base.tera`,
-replace the one Home link inside `<header>` with this navigation:
+replace the one Home link inside `<header>` with this navigation. The
+`{% for %}` loop renders one link for each entry:
 
 ```tera
 <header>
@@ -305,14 +317,26 @@ nav-home = Startseite
 nav-main = Hauptnavigation
 ```
 
+In `data/site.toml`, change the navigation label to the Fluent message ID:
+
+```toml
+name = "My site"
+
+[[navigation]]
+label = "nav-home"
+page = "index"
+```
+
 To localize the header navigation, replace the `<header>…</header>` block
 added in step 4 in `templates/base.tera` with:
 
 ```tera
 <header>
-  {% set home = page(id="index") %}
   <nav aria-label="{{ t(id="nav-main") }}">
-    <a href="{{ home.url }}">{{ t(id="nav-home") }}</a>
+    {% for item in data.site.navigation %}
+      {% set target = page(id=item.page) %}
+      <a href="{{ target.url }}">{{ t(id=item.label) }}</a>
+    {% endfor %}
   </nav>
 </header>
 ```
@@ -326,8 +350,8 @@ Read [internationalization and localization](internationalization.md) before
 adding a language switcher, locale-specific assets or data, RTL content, or
 locale-formatted dates.
 
-**See it now:** visit `/de/`. It has German page content and a German
-navigation label.
+**See it now:** visit `/de/`. It has German page content and a `Startseite`
+link. The same navigation entry displays `Home` on the English page.
 
 ## 6. Create an ordered post collection
 
@@ -475,12 +499,17 @@ pages.
 The [pagination guide](pagination.md) documents routes, current-page values,
 adjacent links, and the optional full `pagination_links()` view.
 
+These links use `url`, an absolute path that includes `site.base_path`.
+Heine also exposes `relative_url`, a path relative to the page being rendered.
+Both point to the same output; the component below uses the relative form.
+
 ### Optional: reuse the pager as a Tera2 component
 
 This optional refactoring replaces only the `<nav>…</nav>` portion of the
 preceding `templates/blog-index.tera` file. Tera2 components keep repeated
-template markup in one place. Heine loads every template below `templates/`, and Tera2 makes component definitions available
-by name across that set; no import or include is needed. `components.tera` is
+template markup in one place. Heine loads every template below `templates/`.
+Tera2 makes component definitions available by name across that set, so no
+import or include is needed. `components.tera` is
 therefore a convention, not a special filename. Put this in
 `templates/components.tera`:
 
@@ -753,7 +782,7 @@ declaration, enable `required = true` in `[licensing]`.
 The server was started in step 1. If it is not running, start it with:
 
 ```bash
-/path/to/heine serve --root /path/to/tutorial-site
+heine serve
 ```
 
 It performs a full build before serving the generated output and reloads open

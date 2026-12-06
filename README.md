@@ -27,6 +27,9 @@ To build and install Heine from crates.io with Rust, run:
 cargo install heine --locked
 ```
 
+The commands below assume `heine` is on your `PATH`. If you downloaded an
+executable without adding it to `PATH`, use its full path instead.
+
 Use your usual tools for CSS and JavaScript processing, media transformation,
 deployment, audits, and external services. Heine reads their final files and
 builds the pages and relationships it can check from them.
@@ -76,10 +79,10 @@ title = "My site"
 </html>
 ```
 
-Run the downloaded executable:
+From the site directory, run:
 
 ```bash
-/path/to/heine --root /path/to/my-site
+heine
 ```
 
 This generates `public/index.html`. The configured default locale is
@@ -90,7 +93,7 @@ unprefixed; later locale trees receive their locale code in generated URLs.
 Run the development server while writing:
 
 ```bash
-/path/to/heine serve --root /path/to/my-site
+heine serve
 ```
 
 It first performs a complete build, serves the generated output, watches the
@@ -123,11 +126,10 @@ shows how to present works from those files in templates.
 The [downloadable starter site](starter-site) is a complete, working
 multilingual example. Use it after the tutorial when you want to see several
 features composed in one site rather than introduced one at a time. Extract the
-archive, change into its top-level directory, and run the executable downloaded
-from the [Download page](https://heine.rs/download/):
+archive, change into its top-level directory, and run:
 
 ```bash
-/path/to/heine --root .
+heine
 ```
 
 Its [source tour](starter-site/README.md#what-this-site-demonstrates) maps each
@@ -137,7 +139,7 @@ Its `public/` directory is generated output. If it already contains unrelated
 files, explicitly adopt and replace it with:
 
 ```bash
-/path/to/heine --root . --clean-output
+heine --clean-output
 ```
 
 ## Use external asset tools
@@ -173,12 +175,12 @@ changes.
 
 ## Development
 
-Run the full local quality check before contributing changes:
-
 The checked-in `rust-toolchain.toml` selects Heine's supported compiler and
 adds the required lint and formatting components. Rustup installs it
 automatically when needed. To install it before running a check, use
 `rustup toolchain install` from the repository root.
+
+Run the full local quality check before contributing changes:
 
 ```bash
 cargo fmt --check
