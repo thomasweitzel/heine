@@ -32,8 +32,8 @@ content names as `page.content`.
 ## Motivation
 
 Word count is a useful stable fact for article and documentation templates.
-Estimated reading time can be useful too, but it is not an objective property
-of a page. Reading speed depends on language, reader, text type, and purpose.
+Estimated reading time can be useful too. Reading speed depends on language,
+reader, text type, and purpose.
 Heine therefore derives a count itself but requires a site to choose the
 reading-rate policy used for each of its locales.
 
@@ -59,8 +59,7 @@ configured BCP-47 locale spelling exactly.
 
 There is no implicit site-wide rate and no fallback from one locale to another.
 An English rate must not silently become a German, Arabic, or Chinese rate.
-The configuration represents the site's estimate policy, not a claim about an
-individual reader.
+The configuration represents the site's estimate policy.
 
 For a nonzero count, Heine computes minutes with ceiling division. A source
 with zero counted words has `word_count = 0` and `reading_time = 0`; it does

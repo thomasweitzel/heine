@@ -297,8 +297,7 @@ When required coverage finds omissions, Heine reports the full deterministic
 set rather than failing at the first asset. Entries are ordered by their
 published output paths and name each asset's source file and output path. The
 remedy is to add an adjacent sidecar or name the asset in one explicit group.
-This is a coverage diagnostic, not a claim that adding arbitrary text makes an
-asset legally usable.
+The declaration must describe the rights that apply to the asset.
 
 ## Build modes, watching, and output
 

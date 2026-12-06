@@ -241,9 +241,8 @@ two-line-feed boundary after a block-level Markdown container and trims each
 section. A Markdown heading begins the next section. Thus formatting cannot
 fuse words accidentally, while Heine does not impose an ASCII word boundary on
 scripts that do not conventionally separate words with spaces. This is a
-stable plain-text extraction rule, not a general-purpose Markdown-to-text
-renderer. A browser engine may apply its own locale-aware whitespace and word
-segmentation policy to the preserved text.
+stable plain-text extraction rule for the index. A browser engine may apply its
+own locale-aware whitespace and word segmentation policy to the preserved text.
 
 Heine assigns a section's `fragment` only when the source is the page's
 effective table-of-contents input and the section begins at one of its parsed
@@ -402,10 +401,9 @@ values resolve to the first or final available result page as appropriate. A
 search query affects neither Heine routes nor static-host file resolution:
 servers resolve the search page from the URL path and ignore its query string.
 
-This is not a universal Heine search algorithm. It has no
-stemming, typo tolerance, CJK segmentation, query language, server endpoint,
-or Heine-generated result pages. A production site may replace only this
-script with a local browser library or a service integration while preserving
+The starter script provides a basic search interface. A production site may
+replace it with a browser library or service integration for features such as
+stemming, typo tolerance, or language-specific segmentation while preserving
 the generated JSON contract.
 
 The starter script does not mark matched text. If a site adds match

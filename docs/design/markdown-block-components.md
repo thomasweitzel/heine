@@ -16,11 +16,9 @@ An author can place a named block component around Markdown. Heine analyzes
 the body with the surrounding source and passes its rendered HTML to the
 component for presentation.
 
-Zola 0.23 demonstrates that Markdown-wrapping components are useful. It
-enables them by templating content before Markdown parsing. That established
-use motivated this narrow Heine design. It does not establish
-that broad content templating, arbitrary Tera programs in Markdown, or every
-kind of Zola component fits Heine.
+Zola 0.23 demonstrates the usefulness of Markdown-wrapping components by
+templating content before Markdown parsing. Heine's design keeps the authored
+body in its Markdown analysis and uses components for presentation.
 
 ## Goal
 
@@ -261,9 +259,8 @@ The public contract has these limits:
   itself may contain ordinary supported Markdown blocks. The public syntax
   must define its opening and closing fences, fence-length rules, indentation,
   and the diagnostic for directive-looking text in an unsupported context.
-  Notes inside a numbered step or a quotation are common documentation cases,
-  so the list and block-quote exclusions are deliberate first-version limits,
-  not claims that those uses lack value.
+  Notes inside a numbered step or a quotation are useful cases for a future
+  extension of the placement rules.
 - **Nested components:** The first version rejects a component directive inside
   another component body. Nested components need a recursive source-aware plan and
   must earn their added complexity through a later use case.
@@ -337,22 +334,15 @@ This feature does not introduce:
 Adding Tera expressions to directive arguments or body content would reopen
 the rejected Tera-fragment decision.
 
-## What it does not replace
+## Choosing a composition boundary
 
 A block component provides reusable presentation at an authored block
-boundary. It does not make Markdown a second template language.
-
-An author therefore cannot interpolate a page or data value into an ordinary
-Markdown sentence, conditionally include arbitrary surrounding paragraphs, or
-choose a component name from an expression. A component may use its declared
-arguments and explicit implicit context to make those choices inside its own
-presentation, but the directive remains static.
-
-Likewise, a component may render data-selected text as final HTML, but that
-text does not become searchable Markdown, a table-of-contents entry, a
-footnote relationship, or a word-count contribution. Use a page template and
-declared-content segments when generated material belongs to the document
-model.
+boundary. Its directive names the component and supplies literal arguments.
+The component can use those arguments and its declared implicit context to
+select and present data as HTML. Search, the table of contents, footnotes, and
+word counts derive from authored Markdown. To select among authored passages
+using page or data values, put them in declared-content segments and let the
+page template choose which to render.
 
 Bodyless components are not part of this feature. A site that needs one can
 use trusted raw HTML or a template component between declared-content segments.
@@ -429,9 +419,8 @@ rendering.
 The first version does not support nested components, segments, placement
 inside lists or block quotes, or components
 with several authored parts, such as tabs, step walkthroughs, or card grids.
-The feature does not establish a component-resource contract, richer literal
-argument types, or a bodyless form. Each needs a separate concrete use case
-before Heine expands this contract.
+A component-resource contract, richer literal argument types, and a bodyless
+form each need a concrete use case before Heine expands this contract.
 
 ## Alternatives
 

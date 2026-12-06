@@ -40,9 +40,7 @@ per_page = 20
 The five fields are required; optional `counterparts` groups declare explicit
 cross-locale term counterparts. Optional `sitemap = false` excludes this
 taxonomy's complete generated listing family from a configured sitemap.
-Taxonomy pages always use the HTML `.html`
-suffix; a taxonomy is an HTML listing feature rather than a second general
-output-format mechanism.
+Taxonomy pages always use the HTML `.html` suffix.
 
 A counterpart group identifies corresponding literal taxonomy terms across
 locales. Its name is a local label used only for that relationship.

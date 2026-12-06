@@ -54,8 +54,6 @@ kind this design covers.
 
 ## Two complementary responsibilities
 
-This feature does not make Heine a general repository-compliance tool.
-
 ### Repository sources
 
 Projects that need source-tree coverage should use the
@@ -80,9 +78,9 @@ eligible artifact kinds are:
 - a separate renderer resource, whose bytes and digest-addressed output path
   Heine already owns.
 
-This is an output inventory, not a statement that every output file is an
-independently licensed work. It deliberately excludes generated HTML, feeds,
-sitemaps, search indexes, and embedded renderer fragments.
+The output inventory covers these independently usable artifacts. Generated
+HTML, feeds, sitemaps, search indexes, and embedded renderer fragments remain
+part of the site's rendered output.
 
 ## Contract
 
@@ -397,8 +395,7 @@ separate responsibilities.
 
 [SPDX](https://spdx.github.io/spdx-spec/v3.0.1/scope/) defines a larger data
 model for software packages, individual files, provenance, and license
-information. It is a useful future export target, not a reason to make
-Heine's basic attribution view an SPDX document.
+information. It offers a possible future export format for attribution data.
 
 Documentation generators commonly distinguish publishable resources from
 source-only material. For example,

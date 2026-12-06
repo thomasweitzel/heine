@@ -28,13 +28,11 @@ not need a new renderer result to support it.
 The KaTeX example in the [reproducible renderer guide](../renderer-examples.md)
 has a different, simpler shape. Its fixed package stylesheet and sibling font
 directory are ordinary copied site assets, and a page's `extra.katex` value
-lets its template opt in to the stylesheet. That is deliberate site-template
-policy, not a checked renderer-output dependency: Heine cannot yet verify that
-every KaTeX request has the matching page value.
+lets its template opt in to the stylesheet. The site author maintains that
+value for pages containing KaTeX requests.
 
-MathJax SVG is a useful alternative for sites that prefer image-like resources,
-but it does not replace CHTML automatically. The output form is an authored
-presentation and accessibility choice, not a renderer-adapter policy.
+MathJax SVG is a useful alternative for sites that prefer image-like resources.
+The author chooses the output form for its presentation and accessibility.
 
 ## Problem
 

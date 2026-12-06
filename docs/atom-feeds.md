@@ -149,10 +149,6 @@ first feature.
 authors = ["Example Author", "Guest Author"]
 ```
 
-Email addresses, URIs, author profiles, and an author registry are not part of
-this feature. A future extension can add those only when a concrete use case
-justifies the additional model.
-
 A directory descriptor may provide a convenient default:
 
 ```toml
@@ -161,9 +157,9 @@ A directory descriptor may provide a convenient default:
 authors = ["Example Author"]
 ```
 
-A page's own `authors` list replaces the nearest inherited list. This is an
-authoring policy, not a feed guarantee: collections may span unrelated
-directories, so feed generation always checks each selected member itself.
+A page's own `authors` list replaces the nearest inherited list. Collections
+may span unrelated directories, so feed generation checks each selected member
+for authors.
 
 ## Empty feeds
 
@@ -193,9 +189,8 @@ URL. These URLs name literal generated files: if a page writes
 `blog/first.html`, its entry uses `/blog/first.html`; Heine does not assume a
 production server's directory-index behavior.
 
-The alternate link does not declare an HTML media type. A rendered page may use
-a different suffix, so Heine exposes its checked canonical URL without claiming
-a representation type it cannot establish.
+The alternate link has no media type because rendered pages can use different
+suffixes.
 
 Feed output escapes XML markup and rejects XML-forbidden control characters
 before publication. It is included in the same staged full-build output as

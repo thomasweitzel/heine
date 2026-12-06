@@ -156,9 +156,9 @@ external renderer. If identical renderer bytes come from several requests,
 every request must select the same record. One request cannot silently supply
 facts for another.
 
-Heine uses REUSE-compatible fields and sidecars, but groups are not
-`REUSE.toml` annotations and successful coverage is not a claim of REUSE or
-legal compliance.
+Heine uses REUSE-compatible fields and sidecars. Groups use Heine's own
+configuration. Coverage checks the required declarations; assess REUSE and
+legal compliance separately.
 
 ## Template views
 
@@ -209,9 +209,8 @@ not infer a copied file's media type from its filename.
 A central inventory serves a site-wide attribution page. Some licenses or
 information about a work's origin or authorship may require attribution near a
 particular use; render that asset’s `licensing` view there as well. Heine
-records the declared facts and links, rather than guessing legal presentation
-requirements.
-The stable published `output_path` also lets a localized template select its
+records the declared facts and links. The stable published `output_path` also
+lets a localized template select its
 own locale-specific presentation text while retaining the canonical declaration.
 
 ## Build behavior
