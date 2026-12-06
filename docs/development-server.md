@@ -83,8 +83,7 @@ or running a full build.
 
 Full publication replaces the output tree with two renames. During the
 interval in which the directory changes names, the server retries a missing
-file lookup once. This keeps serving tied to the published filesystem, but it
-does not promise uninterrupted responses during that replacement interval.
+file lookup once. Requests can still fail during that interval.
 
 `--quick` does not apply to `serve`: a watched site always uses complete
 rebuilds so template, configuration, relationship, rename, and deletion

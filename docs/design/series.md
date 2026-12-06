@@ -104,7 +104,7 @@ locale fallback and error rules.
 
 Series definitions are a checked catalog, not names discovered implicitly
 from pages. A misspelled membership ID must therefore fail at the page that
-declared it instead of silently creating a new sequence.
+declared it.
 
 ## Membership
 

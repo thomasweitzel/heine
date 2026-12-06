@@ -59,8 +59,7 @@ not for changing the document's meaning with the selected scheme.
 When Heine knows both source dimensions, it emits the light image's intrinsic
 `width` and `height`. This lets the browser reserve layout space before either
 image loads. The sources must have the same aspect ratio. If either source has
-unknown dimensions, Heine omits automatic dimensions rather than claiming a
-ratio it cannot establish.
+unknown dimensions, Heine omits automatic dimensions.
 
 An author may set integer HTML dimensions explicitly:
 

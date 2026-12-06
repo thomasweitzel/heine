@@ -6,9 +6,8 @@ Heine generates one locale-local JSON document from one or more
 source-derived text, and URLs. Your site supplies the browser search engine and
 user interface.
 
-This keeps search independent of one JavaScript library. A site can use
-a local script, while a larger one can replace that script with a suitable
-browser library without changing the generated document contract.
+A site can use a local script or a browser library with the same generated
+document.
 
 ## Create an index
 
@@ -36,8 +35,7 @@ your deployment rechecks its cache.
 
 ## Use the checked template view
 
-Expose an index URL through `search()`, rather than constructing a path in a
-template:
+Use `search()` to expose an index URL in a template:
 
 ```tera
 {% set index = search(name="site") %}

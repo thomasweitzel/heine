@@ -46,8 +46,8 @@ entry is still there. If Heine cannot safely identify or remove an entry, it
 leaves it in place and reports what remains.
 
 `new` does not discover a site root. Reject `--root` and build or serve options
-for this command rather than ignoring them. Print the created path on its own
-line and describe the next steps in words. Do not print a shell command with
+for this command. Print the created path on its own line and describe the next
+steps in words. Do not print a shell command with
 quoting that may be wrong for the user's shell or destination path.
 Interruption or forced termination can leave a partial site; automatic cleanup
 is best effort for failures Heine handles.

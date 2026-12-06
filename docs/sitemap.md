@@ -141,16 +141,14 @@ entry count and final UTF-8 XML size.
 
 Localized alternate elements count toward XML size, but not toward the URL
 entry count. If one page and its alternate set cannot fit within the byte
-limit, Heine reports that canonical page URL instead of writing an oversized
-sitemap.
+limit, the build fails and identifies the page's canonical URL.
 
 Every child is a generated-output claim and participates in the same collision
 checks and staged publication as `sitemap.xml`. If an individual canonical URL
-would reach the Sitemap Protocol's 2,048-character URL limit, Heine reports
-the responsible rendered route instead of emitting an invalid entry.
-The same limits apply to the sitemap index; an inventory too large for one
-index is a build error rather than invalid XML. Recursive index trees are not
-part of the initial feature.
+would reach the Sitemap Protocol's 2,048-character URL limit, Heine stops the
+build and identifies the responsible route. The same limits apply to the sitemap index;
+an inventory too large for one index is a build error. Recursive index trees
+are not part of the initial feature.
 
 ## Publication chronology
 

@@ -36,13 +36,12 @@ it has no privileged meaning to Heine.
 
 ## Eligibility and scope
 
-The authored model supports a complete page `[toc]` table or
-recursive `[pages.toc]` directory default selects one declared, unsegmented
-Markdown input of a rendered authored page. A page or descriptor can use
-`toc = false` only to suppress an inherited setting. Nearest settings replace,
-rather than merge with, earlier settings. The [guide](../table-of-contents.md)
-and [reference](../reference.md#_directorytoml) define that public syntax and
-its complete constraints.
+To add a table of contents, select one unsegmented Markdown input declared by
+the page. Set `[toc]` on the page or use `[pages.toc]` as a directory default.
+A page or descriptor can use `toc = false` only to suppress an inherited setting.
+The nearest setting replaces earlier settings. The
+[guide](../table-of-contents.md) and [reference](../reference.md#_directorytoml)
+define the syntax and its complete constraints.
 
 Segmented Markdown has multiple independently rendered values, so it has no
 single heading order to which one table of contents could reliably refer.
@@ -118,9 +117,9 @@ the complete candidate against every identifier already assigned. Thus two
 `Introduction` headings become `introduction` and `introduction-2`; an
 earlier literal `Introduction 2` cannot cause a duplicate identifier.
 
-Identifiers preserve Unicode rather than transliterating it. For
-example, `Überblick` becomes `überblick`. `fragment` contains the identifier
-itself, not a percent-encoded URL fragment; templates use it after `#` as in
+Identifiers preserve Unicode. For example, `Überblick` becomes `überblick`.
+`fragment` contains the identifier itself, not a percent-encoded URL fragment;
+templates use it after `#` as in
 the example above. Heine's own generated identifiers are unique within the
 selected document. It does not inspect trusted raw HTML or template markup
 for manually authored `id` attributes.

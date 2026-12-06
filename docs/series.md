@@ -1,8 +1,7 @@
 # Series
 
-A Series is a checked, locale-local reading sequence. Unlike a collection, it
-does not select pages through one shared ordering rule. Each page declares its
-own position, so one page can occupy different positions in several Series.
+A Series is a checked, locale-local reading sequence. Each page declares its
+position, so one page can occupy different positions in several Series.
 
 Start by configuring the generated index and listing pages:
 
@@ -100,9 +99,9 @@ are lightweight page links with `id`, `title`, `url`, and `relative_url`.
 {% endfor %}
 ```
 
-A page with several memberships should render several labeled navigation
-blocks. Heine does not invent a primary Series or infer one from visitor
-history.
+A page with several memberships should render a labeled navigation block for
+each Series. Each block follows the declared sequence, independent of how a
+reader reached the page.
 
 ## Generated templates and lookups
 

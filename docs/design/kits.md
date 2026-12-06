@@ -255,9 +255,8 @@ Every manifest declaration is checked against the selected kit before runtime
 loading begins. A declared public template, asset, or component must name one
 existing kit resource exactly once. Template and asset paths use the existing
 portable relative-path rules; an asset declaration must use its `assets/`
-logical ID. A misleading manifest is an error at its authored declaration,
-rather than a later missing-resource failure in the consuming site. Every kit
-asset not listed under `[public].assets` is private.
+logical ID. Heine reports a misleading manifest at its authored declaration.
+Every kit asset not listed under `[public].assets` is private.
 
 ## Runtime sources and precedence
 
