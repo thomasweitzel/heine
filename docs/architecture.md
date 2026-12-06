@@ -5,9 +5,8 @@ pages, assets, translations, collections, and generated files stable identities
 such as page and asset IDs, plus checked relationships. Templates present those
 resolved facts. They do not create new pages, routes, or output files.
 
-This guide explains that boundary. It is an overview of Heine's current
-architecture, not a replacement for the [reference](reference.md) or a guide
-to its Rust modules.
+This guide explains that boundary and the current architecture. The
+[reference](reference.md) describes the public contract in detail.
 
 ## The build pipeline
 

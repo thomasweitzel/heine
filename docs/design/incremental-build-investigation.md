@@ -1,14 +1,12 @@
 # Incremental-build pipeline investigation
 
 This supporting record traces candidate reuse boundaries through Heine’s current
-pipeline. It informs the [incremental-build design](incremental-builds.md);
-it does not specify an implemented cache or a public behavior.
+pipeline. It informs the [incremental-build design](incremental-builds.md).
 
 ## Pipeline traces
 
 These traces follow the current full-build code. They identify what Heine
-already retains and what an incremental implementation would still need; they
-do not claim that a cache or a dependency recorder exists today.
+already retains and what an incremental implementation would still need.
 
 ### Edit a declared Markdown body
 
@@ -132,10 +130,9 @@ third page with no citations. An author edits an entry in the bibliography.
    has not changed. Formatting also depends on the page's citation sequence,
    effective style, and CSL locale. CSL locale data is separate from Fluent.
 3. A template can render the page's bibliography or obtain page and
-   publication views through checked functions. Full model construction will
-   recheck the citation inputs, but it does not prove that another task's
-   previously rendered output is independent of changed page or publication
-   data.
+   publication views through checked functions. Full model construction
+   rechecks the citation inputs; reuse of another task's rendered output also
+   depends on the page and publication data that task reads.
 
 The existing build-scoped input cache gives a natural sharing boundary for
 parsing, but it does not persist across builds or record every render consumer.
@@ -169,14 +166,13 @@ an effective locale depends on its own resources and the default locale's
 resources. Rebuilding and checking all localization data before rendering
 preserves current errors. A hypothetical per-locale render dependency could
 then be narrower than one global localization dependency, provided all other
-observable inputs are accounted for. It is not a complete render dependency:
-templates can also consult shared page and site views, and changes to configured
-locales or shared template inputs can have wider effects.
+observable inputs are accounted for. Templates can also consult shared page and
+site views, and changes to configured locales or shared template inputs can
+have wider effects.
 
 ### Test the boundary against rendering and publication
 
-The candidate keeps the full model and its checks, but that alone does not
-prove that an earlier rendered file is reusable. The following cases identify
+The candidate keeps the full model and its checks. The following cases identify
 additional inputs and work that a reuse decision must account for.
 
 **Markdown block components.** A `:::component` call is more than text in a
@@ -187,12 +183,10 @@ the current page and locale, checked page and asset links, and any applicable
 table of contents, citations, or footnotes. The component template also
 receives the render context. Heine checks the component's body contract and
 reports failures against the authored source. Renderer requests inside a
-component body are currently rejected, so they are not a supported interaction
-to cache.
+component body are currently rejected.
 
-An unchanged Markdown file therefore does not establish that its component
-output is unchanged or that its checks would still pass. A component template,
-its implicit context, a referenced resource, or a source-aware plan can change.
+Component output and checks also depend on its template, implicit context,
+referenced resources, and source-aware plans.
 The initial broad template invalidation must include component templates and
 their dependencies. A narrower boundary would have to account for the context
 and checked operations used by each component as well as its Markdown body.
@@ -272,9 +266,8 @@ For an edit to an ordinary post body, unrelated article renders could
 potentially be reused if their complete contexts and observed resources remain
 equal. The edited article must reflect its new body, and the search output and
 its consumer must be reconsidered when the index view changes. A listing must
-also be reconsidered when its supplied pagination view changes; unchanged
-ordering alone is not enough to prove equality. These are candidate effects,
-not an invalidation rule established by the current implementation.
+also be reconsidered when its supplied pagination view changes, even when its
+ordering stays the same. These are candidate effects for an incremental design.
 
 An About body edit exposes a cost of coarse observations. The shared base
 template reads only `about.url`, but `page()` returns a broader page view that
@@ -364,9 +357,7 @@ bibliography still requires O(*B*) byte reading or comparison in this
 candidate; retaining its parsed representation adds O(*R*) memory between
 server builds. During a rebuild, the old and replacement values might coexist
 until all consumers release them. Large bibliographies make both the potential
-saved parse and the retained memory relevant. Their exact time and memory costs
-are not established here, and citation-free sites gain nothing from this
-specific reuse.
+saved parse and the retained memory relevant.
 
 The separate CLI lifetime is less straightforward. Serializing a
 library-owned parsed representation would require a compatible durable format
@@ -381,12 +372,9 @@ normal loading.
 Compared with rendered-output reuse, bibliography reuse has a smaller,
 domain-owned input boundary and avoids Tera read tracking and output artifact
 management. It is also narrower in value: only sites with a bibliography can
-benefit, and every build still does substantial work. It is a credible candidate
-for a later focused optimization, but it is not evidence that dependency-aware
-incremental builds are solved. The design should not select it as the first
-implementation without comparing its likely benefit and retained memory with
-other common build costs, or add a serialization layer merely to make the CLI
-match the server's performance.
+benefit, and every build still does substantial work. Before selecting this
+candidate, compare its likely benefit and retained memory with other common
+build costs. A serialization layer for CLI reuse needs its own justification.
 
 ### Markdown analysis as a candidate
 
@@ -501,10 +489,10 @@ With a whole target-catalog identity, editing an unrelated page body could
 leave the narrow key unchanged, while adding, deleting, moving, or excluding
 a target could invalidate many sources. With a whole asset-catalog identity,
 an unrelated asset change could do the same. These broad invalidations are
-conservative candidates, not proof that every catalog field is required. They
-also avoid recording each lookup. A source plan could instead replay recorded
-lookups against the current catalogs and potentially retain more facts, but
-needs complete observations, replay logic, spans, and check ordering.
+conservative candidates that avoid recording each lookup. A source plan could
+instead replay recorded lookups against the current catalogs and potentially
+retain more facts, but needs complete observations, replay logic, spans, and
+check ordering.
 
 An observed-lookup identity offers a middle alternative: after a catalog
 change, compare the outcomes of the lookups the previous walk actually made.
@@ -521,14 +509,13 @@ plan retains its observations and source-derived facts. Sharing immutable
 catalog identities across consumers could avoid hashing the same catalog once
 per source, but identities must cover exactly the semantics being compared.
 The storage and comparison costs depend on the representation and on source
-and catalog size. No relative speed or memory advantage is established.
+and catalog size.
 
 In an in-memory server, a candidate can retain successful units while keeping
 the existing full path as the fallback. An invalidated or uncertain unit runs
-the existing analysis and reports its normal diagnostic. That fallback does
-not make an incomplete identity safe. For a future CLI cache, Heine would
-additionally need a compatible representation and recovery policy; an
-in-memory result alone does not establish one.
+the existing analysis and reports its normal diagnostic. Safe reuse requires a
+complete identity. A future CLI cache would additionally need a compatible
+representation and recovery policy.
 
 ### Compare the Markdown candidates on edits
 
@@ -536,7 +523,7 @@ The following examples compare a cached successful **source walk** using a
 conservative whole-catalog identity with a source plan that can replay its
 recorded checks. Both are hypothetical and must retain the checks outside the
 walk, current diagnostics, and full output planning. A cache hit requires a
-complete verified identity, not just an unchanged source file.
+complete verified identity, including the relevant catalogs and settings.
 
 **Edit another post's body.** If page targets, asset facts, relevant settings,
 and this source remain unchanged, the whole-walk candidate could reuse this
@@ -615,11 +602,11 @@ alone would not supply the observations needed to recheck a changed site.
 
 The inventory suggests a coherent responsibility: describe what one authored
 Markdown source contains, with spans, while leaving site resolution and
-renderer execution at their existing boundaries. It does not establish that
-every current check can be replayed cheaply from a compact representation.
-Some information, such as text across event boundaries or component-normalized
-offsets, may require retained text or structural state. TOC and margin
-footnotes are also planned earlier in the loader, so the ownership and lifetime
+renderer execution at their existing boundaries. Replaying current checks from
+a compact representation may be costly. Some information, such as text across
+event boundaries or component-normalized offsets, may require retained text or
+structural state. TOC and margin footnotes are also planned earlier in the
+loader, so the ownership and lifetime
 of a shared plan would need an explicit design rather than a second independent
 cache.
 
@@ -674,8 +661,8 @@ margin-footnote plans. If renderer output changes, Heine must apply current
 replacement offsets and rebase the affected plans before rendering. It must
 then render the component with its current context and enforce the body
 contract. Citation formatting and bibliography placement must likewise use the
-current page plan. Reusing source observations does not make any of these
-site-dependent results reusable automatically.
+current page plan. Reusing site-dependent results requires their current
+dependencies as well as source observations.
 
 One possible source-plan direction retains typed
 observations and authored spans, and keeps current-model checks and renderer
@@ -748,11 +735,10 @@ footnote, citation, and component plans. Template rendering remains responsible
 for component execution and body-contract checks. A source plan should not
 own those site or template results.
 
-This construction point is a hypothesis, not a completed design. In
-particular, it may force extra work before other loader errors, duplicate text
-already held by the page, or require retaining enough parser state to make it
-more costly than the present walks. Before choosing it, establish how the
-existing collectors can consume one pass while retaining their current
+This proposed construction point may force extra work before other loader
+errors, duplicate text already held by the page, or require retaining enough
+parser state to make it more costly than the present walks. Before choosing it,
+establish how the existing collectors can consume one pass while retaining their current
 semantics, and compare a source with both early features against one with
 neither. Any extra complexity or cold-build cost must be proportionate to the
 reuse the plan enables, including when a particular build never reuses it. If
@@ -795,10 +781,10 @@ shared pass must preserve both meanings and the current error locations.
 `:::component` planning must precede the walk over its normalized source, so
 all selected collectors see the same body and authored offsets. It also has
 its own scanning and, for example, a body-heading check that invokes a parser.
-Consequently, a shared document walk is not a claim that every component or
-feature uses exactly one parser invocation. Renderer replacements happen
-later and may require rebasing plans. Segmented sources remain a separate case:
-their independently rendered segments and directive restrictions must retain
+Components and other features can therefore require additional parser walks.
+Renderer replacements happen later and may require rebasing plans. Segmented
+sources remain a separate case: their independently rendered segments and
+directive restrictions must retain
 their current meaning and authored diagnostic offsets.
 
 For a source with neither TOC nor margin footnotes, the current loader does not
@@ -814,6 +800,5 @@ One possible source-plan implementation is an optional dispatcher that feeds
 only the collectors required by the page and records typed observations for
 checks that must wait for the current model. It would retain facts and spans,
 not all parser events, and preserve the stages at which errors become visible.
-Code inspection has not established equivalent diagnostic ordering or a
-performance improvement. Compare its added work and memory with whole
+Compare its diagnostic ordering, added work, and memory with whole
 successful-analysis reuse before pursuing either approach.

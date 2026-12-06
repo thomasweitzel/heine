@@ -100,15 +100,12 @@ keys = ["paper", "another-work"]
 The full list can loop over `publications()` and use the same presentation.
 
 The site supplies the Fluent message and decides that its `pdf` field
-contains a Heine asset ID. `asset()` checks that ID when the call executes;
-Heine does not infer that an arbitrary BibTeX PDF path is an asset. The code
-field is displayed as text, not checked as a URL or fetched. HTML escaping
+contains a Heine asset ID. During rendering, `publication()` checks each
+selected key and `asset()` checks each PDF ID that the loop uses. The code
+field is displayed as text. HTML escaping
 does not check a URL's scheme: a custom field containing `javascript:` can
 remain dangerous in an `href`. A site that turns such a field into a link
-must trust its source or check it with an external tool. Only
-works the loop reaches are checked by its `publication()` and `asset()` calls;
-the catalog does not claim that the whole `data.featured.keys` list was
-checked before rendering.
+must trust its source or check it with an external tool.
 
 ### Work view
 
@@ -292,8 +289,7 @@ establishes the following behavior for this sample:
   into the child's date and book title.
 - Hayagriva conversion exposes the sampled title, authors, DOI, and article
   URL, but its entry does not expose those three custom fields. It produces
-  entries for all the sampled types; the test does not establish that their
-  types or all fields are mapped correctly.
+  entries for all the sampled types.
 - The inherited date in the resolved `biblatex` entry has a synthetic span,
   not an authored source position. A catalog cannot assume every resolved field
   can supply its own precise diagnostic location.
@@ -302,8 +298,7 @@ Hayagriva's [entry format](https://github.com/typst/hayagriva/blob/v0.10.1/docs/
 represents recognized identifiers and relationships. Its model and CSL
 conversion do not make arbitrary website-specific fields first-class. An
 upstream [issue about `shorthand`](https://github.com/typst/hayagriva/issues/190)
-illustrates that individual BibTeX fields can be omitted by conversion; it is
-not evidence that the catalog's custom fields will be added upstream.
+illustrates that individual BibTeX fields can be omitted by conversion.
 
 ## Chosen boundary
 
@@ -346,50 +341,43 @@ any BibTeX input, in which case this duplication does not arise.
 
 This comparison supported a narrower goal than a publication-page framework:
 expose bibliographic facts and their identity to the template so that an
-author need not copy those facts into `data/`. It does not show that Heine
-needs built-in grouping, client-side filters, generated pages, or a general
-query language. The comparison alone did not establish a catalog syntax,
-curation mechanism, or how an optional PDF field becomes an asset ID; the
-contract above records the resulting decisions.
+author need not copy those facts into `data/`. The contract above records the
+chosen catalog syntax, curation mechanism, and asset relationship.
 
 ## Field investigation
 
 The test-only `candidate_publication_view_uses_resolved_fields_without_csl`
-probes a view assembled directly from resolved `biblatex` entries. It is not
-a template API. In the sampled records, the library provides a key and entry
-type; a title with preserved capitalization; structured author names; a typed
+probes a view assembled directly from resolved `biblatex` entries. In the
+sampled records, the library provides a key and entry type; a title with
+preserved capitalization; structured author names; a typed
 date or a retained unparsed date; an inherited book title; a journal alias;
 and the authored DOI, PDF, and code strings. It also exposes editor roles.
 The test includes a corporate author, an entry without authors, and an entry
-with neither a date nor an identifier. It does not establish presentation or
-diagnostic behavior for all names, dates, fields, and entry types.
+with neither a date nor an identifier.
 
 The work view above uses these findings. Its display names follow
-`biblatex`; they are not a promise of CSL formatting. Dates preserve the
-resolved date or year text, including ranges and unparsed values. Legacy
-separate month and day fields do not become part of that display text in the
-first version. Local asset relationships remain explicit template calls.
+`biblatex`, while CSL formatting remains part of citation rendering. Dates
+preserve the resolved date or year text, including ranges and unparsed values.
+Legacy separate month and day fields do not become part of that display text in
+the first version. Local asset relationships remain explicit template calls.
 Mathematical chunks remain plain text, not rendered mathematics.
 
 Direct access to the resolved `biblatex` view avoids constructing a Hayagriva
 library when CSL output is not requested. The work view specifies unknown
-entry types and absent fields above; this test does not measure time or memory.
+entry types and absent fields above.
 
 ## Selection and ordering
 
 The locally available CryptoBib `crypto.bib` contains approximately 90,000
 records with keys, titles, authors, years, and many DOI or URL fields. A scan
 of field names in that copy found no `selected`, `pdf`, or `code` fields. It
-is useful evidence for realistic keys, bibliography data, and scale, but it
-does not say which works a particular site owner wants to feature or which
-local files they want to publish. Those choices need site-specific input. The
-scan is not a statistical study of other bibliographies.
+illustrates realistic keys, bibliography data, and scale. Selecting featured
+works and local files requires site-specific input.
 
 As an exploratory selection, the keys `ACISP:LiSun25`, `ACISP:SKSI25`, and
 `ACISP:BanYan25` all exist in that copy of CryptoBib. Their chosen order differs
 from the source order. This shows a concrete reason to preserve a curated list's
-authored order. It is an illustrative selection, not a claim about the
-researchers' own preferences.
+authored order.
 
 Two fixture tests examine current template behavior with site data:
 
@@ -441,8 +429,8 @@ protects HTML syntax; it does not turn a string into a checked URL.
 
 The `custom_link_fields_have_no_checked_url_or_asset_meaning` test shows that
 resolved BibTeX fields `pdf` and `code` remain strings, even when they contain
-a missing local file or an invalid URL. Their presence alone does not establish
-a checked asset or external link. Conversely, Heine's existing bibliography
+a missing local file or an invalid URL. A site can resolve asset IDs with
+`asset()` and check external links separately. Heine's existing bibliography
 `url` check expects one HTTP or HTTPS URL; the
 `multiple_urls_in_one_field_are_not_a_single_checked_url` test confirms that
 a semicolon-separated list is rejected. A catalog that reuses this input
@@ -511,25 +499,23 @@ not make it a checked declaration.
 | Input and maintenance | BibTeX fields can be used where the site gives them a known meaning | A declaration needs an explicit work key and link data, potentially repeating BibTeX fields |
 | Diagnostics           | A rendered missing asset fails at the template call                 | A model check could point at a link declaration, including for unrendered works             |
 
-The model-checked column describes a possible feature; it has not been
-implemented or tested. Both approaches still leave external link availability
-to the site owner, since Heine does not fetch remote pages.
+The model-checked column describes a possible feature. Both approaches leave
+external link availability to the site owner, since Heine does not fetch
+remote pages.
 
 The smaller approach fits existing template behavior and avoids a second link
 schema. The stronger approach would add a useful guarantee for links attached
-to unrendered works, but the example alone does not establish that this
-guarantee is worth the additional authored contract. For the initial catalog
-design, prefer exposing supporting values without inventing a link registry;
-retain the checked declaration as a separate option if a concrete use case
-needs its stronger guarantee. This preference does not authorize treating a
+to unrendered works, at the cost of an additional authored contract. For the
+initial catalog design, prefer exposing supporting values. Retain the checked
+declaration as a separate option if a concrete use case needs its stronger
+guarantee. This preference does not authorize treating a
 relative BibTeX `pdf` path as an asset ID automatically.
 
 ## Additional bibliography evidence
 
 The `export_shaped_fields_and_latex_text_follow_biblatex` test uses a
 synthetic entry shaped around common export fields, including an attachment
-path, abstract, keywords, URL date, and language identifier. It is not an
-actual Zotero export or a compatibility survey. Better BibTeX documents
+path, abstract, keywords, URL date, and language identifier. Better BibTeX documents
 [ASCII BibTeX export and attachment-field options](https://github.com/retorquere/zotero-better-bibtex/wiki/Configuration/a59496f3cca44d8900c9bbb35981bbc0868667cc),
 which motivated testing both LaTeX text and a local attachment path.
 
@@ -554,10 +540,8 @@ counts, not estimates of research disciplines as a whole.
 Each file failed Heine's existing bibliography resolver at a concatenated
 `@Preamble`, before the entries were resolved. The
 `concatenated_bibtex_preamble_is_not_supported` test records a minimal example.
-Do not remove or rewrite the preamble automatically: this is an existing
-library-input limitation, not evidence that the publication entries themselves
-are unusable. The experiment did not establish how many entries would pass
-after an author prepares a compatible export.
+Keep authored preambles unchanged. An author can prepare a compatible export
+and rerun the resolver to check its entries.
 
 A line-oriented scan found semicolons in 40 of 430 quoted URL fields in the
 history-of-science file, 40 of 3,312 in Historia Mathematica, and 609 of 1,396

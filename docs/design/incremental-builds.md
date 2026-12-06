@@ -27,10 +27,9 @@ managed output. It must not ask the author to decide whether an edit affects a
 collection, a link, or a generated file. When the available state cannot prove
 reuse correct, Heine performs the necessary broader work, up to a full build.
 
-The goal is not a general plugin or build system, remote execution, shared
-network caches, parallel rendering, or processing external CSS and JavaScript
-graphs. External renderers keep their existing explicit permission and cache
-contracts. Streaming output is a separate [roadmap](../roadmap.md) item.
+The design focuses on reusing Heine's existing build work. External renderers
+keep their permission and cache contracts; streaming output is a separate
+[roadmap](../roadmap.md) item.
 
 ## Current pipeline
 
@@ -87,12 +86,10 @@ locations by default. A deliberate change to the order or presentation of
 independent errors needs separate evaluation and documentation; no build may
 silently accept input that a full build rejects.
 
-This is an equivalence target for Heine's existing contracts. It does not make
-raw HTML, external URLs, CSS or JavaScript references checked, or make an
-external renderer deterministic. Heine does not claim protection against a
-hostile process changing files concurrently. Handling ordinary edits during a
-build, watcher event loss, and input changes while reading must be defined and
-tested rather than assumed away.
+The equivalence target preserves Heine's existing checks and external-renderer
+behavior. The design must define and test how it handles ordinary edits during
+a build, watcher event loss, and input changes while reading. The existing
+boundary for concurrently hostile filesystem changes remains in effect.
 
 Reuse is an optimization. Missing, stale, corrupt, incompatible, or incomplete
 state must not authorize reuse that cannot be justified. A cold build and a
@@ -139,9 +136,8 @@ the full dependency set of the template that presents either page.
 
 ## Representative changes
 
-The table traces consequences that a design must account for. It does not claim
-that Heine currently records all of them or that every listed output changes
-for every site.
+The table identifies work an incremental design must consider for representative
+changes. The affected outputs depend on the site.
 
 | Change                                                         | Existing information                                                                                                                                        | Work an incremental build must account for                                                                                                                                                     |
 |----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -263,24 +259,21 @@ be built into the first focused test.
 
 Use existing fixture patterns and the real analysis path where practical.
 Keep any test-only state narrowly scoped and remove it if it cannot express the
-candidate without complicating production code. The test must not infer safety
-from a successful hit alone: the proposed identity still needs an explicit
-review against every input and output in the
+candidate without complicating production code. Review the proposed identity
+against every input and output in the
 [inventory](incremental-build-investigation.md#inventory-whole-successful-analysis-reuse).
-The existing analysis-walk probe can show that a walk was avoided, but it does
-not count reuse decisions; the test needs evidence of a hit and of fallback.
+The existing analysis-walk probe counts avoided walks; the test also needs to
+record reuse and fallback decisions.
 
 Before investing in a prototype, consider a focused phase breakdown on a small
 site and the existing large fixture to establish how much work analysis could
-save. The existing walk probe counts walks; it does not measure their duration.
-This is a proposed evidence gate, not a measurement performed here.
+save. The existing walk probe counts walks; timing those phases requires a
+separate measurement.
 
 Before turning a positive result into a product decision, compare the work and
 memory required to construct and retain identities and results with a clean
-full build on representative sites. The test can establish correctness for its
-cases and demonstrate a hit; it cannot prove complete dependency coverage or a
-performance improvement. A separate decision is required before building such
-a test or changing production behavior.
+full build on representative sites. Review dependency coverage alongside the
+test results before changing production behavior.
 
 Engine selection, render reuse, persistent CLI state, and publication and
 cache recovery remain later design decisions. A test of source-walk reuse does
@@ -326,16 +319,16 @@ prior output have I/O and memory costs that must be assessed.
 
 The initial strategy for template dependencies is a design decision. Tera
 receives serialized context values and can call Heine functions conditionally.
-Do not claim that the existing domain graph or a static list of template names
-captures every read. Broad invalidation, explicit function-level recording, and
+Templates can read values beyond those captured by the existing domain graph
+or a static list of template names. Broad invalidation, explicit function-level recording, and
 finer tracking are alternatives to evaluate. An unused conditional branch can
 become active when its condition changes; that condition is itself a dependency.
 
 ## Comparison: Heine-owned engine and Salsa
 
 Both candidates must satisfy the same correctness, publication, diagnostics,
-and two-lifetime requirements. The comparison is architectural, not a result of
-an implementation or benchmark.
+and two-lifetime requirements. The following comparison examines their
+architectures.
 
 | Question                    | Heine-owned reuse engine                                                                                                         | Salsa                                                                                                                                                                                 |
 |-----------------------------|----------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -389,15 +382,13 @@ not capabilities established by either candidate today.
 on-demand computations. Its [persistence API](https://docs.rs/salsa/latest/src/salsa/database.rs.html)
 and [persistable query option](https://docs.rs/salsa-macros/latest/src/salsa_macros/lib.rs.html)
 make it a serious candidate for both lifetimes. Its published package describes
-the framework as experimental. Availability of an API is not evidence that it
-meets Heine's Rust version, diagnostic, storage, or recovery requirements;
-verify those for an identified release before choosing it.
+the framework as experimental. Evaluate a specific release against Heine's
+Rust version, diagnostic, storage, and recovery requirements before choosing it.
 
 Heine's release profile uses `panic = "abort"`. Salsa documents [panic-based
 cancellation](https://salsa-rs.github.io/salsa/tuning.html#cancellation) and
-[default cycle panics](https://salsa-rs.github.io/salsa/cycles.html). Neither
-fact establishes that a proposed synchronous Heine integration would trigger
-these paths. Before choosing Salsa, establish which paths are reachable, how
+[default cycle panics](https://salsa-rs.github.io/salsa/cycles.html). Before
+choosing Salsa, establish which paths are reachable, how
 they behave in a release build, and whether they preserve the server's failure
 handling without relying on panic unwinding. Salsa also documents that memoized
 values are unbounded by default and that LRU does not remove query keys or
@@ -506,8 +497,7 @@ Exercise cache reuse and fallback explicitly so matching output cannot pass
 merely because every scenario performed a full build.
 
 Assess complexity, extra filesystem work, memory, cache size, and the cost of
-complete staged publication on representative small and large sites. These are
-acceptance questions, not a promise of speed or a reason to compromise checks.
-For both candidates, include a long-running server session that repeatedly adds,
+complete staged publication on representative small and large sites. For both
+candidates, include a long-running server session that repeatedly adds,
 renames, and removes pages, as well as the existing 50,000-page fixture. Record
 retained state and its reclamation rather than only the size of one rebuild.

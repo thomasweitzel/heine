@@ -16,8 +16,7 @@ caption = "Heinrich Heine, shown in light and dark forms."
 
 This is ordinary block-level Markdown content. It works in declared Markdown
 files rendered through either `markdown(content="…")` or the `markdown`
-filter. It does not make Markdown a Tera2 template or introduce a generic
-component language.
+filter.
 
 ## Required fields
 

@@ -404,9 +404,8 @@ site's browser-support policy deliberately permits removing those fallbacks.
 ### Load the stylesheet only on pages that use KaTeX
 
 KaTeX provides its CSS as a stable package asset.
-Until Heine has a checked renderer-to-template dependency contract, let the
-site template make that ordinary presentation choice explicit. `extra.katex`
-is a site-owned convention in this example, not a built-in Heine setting.
+Use the site-owned `extra.katex` value in this example to select the stylesheet
+in the template.
 
 Add this to each authored page's `.page` file that contains a KaTeX request:
 

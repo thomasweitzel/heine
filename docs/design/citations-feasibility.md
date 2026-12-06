@@ -33,7 +33,7 @@ Hayagriva exposes structured formatting that Heine can turn into Markdown
 renderer events. The processor's HTML writer did not escape authored markup
 in a sampled bibliography, so Heine escapes text and attributes through its
 own output adapter. Tests cover hostile values and representative APA and
-IEEE output; these examples do not establish conformance for every style.
+IEEE output.
 
 In sampled numeric styles, collapse could omit a middle citation's locator.
 Disabling collapse for the affected request preserved that locator, while also
@@ -42,14 +42,12 @@ processor requests can alter position semantics and is not an equivalent fix.
 
 The library retained a BibTeX `\\&` URL escape in a sample, but silently
 dropped a malformed URL during conversion. Heine checks URLs before conversion.
-The investigation did not establish a general normalization rule. Heine
-reports escapes such as `\&` and asks authors to write URL characters
+Heine reports escapes such as `\&` and asks authors to write URL characters
 literally; it also rejects consecutive hyphens that the parser would change.
 `biblatex` exposes resolved chunks and permits replacing an entry's fields,
 but a replacement would have to recover the intended URL across authored
 fields, abbreviations, and inherited values before Hayagriva converts it.
-That API alone does not establish that such recovery preserves every URL, so
-the checks remain in place.
+The checks remain in place until a recovery rule handles those cases reliably.
 
 The `resolved_url_spans_do_not_always_identify_only_the_url` and
 `url_span_can_include_unrelated_hyphens` tests show why the hyphen check must
@@ -91,7 +89,7 @@ miss both cases. For single-item groups, the
 and Pandoc 3.12.1 for the sampled locator changes. The
 `ibid_single_item_citation_with_position_dependent_sort` and
 `ibid_page_plan_reuses_first_reference_order_in_both_footnote_modes` tests add
-sorting and footnote cases. They do not establish a general safe exception.
+sorting and footnote cases.
 
 Tests using the bundled Chicago author-date style match Pandoc for sampled
 citation groups and locators, including untitled chapter and journal entries.
@@ -99,8 +97,8 @@ The `instrumented_chicago_position_branch_for_genre_entries` test does not
 reach the style's chapter or journal position checks with those inputs. Its
 forced chapter control reaches a marker, but the journal control does not.
 Hayagriva 0.10.1 also does not map some CSL types used along the style's
-position-dependent paths. These observations do not prove that all such paths
-are unreachable, so Heine retains the style-level restriction.
+position-dependent paths. Heine retains the style-level restriction; a narrower
+guard requires an understanding of the reachable paths and their behavior.
 
 ### Author-date disambiguation
 
@@ -128,8 +126,8 @@ both sequences. With the same serialized APA style, it also distinguishes the
 authors in the sampled works. Different formatting alone is not the concern:
 the important distinction is whether a citation identifies its work.
 Hayagriva's open [issue 470](https://github.com/typst/hayagriva/issues/470)
-reports related name-disambiguation problems; the tests do not establish that
-it has the same cause. Its open [issue 507](https://github.com/typst/hayagriva/issues/507)
+reports related name-disambiguation problems; their relationship to the
+sampled cases needs investigation. Its open [issue 507](https://github.com/typst/hayagriva/issues/507)
 reports a separate limit involving ambiguous groups.
 
 ### Potential checks
@@ -148,8 +146,8 @@ style-dependent heuristic.
 Adding locator-free requests to the same driver is not an independent check.
 The `diagnostic_citation_requests_change_document_disambiguation` test shows
 that extra requests change the authored citation output, even when the added
-items are hidden. These samples do not establish a dependable general guard;
-Heine does not introduce one based on them. Tests recording the processor's
+items are hidden. A dependable general guard needs further investigation.
+Tests recording the processor's
 current problematic output should be revisited when Hayagriva changes, not
 used to require the problem to persist.
 
@@ -164,38 +162,33 @@ an integrated numbering and punctuation design for both Heine footnote modes.
 On November 1, 2026, local tests resolved the published CryptoBib files with
 the limits used by Heine. `abbrev3.bib` with `crypto.bib` contained 90,839
 entries; with `crypto_crossref.bib` it contained 92,193. The maximum reachable
-abbreviation depth was two links and inheritance depth was one link. This is
-one corpus, not a general bound.
+abbreviation depth was two links and inheritance depth was one link.
 
 A single release-build run rendered one numeric citation using `abbrev3.bib`
 and `crypto.bib` in 3.63 seconds, with a peak resident set of 1,030,920 KiB.
 A small citation-free fixture took less than 0.01 seconds and 11,776 KiB with
 that binary. The installed Heine 0.10.1 binary took 0.02 seconds and 10,880 KiB
 on the same small fixture. The binaries were 19,193,240 and 15,736,856 bytes
-respectively. These single runs compare different versions and are not a
-controlled benchmark or an estimate for typical sites.
+respectively. These single runs compare different versions; controlled runs on
+representative sites are needed to estimate typical performance.
 
 After changing the inheritance check to copy only the fields it needs, three
 sequential release-build runs of the same fixture took 3.45, 3.43, and 3.47
 seconds. Their peak resident sets were 1,030,956, 1,030,952, and 1,030,904
 KiB. The earlier single run peaked at 1,030,920 KiB. This measurement shows no
-meaningful change in peak memory for this fixture; it does not identify which
-stage determines that peak.
+meaningful change in peak memory for this fixture.
 
 A subsequent symbolized debug profile attributed large allocations to
 Hayagriva's conversion of bibliography entries and their parents. Heine now
 collects converted entries directly into the library, avoiding Hayagriva's
 intermediate vector while still converting every entry. Tests compare the
 result with the library's conversion and check the first error from an uncited
-entry. The profile is an indication of allocation ownership, not a release
-benchmark.
+entry.
 
 With direct collection, three release-build runs of the same fixture took
 3.50, 3.59, and 3.45 seconds, with peak resident sets of 947,112, 947,112,
 and 946,860 KiB. Compared with the three runs immediately above, peak RSS fell
-by approximately 82 MiB; elapsed time remained similar. This is a local
-comparison on one unusually large bibliography, not a general performance
-guarantee.
+by approximately 82 MiB; elapsed time remained similar.
 
 The bibliography SHA-256 digests were:
 

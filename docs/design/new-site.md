@@ -72,8 +72,7 @@ and search. The profile illustration appears naturally in the layout. Sample
 identity and prose should make replacement straightforward, without implying a
 real author or publication history. There is one English locale; reader-facing
 interface text lives in Fluent. Locale-aware formatting remains available, and
-the site can be extended with other locales without extracting template text.
-It does not claim to supply translations.
+authors can add translated Fluent resources and content for other locales.
 
 The stylesheet uses system fonts and follows the system light or dark color
 scheme. The site ships neither a font nor a math example. Math is off by

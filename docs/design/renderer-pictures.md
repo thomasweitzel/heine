@@ -33,8 +33,7 @@ has one checked input, one required `alt`, and optionally one caption, one
 pair of presentation dimensions, and one list of CSS classes. It produces two
 checked generated image resources and one native `picture` replacement.
 
-`picture` is limited to image media types. It is not a generic appearance
-variant mechanism for every renderer result.
+`picture` accepts image media types.
 
 The result stays separate from `image`:
 

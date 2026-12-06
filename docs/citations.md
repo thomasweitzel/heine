@@ -84,10 +84,9 @@ literal; use `\[@smith2024]` to write citation-shaped prose literally. An
 unclosed bracket such as `[@smith2024` remains literal Markdown. Citations in ordinary
 and margin footnotes and in Markdown block components are supported.
 
-Heine's fixture tests exercise representative APA and IEEE styles. Passing
-those examples does not establish conformance for every use of either style.
-In particular, citations can fail to distinguish different authors with the
-same surname in author-date citations. For example, works by Alice Smith and
+Heine's fixture tests exercise representative APA and IEEE styles. Citations
+can fail to distinguish different authors with the same surname in
+author-date citations. For example, works by Alice Smith and
 Bob Smith from 2020 can both appear as “Smith, 2020,” with neither given name
 in the bibliography. Heine does not currently detect this. Review the rendered
 citations and their reference entries when authors share a surname, especially

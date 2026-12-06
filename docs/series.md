@@ -124,15 +124,13 @@ the current slice through `pagination.pages`.
 Use `series()` for the current locale's generated index, or
 `series(id="getting-started")` for one local Series. `locale="de"` selects an
 exact configured locale for `series()` and `series_has_members()`. A configured
-but locally empty Series is not a listing, so use
+but locally empty Series has no listing, so use
 `series_has_members(id="getting-started")` before an optional cross-page link.
 It returns `false` only for that case.
 
 All three functions require `[series]` in `heine.toml`. Invalid IDs and
 unknown locales are checked template errors. `series(id="…")` also fails for
-an empty local Series, while `series_has_members(id="…")` makes that one
-condition available as `false` rather than forcing error-handling-shaped
-template code.
+an empty local Series.
 
 ## Checks
 

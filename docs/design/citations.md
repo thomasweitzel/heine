@@ -69,8 +69,8 @@ conditions and duplicate macro names are rejected. A numeric group with a
 locator disables numeric collapse for that request; unsupported collapsed group
 forms are diagnosed.
 A locator containing a period is rejected when a reachable style rule can
-strip it. These restrictions address observed processor behavior, not a claim
-that all other CSL styles conform. See the [processor findings](citations-feasibility.md#note-styles-and-position-conditions).
+strip it. These restrictions address observed processor behavior; see the
+[processor findings](citations-feasibility.md#note-styles-and-position-conditions).
 In particular, an accepted author-date style can leave different authors with
 the same surname indistinguishable in both citations and the bibliography.
 Heine does not currently detect this; the [investigation report](citations-feasibility.md)

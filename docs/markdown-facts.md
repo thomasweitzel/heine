@@ -91,11 +91,10 @@ picture contributes its authored alternative text and caption. For segmented
 Markdown, Heine parses each segment separately and adds its count to the input's
 total. This total does not depend on how a template renders the segments.
 
-Heine uses Unicode default word segmentation. This is deterministic across
-hosts, but it is not a language-specific lexical tokenizer. Scripts such as
-Chinese, Japanese, Thai, Lao, and Khmer may need tailored segmentation for a
-linguistic word count. Choose rates for the unit Heine actually reports rather
-than copying a benchmark based on a different tokenizer.
+Heine uses Unicode default word segmentation, which produces consistent counts
+across hosts. Scripts such as Chinese, Japanese, Thai, Lao, and Khmer may need
+tailored segmentation for a linguistic word count. Choose rates for the units
+Heine reports, accounting for the segmentation used by your source of rates.
 
 See the [reference](reference.md#markdown-facts) for configuration and template
 field constraints.

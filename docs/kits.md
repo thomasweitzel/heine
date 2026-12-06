@@ -143,9 +143,8 @@ Kit templates receive the resolved value as `kit.extra`:
 {% endif %}
 ```
 
-Heine rejects an undeclared key or a value whose type differs from the kit's
-default. This preserves a small, checked customization contract rather than
-merging arbitrary site configuration into a kit.
+Heine checks each override against the kit's declared keys and default value
+types, and rejects an unknown key or mismatched type.
 
 ## Assets, messages, and components
 
