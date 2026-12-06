@@ -49,7 +49,7 @@ they cannot escape the output root, use platform-reserved filename components,
 or collide by case or Unicode normalization. Heine checks deployment-file
 claims together with pages, assets, and generated resources before writing, so
 a deployment file cannot silently overwrite another output producer. The
-reserved [`__heine/`](glossary.md#heine) namespace remains unavailable.
+reserved [`__heine/`](glossary.md#heine-reserved-namespace) namespace remains unavailable.
 
 Full builds stage and publish a complete output tree. Consequently, removing
 `deploy/google1234567890.html` removes its generated counterpart on the next

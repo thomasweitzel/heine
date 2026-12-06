@@ -10,11 +10,11 @@ template = "post.tera"
 title = "An unfinished article"
 ```
 
-Run the development server with `--drafts` to see that page in its real site
-context:
+From the site directory, run the development server with `--drafts` to see that
+page in its real site context:
 
 ```bash
-/path/to/heine serve --root /path/to/my-site --drafts
+heine serve --drafts
 ```
 
 The preview includes draft pages in page links, collections, pagination,
@@ -56,8 +56,7 @@ mistakenly copied as a public asset.
 
 The page's template, declared content files, Markdown, metadata requirements,
 and relationships are checked when the draft is included in a `--drafts`
-preview. It prevents an unfinished article from becoming a completed page in
-normal publication.
+preview.
 
 `draft` accepts only one authored value: `true`. Omit it to publish the
 page. `draft = false` and a `draft` key in `_directory.toml` are checked errors

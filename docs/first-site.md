@@ -20,9 +20,13 @@ The server rebuilds and reloads it as you edit its inputs.
 
 Start with the files under `content/en/`. The home page is `home.md`, the
 About page is `about.md`, and the example posts are under `blog/`. Each
-`.page` file selects a template and holds its page's settings. Change the site
-name and navigation labels in `locales/en/site.ftl`. The generated README
-explains how to add a post and where to find the templates and assets.
+`.page` file holds settings, including the template that renders it. A page
+can also declare Markdown files for its text. Put page metadata in the
+`.page` file, rather than Markdown front matter.
+
+Change the site name and navigation labels in `locales/en/site.ftl`. The
+generated README explains how to add a post and where to find the templates
+and assets.
 
 The generated site belongs to you: its files can be edited directly, and
 Heine does not update them when you upgrade the executable. See the
