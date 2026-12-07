@@ -1,4 +1,5 @@
 :root {
+    color-scheme: light dark;
     --bg: #f7f8fa;
     --fg: #20262e;
     --muted-fg: #5c6673;
@@ -68,10 +69,6 @@ body {
     color: var(--fg);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     line-height: 1.6;
-}
-
-audio {
-    color-scheme: light dark;
 }
 
 main,
