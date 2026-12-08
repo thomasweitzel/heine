@@ -383,6 +383,18 @@ impl Renderer {
         std::borrow::Cow::Owned(renderer)
     }
 
+    pub(crate) fn with_math_macros(
+        &self,
+        macros: Arc<crate::math_macros::Definitions>,
+    ) -> std::borrow::Cow<'_, Self> {
+        if self.config.uses_math_macros(&macros) {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        let mut renderer = self.clone();
+        renderer.config.set_math_macros(macros);
+        std::borrow::Cow::Owned(renderer)
+    }
+
     pub(crate) fn refresh_renderers(&self) -> bool {
         self.refresh_renderers
     }
@@ -657,10 +669,10 @@ fn validate_event(
 ) -> Result<(), RenderError> {
     match event {
         Event::InlineMath(tex) if matches!(links.math, MathMode::Katex | MathMode::Mathml) => {
-            validate_math(tex, false, "inline", span)?;
+            validate_math(tex, false, "inline", span, links.math_macros)?;
         }
         Event::DisplayMath(tex) if matches!(links.math, MathMode::Katex | MathMode::Mathml) => {
-            validate_math(tex, true, "display", span)?;
+            validate_math(tex, true, "display", span, links.math_macros)?;
         }
         Event::Start(Tag::Link { dest_url, .. }) => {
             resolve_link_destination(dest_url, span, links.assets, links.pages)?;

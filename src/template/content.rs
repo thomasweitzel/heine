@@ -39,13 +39,26 @@ pub(super) fn register(
               kwargs: tera::Kwargs,
               state: &tera::State|
               -> tera::TeraResult<tera::Value> {
-            arguments::only("markdown", &kwargs, &["math"])?;
+            arguments::only("markdown", &kwargs, &["math", "macros"])?;
+            let macros = kwargs
+                .get::<&tera::Value>("macros")?
+                .map(<std::collections::BTreeMap<String, String> as serde::Deserialize>::deserialize)
+                .transpose()
+                .map_err(tera::Error::message)?;
             let mode = kwargs.get::<&str>("math")?
                 .map(str::parse::<crate::config::MathMode>)
                 .transpose()
                 .map_err(tera::Error::message)?
                 .unwrap_or(markdown_filter_renderer.config().math());
             let renderer = markdown_filter_renderer.with_math(mode);
+            let renderer = if let Some(macros) = macros {
+                if let Some(name) = macros.keys().find(|name| !crate::math_macros::valid_name(name)) {
+                    return Err(tera::Error::message(format!("invalid math macro name {name:?}; use a backslash followed by ASCII letters")));
+                }
+                std::borrow::Cow::Owned(renderer.with_math_macros(std::sync::Arc::new(macros)).into_owned())
+            } else {
+                renderer
+            };
             if markdown_runtime.contains_renderer_marker(input) {
                 return Err(tera::Error::message(
                     "Markdown containing a renderer directive cannot use the markdown filter; render that content on its own page with markdown(content=\"…\"), or use content without renderer directives",
@@ -85,6 +98,7 @@ pub(super) fn register(
             let page_links = markdown_content_runtime.pages().with_locale(locale);
             let content = markdown_content_runtime.markdown_content(state, name)?;
             let renderer = markdown_renderer.with_math(content.math);
+            let renderer = renderer.with_math_macros(content.math_macros);
             if let Some(prepared) = markdown_content_runtime.prepared_markdown(name)? {
                 if content.toc.is_some()
                     || content.footnotes.is_some()

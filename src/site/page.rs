@@ -277,6 +277,7 @@ pub(super) struct Page {
     pub(super) content: BTreeMap<String, Value>,
     pub(super) markdown_content: BTreeSet<String>,
     pub(super) markdown_modes: BTreeMap<String, crate::config::MathMode>,
+    pub(super) markdown_macros: BTreeMap<String, Arc<crate::math_macros::Definitions>>,
     /// Original declared Markdown inputs are retained for source-derived
     /// generated resources such as search, not for template rendering.
     pub(super) markdown_sources: BTreeMap<String, MarkdownInput>,

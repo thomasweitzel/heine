@@ -115,6 +115,15 @@ impl PageView {
             .get(name)
             .map(crate::markdown::MarkdownFacts::math_mode)
     }
+
+    pub(crate) fn markdown_math_macros(
+        &self,
+        name: &str,
+    ) -> Option<std::sync::Arc<crate::math_macros::Definitions>> {
+        self.markdown
+            .get(name)
+            .map(crate::markdown::MarkdownFacts::math_macros)
+    }
     pub(crate) fn renderer_markers(&self) -> impl Iterator<Item = &str> {
         self.renderer_replacements
             .values()

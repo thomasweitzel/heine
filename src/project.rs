@@ -13,9 +13,11 @@ const TEMPLATES_DIRECTORY: &str = "templates";
 const LOCALES_DIRECTORY: &str = "locales";
 const LICENSES_DIRECTORY: &str = "LICENSES";
 const CITATIONS_DIRECTORY: &str = "citations";
-const INPUT_DIRECTORIES: [&str; 7] = [
+const MATH_DIRECTORY: &str = "math";
+const INPUT_DIRECTORIES: [&str; 8] = [
     CONTENT_DIRECTORY,
     CITATIONS_DIRECTORY,
+    MATH_DIRECTORY,
     DATA_DIRECTORY,
     DEPLOY_DIRECTORY,
     TEMPLATES_DIRECTORY,
@@ -36,6 +38,7 @@ pub(crate) struct ProjectPaths {
     config: PathBuf,
     content: PathBuf,
     citations: PathBuf,
+    math: PathBuf,
     data: PathBuf,
     deploy: PathBuf,
     templates: PathBuf,
@@ -50,6 +53,7 @@ impl ProjectPaths {
             config: root.join(CONFIG_FILE),
             content: root.join(CONTENT_DIRECTORY),
             citations: root.join(CITATIONS_DIRECTORY),
+            math: root.join(MATH_DIRECTORY),
             data: root.join(DATA_DIRECTORY),
             deploy: root.join(DEPLOY_DIRECTORY),
             templates: root.join(TEMPLATES_DIRECTORY),
@@ -99,6 +103,7 @@ impl ProjectPaths {
             || [
                 &self.content,
                 &self.citations,
+                &self.math,
                 &self.data,
                 &self.deploy,
                 &self.templates,
@@ -122,6 +127,7 @@ mod tests {
         assert!(paths.is_build_input(Path::new("/site/locales/en/site.ftl")));
         assert!(paths.is_build_input(Path::new("/site/content/post.md")));
         assert!(paths.is_build_input(Path::new("/site/data/site.toml")));
+        assert!(paths.is_build_input(Path::new("/site/math/common.toml")));
         assert!(paths.is_build_input(Path::new("/site/deploy/.htaccess")));
         assert!(paths.is_build_input(Path::new("/site/LICENSES/MIT.txt")));
         assert!(paths.is_build_input(Path::new("/site/templates/base.tera")));
@@ -133,6 +139,7 @@ mod tests {
         for root in [
             "content",
             "citations",
+            "math",
             "data",
             "deploy",
             "templates",

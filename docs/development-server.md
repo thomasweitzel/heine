@@ -67,7 +67,7 @@ HTML responses; it never writes that client into generated output.
 
 ## Rebuilds and reloads
 
-The server watches `content/`, `citations/`, `data/`, `deploy/`, `LICENSES/`,
+The server watches `content/`, `citations/`, `math/`, `data/`, `deploy/`, `LICENSES/`,
 `locales/`, `templates/`, `heine.toml`, and the selected kit's runtime inputs.
 It performs a full build for a detected change.
 After a successful publication, it reloads connected HTML pages. A browser

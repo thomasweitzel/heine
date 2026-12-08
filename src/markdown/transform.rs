@@ -20,6 +20,7 @@ use super::{
 #[derive(Clone, Copy)]
 pub(super) struct TransformLinks<'a> {
     pub(super) math: MathMode,
+    pub(super) math_macros: &'a BTreeMap<String, String>,
     pub(super) assets: Option<&'a AssetLinks>,
     pub(super) pages: Option<&'a PageLinks>,
 }
@@ -60,19 +61,19 @@ pub(super) fn transform_event(
         })),
         Event::InlineMath(tex) if in_image => {
             if matches!(links.math, MathMode::Katex | MathMode::Mathml) {
-                validate_math(&tex, false, "inline", span)?;
+                validate_math(&tex, false, "inline", span, links.math_macros)?;
             }
             Ok(Event::Text(format!("${tex}$").into()))
         }
         Event::DisplayMath(tex) if in_image => {
             if matches!(links.math, MathMode::Katex | MathMode::Mathml) {
-                validate_math(&tex, true, "display", span)?;
+                validate_math(&tex, true, "display", span, links.math_macros)?;
             }
             Ok(Event::Text(format!("$${tex}$$").into()))
         }
         Event::InlineMath(tex) => match links.math {
             MathMode::Katex | MathMode::Mathml => {
-                render_math(&tex, false, links.math, "inline", span)
+                render_math(&tex, false, links.math, "inline", span, links.math_macros)
                     .map(|html| Event::InlineHtml(html.into()))
             }
             MathMode::Tex => Ok(Event::Text(format!("${tex}$").into())),
@@ -80,7 +81,7 @@ pub(super) fn transform_event(
         },
         Event::DisplayMath(tex) => match links.math {
             MathMode::Katex | MathMode::Mathml => {
-                render_math(&tex, true, links.math, "display", span)
+                render_math(&tex, true, links.math, "display", span, links.math_macros)
                     .map(|html| Event::Html(html.into()))
             }
             MathMode::Tex => Ok(Event::Text(format!("$${tex}$$").into())),

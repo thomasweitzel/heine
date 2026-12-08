@@ -107,6 +107,30 @@ impl SiteConfig {
             }))
         })?;
         config.attach_source(path, &source, diagnostics);
+        if let Some(files) = &config.markdown.math_macro_files {
+            if files.get_ref().is_empty() {
+                return Err(Error::Invalid(Box::new(ConfigDiagnostic {
+                    message: "select at least one math macro file".into(),
+                    source_code: diagnostics.named_source(path, source.clone(), "TOML"),
+                    span: files.span().into(),
+                })));
+            }
+            let mut cache = crate::math_macros::Cache::default();
+            let mut definitions = crate::math_macros::Definitions::new();
+            let root = path.parent().unwrap_or_else(|| Path::new(".")).join("math");
+            cache
+                .apply(
+                    &root,
+                    files.get_ref(),
+                    &diagnostics.named_source(path, source.clone(), "TOML"),
+                    &mut definitions,
+                    true,
+                    diagnostics,
+                )
+                .map_err(Error::MathMacros)?;
+            config.markdown.math_macros = Arc::new(definitions);
+            config.markdown.math_macro_latest = cache.latest();
+        }
         Ok(config)
     }
 
@@ -832,6 +856,9 @@ pub(crate) struct AssetConfig {
 pub(crate) struct MarkdownConfig {
     extensions: Vec<MarkdownExtension>,
     math: MathMode,
+    math_macros: Arc<std::collections::BTreeMap<String, String>>,
+    math_macro_files: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
+    math_macro_latest: Option<std::time::SystemTime>,
     highlighting: Option<Arc<HighlightingConfig>>,
     tables: Option<Arc<TablesConfig>>,
     margin_footnotes: Option<Arc<MarginFootnotesConfig>>,
@@ -844,6 +871,26 @@ impl MarkdownConfig {
 
     pub(crate) fn math(&self) -> MathMode {
         self.math
+    }
+
+    pub(crate) fn math_macros(&self) -> &std::collections::BTreeMap<String, String> {
+        &self.math_macros
+    }
+
+    pub(crate) fn shared_math_macros(&self) -> Arc<crate::math_macros::Definitions> {
+        self.math_macros.clone()
+    }
+
+    pub(crate) fn uses_math_macros(&self, macros: &Arc<crate::math_macros::Definitions>) -> bool {
+        Arc::ptr_eq(&self.math_macros, macros)
+    }
+
+    pub(crate) fn set_math_macros(&mut self, macros: Arc<crate::math_macros::Definitions>) {
+        self.math_macros = macros;
+    }
+
+    pub(crate) fn math_macro_latest(&self) -> Option<std::time::SystemTime> {
+        self.math_macro_latest
     }
 
     pub(crate) fn with_math(&self, math: MathMode) -> std::borrow::Cow<'_, Self> {
@@ -1156,6 +1203,9 @@ impl SiteConfig {
 
 #[derive(Debug, Diagnostic, Error)]
 pub(crate) enum Error {
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    MathMacros(#[from] Box<crate::math_macros::Error>),
     #[error("site configuration {path} does not exist")]
     #[diagnostic(help(
         "create heine.toml with [i18n], default_locale, and locale direction tables"

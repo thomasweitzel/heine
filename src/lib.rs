@@ -15,6 +15,7 @@ mod licensing;
 mod locale;
 mod localization;
 mod markdown;
+mod math_macros;
 mod new_site;
 mod output;
 mod project;

@@ -64,7 +64,7 @@ as `relative_url`; unlike `url`, it does not begin with `site.base_path`.
 ### Site root
 
 The project directory containing `heine.toml`, `content/`, and `templates/`.
-Optional roots such as `citations/`, `data/`, `locales/`, `deploy/`, and
+Optional roots such as `citations/`, `math/`, `data/`, `locales/`, `deploy/`, and
 `LICENSES/` also live beside them.
 
 ### Site origin

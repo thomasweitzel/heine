@@ -224,6 +224,7 @@ struct RawMarkdownConfig {
     extensions: toml::Spanned<Vec<MarkdownExtension>>,
     #[serde(default)]
     math: MathMode,
+    math_macros: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
     highlighting: Option<RawHighlightingConfig>,
     tables: Option<RawTablesConfig>,
     margin_footnotes: Option<RawMarginFootnotesConfig>,
@@ -234,6 +235,7 @@ impl Default for RawMarkdownConfig {
         Self {
             extensions: default_extensions(),
             math: MathMode::default(),
+            math_macros: None,
             highlighting: None,
             tables: None,
             margin_footnotes: None,
@@ -496,7 +498,7 @@ impl TryFrom<RawSiteConfig> for SiteConfig {
         if project::starts_with_input_root(output_dir.0.as_path()) {
             return Err(ConfigValueError {
                 span: output_dir_span.into(),
-                message: "build.output_dir must not be content/, citations/, data/, deploy/, templates/, locales/, or LICENSES/, or a directory beneath an input directory".into(),
+                message: "build.output_dir must not be content/, citations/, math/, data/, deploy/, templates/, locales/, or LICENSES/, or a directory beneath an input directory".into(),
             });
         }
         let extensions_span = raw.markdown.extensions.span();
@@ -940,6 +942,9 @@ impl TryFrom<RawSiteConfig> for SiteConfig {
             markdown: MarkdownConfig {
                 extensions,
                 math: raw.markdown.math,
+                math_macros: Default::default(),
+                math_macro_files: raw.markdown.math_macros,
+                math_macro_latest: None,
                 highlighting: highlighting.map(std::sync::Arc::new),
                 tables: tables.map(std::sync::Arc::new),
                 margin_footnotes: margin_footnotes.map(std::sync::Arc::new),

@@ -24,6 +24,7 @@ use super::TemplateResources;
 pub(super) struct MarkdownContent<'a> {
     pub(super) source: &'a str,
     pub(super) math: crate::config::MathMode,
+    pub(super) math_macros: Arc<crate::math_macros::Definitions>,
     pub(super) replacements: &'a [crate::markdown::RendererReplacement],
     pub(super) toc: Option<&'a crate::markdown::TocPlan>,
     pub(super) footnotes: Option<&'a crate::site::FootnotesView>,
@@ -544,6 +545,9 @@ impl TemplateRuntime {
             math: page
                 .markdown_math_mode(name)
                 .ok_or_else(|| tera::Error::message("Markdown input has no resolved math mode"))?,
+            math_macros: page.markdown_math_macros(name).ok_or_else(|| {
+                tera::Error::message("Markdown input has no resolved math macros")
+            })?,
             replacements,
             toc,
             footnotes,
