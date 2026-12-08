@@ -21,7 +21,7 @@ thiserror = "2.0.21"
 toml = "1.2.3"
 toml_edit = "0.25.21"
 tera = { version = "2.4.0", features = ["glob_fs", "preserve_order"] }
-walkdir = "2.5.1"
+walkdir = "3.0.0"
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 html5ever = "0.40.1"
 katex-rs = "0.4.0"
