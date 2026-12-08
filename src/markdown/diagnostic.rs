@@ -54,7 +54,7 @@ pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError)
         RenderError::Math { span, message, .. } => (
             "math",
             message.clone(),
-            "correct the TeX expression or select a different math mode for this input".into(),
+            "correct the TeX expression or the macros it uses, or select a different math mode for this input".into(),
             span.clone(),
         ),
         RenderError::Asset { span, message, .. } => (

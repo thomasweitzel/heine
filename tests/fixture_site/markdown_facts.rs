@@ -1,6 +1,28 @@
 use super::*;
 
 #[test]
+fn invalid_macro_expansion_suggests_checking_definitions() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nmath = 'katex'\nmath_macros = ['macros.toml']\n",
+    );
+    fixture.write("math/macros.toml", "'\\example' = '\\notacommand'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write("content/en/index.md", "$\\example$\n");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid macro expansion");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("index.md") && report.contains("notacommand") && report.contains("macros"),
+        "{report}"
+    );
+}
+
+#[test]
 fn macro_maps_iterate_in_name_order_for_current_and_other_pages() {
     let fixture = Fixture::new();
     fixture.write("heine.toml", "[markdown]\nmath_macros = ['macros.toml']\n");
