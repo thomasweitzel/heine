@@ -36,6 +36,8 @@ are corrected only to repair an error or explain a missed material migration.
 
 - **Math diagnostics.** Invalid TeX reports suggest checking macros used by
   the expression as well as the expression itself.
+- **Math documentation.** Clarify a renderer limitation that can silently
+  truncate an invalid macro expansion.
 
 ### Added
 

@@ -140,6 +140,10 @@ other macros that call the command. Some built-in overrides have renderer
 limitations: for example, `katex-rs` 0.4.0 does not retain an overridden
 `\color` inside `\tag`.
 
+In `katex-rs` 0.4.0, a lexical error in a string macro body can truncate the
+expansion without a diagnostic. Check macro definitions and rendered output;
+see [upstream issue #50](https://github.com/katex-rs/katex-rs/issues/50).
+
 Each input exposes its complete map as `page.markdown.<name>.math.macros`.
 `markdown(content="main")` uses that map automatically. The Markdown filter
 uses the site-level definitions unless `macros` supplies a complete replacement
@@ -159,7 +163,8 @@ contains recognized math as `page.markdown.<name>.math.mode` and
 content the template may render. In `off` mode, math parsing is disabled and
 `present` is false. For segmented inputs, `present` covers all segments.
 It records parsed math, not TeX validity: `tex` preserves recognized expressions
-without validating them, while invalid TeX fails a `katex` or `mathml` build.
+without validating them. In `katex` and `mathml` modes, errors returned by the
+renderer fail the build.
 Math in image alternative text stays as TeX with its delimiters, because an
 HTML `alt` attribute cannot contain rendered math. Write a plain-language
 alternative when readers need the mathematical meaning described.
@@ -229,7 +234,7 @@ created with `heine new` leaves math off and does not include these assets.
 
 ## Supported input and diagnostics
 
-Heine checks expressions and reports invalid or unsupported TeX at the source.
+Heine checks expressions and reports renderer errors at the source.
 The KaTeX commands `\href`, `\url`, `\includegraphics`, `\htmlClass`,
 `\htmlId`, `\htmlStyle`, and `\htmlData` are unavailable. Use Markdown links
 and images outside a formula instead. Definitions in one expression do not
