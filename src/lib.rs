@@ -22,6 +22,7 @@ mod renderer;
 mod server;
 mod site;
 mod source_diagnostic;
+mod source_file;
 mod source_path;
 mod structured;
 mod template;
