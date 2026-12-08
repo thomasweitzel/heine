@@ -32,6 +32,20 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Added
+
+- **Shared math macros.** Define reusable TeX macros in `math/` files and
+  refine them for directories, pages, and individual Markdown inputs. Templates
+  can inspect each input's definitions and pass them to the Markdown filter.
+
+### Changed
+
+- **Template map iteration.** Tera preserves the order in which Heine supplies
+  map entries, including name order for resolved math macros.
+- **Starter kit compatibility.** Starter kit 0.3.0 supports Heine 0.15 and
+  includes a shared math macro example. **Migration:** Select starter kit
+  `^0.3.0` when upgrading the kit for Heine 0.15.
+
 ## [0.14.2] - 2026-12-04
 
 ### Added

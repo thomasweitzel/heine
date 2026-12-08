@@ -50,6 +50,10 @@ pub(in crate::site) struct RawPage {
 pub(in crate::site) struct RawPageMarkdown {
     #[serde(default)]
     pub(in crate::site) math: BTreeMap<String, toml::Spanned<crate::config::MathMode>>,
+    pub(in crate::site) math_macros: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
+    #[serde(default)]
+    pub(in crate::site) input_math_macros:
+        BTreeMap<String, toml::Spanned<Vec<toml::Spanned<String>>>>,
 }
 
 #[derive(Debug, Deserialize)]

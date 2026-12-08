@@ -22,3 +22,5 @@ The base template links the KaTeX stylesheet when the page's `main` Markdown
 input contains KaTeX math in its declared mode. Templates that render other
 inputs, use a different mode in the Markdown filter, or add math in another
 way must include the resources those uses need.
+
+The reference site's math example uses shared macros and requires Heine 0.15.0.

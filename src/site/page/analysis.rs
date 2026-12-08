@@ -95,6 +95,7 @@ impl Page {
                 .copied()
                 .unwrap_or(renderer.config().math());
             let renderer = renderer.with_math(mode);
+            let renderer = renderer.with_math_macros(self.markdown_macros[name].clone());
             let authored = source.text(&self.content[name]);
             let segmented = !self.content[name].is_string();
             let mut component_plan = if segmented {
@@ -552,7 +553,9 @@ impl Page {
                     },
                 );
             }
-            facts.insert(name.clone(), analysis.facts);
+            let mut input_facts = analysis.facts;
+            input_facts.set_math_macros(self.markdown_macros[name].clone());
+            facts.insert(name.clone(), input_facts);
             renderer_requests.insert(name.clone(), analysis.renderer_requests);
             renderer_replacements.insert(name.clone(), replacements);
             if let Some(search_sections) = &mut search_sections {

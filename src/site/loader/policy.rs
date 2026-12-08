@@ -400,6 +400,7 @@ struct RawDirectory {
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawPagePolicy {
+    math_macros: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
     template: Option<toml::Spanned<toml::Value>>,
     collections: Option<Vec<toml::Spanned<String>>>,
     authors: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
@@ -412,6 +413,7 @@ struct RawPagePolicy {
 
 #[derive(Debug, Clone)]
 pub(in crate::site) struct DirectoryDescriptor {
+    pub(super) math_macros: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
     pub(super) relative: PathBuf,
     pub(super) path: PathBuf,
     pub(super) text: String,
@@ -603,6 +605,7 @@ pub(in crate::site) fn load_descriptors(
         descriptors.insert(
             relative.clone(),
             DirectoryDescriptor {
+                math_macros: page_policy.math_macros,
                 relative,
                 path: source_path.into(),
                 text: text.clone(),

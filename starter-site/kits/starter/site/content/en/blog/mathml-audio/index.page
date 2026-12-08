@@ -5,6 +5,9 @@ summary = "A practical look at MathML, local audio, and readable Markdown."
 content.main = "main.md"
 extra.parent = "blog/index"
 
+[markdown]
+math_macros = ["notation.toml"]
+
 [toc]
 content = "main"
 min_level = 2

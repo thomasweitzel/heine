@@ -57,10 +57,12 @@ file, `[markdown.math]` maps declared input names to overrides. Use
 `main = "off"` there to leave dollar signs in that input as ordinary Markdown.
 
 The `markdown` filter accepts arbitrary text, so it uses the site default unless
-you pass `math`. For a segment, pass its declared input's effective mode:
+you pass `math`. If the site uses [shared macros](#share-macro-definitions),
+the filter also uses the site-level definitions by default. For a segment,
+pass its declared input's effective mode and macro definitions:
 
 ```tera
-{{ page.content.example.lead | markdown(math=page.markdown.example.math.mode) }}
+{{ page.content.example.lead | markdown(math=page.markdown.example.math.mode, macros=page.markdown.example.math.macros) }}
 ```
 
 The filter cannot recover a source identity from the text, including when that
@@ -73,15 +75,81 @@ example, passing `math="tex"` to the filter does not prevent an input declared
 as `katex` from failing its earlier TeX check. Set the input's `.page` override
 to `tex` when it needs to preserve expressions that KaTeX cannot parse.
 
-For example, to render another page's declared input with that page's mode:
+For example, to render another page's declared input with its math settings:
 
 ```tera
 {% set other = page(id="guide/example") %}
-{{ other.content.main | markdown(math=other.markdown.main.math.mode) }}
+{{ other.content.main | markdown(math=other.markdown.main.math.mode, macros=other.markdown.main.math.macros) }}
 ```
 
 A quick build may leave a page that reads another page's facts unchanged after
 those facts change. Use a full build when cross-page content or facts change.
+
+## Share macro definitions
+
+Put reusable definitions in a TOML file under the site-root `math/` directory:
+
+```toml
+# math/common.toml
+'\RR' = '\mathbb{R}'
+'\norm' = '\left\lVert #1 \right\rVert'
+```
+
+Select the file in `heine.toml`:
+
+```toml
+[markdown]
+math = "katex"
+math_macros = ["common.toml"]
+```
+
+Both `katex` and `mathml` expand these definitions in inline and display math.
+Each expression starts with a fresh copy, so definitions within an expression
+do not change another expression. `tex` and `off` retain the definitions for
+templates without expanding them. External renderers use their own settings.
+
+A directory, page, or declared Markdown input can add or replace definitions:
+
+```toml
+# content/en/probability/_directory.toml
+[pages]
+math_macros = ["probability.toml"]
+```
+
+```toml
+# A descendant .page file
+[markdown]
+math_macros = ["page.toml"]
+
+[markdown.input_math_macros]
+example = ["example.toml"]
+```
+
+All paths are relative to `math/`. Heine applies the site files, each
+ancestor directory from the locale root, the page files, and the input files,
+in that order. Each list must contain at least one file and is applied in
+order. A later definition replaces an earlier one. Use `false` to remove an
+inherited user definition; the name must already be defined. A site-level
+file cannot remove a definition.
+
+Names consist of a backslash followed by ASCII letters. Macro bodies may use
+arguments and other macros, and TOML multiline literal strings can hold longer
+bodies. A definition can override a built-in command; removing the user
+definition restores the renderer's original behavior. Overrides also affect
+other macros that call the command. Some built-in overrides have renderer
+limitations: for example, `katex-rs` 0.4.0 does not retain an overridden
+`\color` inside `\tag`.
+
+Each input exposes its complete map as `page.markdown.<name>.math.macros`.
+`markdown(content="main")` uses that map automatically. The Markdown filter
+uses the site-level definitions unless `macros` supplies a complete replacement
+map; `{}` selects no user definitions. Pass both facts when rendering a segment
+or another page's input, as shown above.
+
+Heine checks declared inputs with their own definitions before templates run.
+Editing a selected macro file can re-render all pages in a quick build because
+templates can read another page's definitions. Use a full build after changing
+file selections or other configuration.
 
 ## Load resources for declared math
 

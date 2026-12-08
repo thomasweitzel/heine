@@ -271,6 +271,7 @@ fn transformed_events_with_citations(
     let mut ordinary_footnotes = OrdinaryFootnotes::default();
     let links = TransformLinks {
         math: renderer.config().math(),
+        math_macros: renderer.config().math_macros(),
         assets,
         pages,
     };

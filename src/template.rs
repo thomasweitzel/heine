@@ -588,6 +588,14 @@ impl TemplateEngine {
                 source: tera::Error::message("Markdown input has no resolved math mode"),
             })?;
             let markdown_renderer = self.markdown_renderer.with_math(mode);
+            let macros = page
+                .markdown_math_macros(name)
+                .ok_or_else(|| Error::Render {
+                    template: "Markdown block component".into(),
+                    rendering: format!(" (while {rendering})"),
+                    source: tera::Error::message("Markdown input has no resolved math macros"),
+                })?;
+            let markdown_renderer = markdown_renderer.with_math_macros(macros);
             let Some((source, replacements, plan)) = page.content_markdown(name) else {
                 continue;
             };

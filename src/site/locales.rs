@@ -51,6 +51,7 @@ pub(super) struct Inputs<'a> {
     pub(super) localization: &'a Localization,
     pub(super) publication: PublicationMode,
     pub(super) citation_inputs: &'a mut super::citation_inputs::InputCache,
+    pub(super) macro_inputs: &'a mut crate::math_macros::Cache,
 }
 
 pub(super) fn load(inputs: Inputs<'_>) -> Result<LocalizedContent, Error> {
@@ -67,6 +68,7 @@ pub(super) fn load(inputs: Inputs<'_>) -> Result<LocalizedContent, Error> {
         localization,
         publication,
         citation_inputs,
+        macro_inputs,
     } = inputs;
     validate_root(content_root, i18n)?;
     let shared_root = content_root.join("assets");
@@ -94,6 +96,14 @@ pub(super) fn load(inputs: Inputs<'_>) -> Result<LocalizedContent, Error> {
         let entries = loader::content_entries(&root)?;
         let descriptors =
             loader::load_descriptors(&root, &entries, collections, sitemap_enabled, diagnostics)?;
+        let math_root = content_root.parent().unwrap_or(content_root).join("math");
+        let directory_macros = loader::check_macro_descriptors(
+            &descriptors,
+            &math_root,
+            markdown,
+            macro_inputs,
+            diagnostics,
+        )?;
         let subdirectories = loader::subdirectories(&entries);
         let output_prefix = if locale == i18n.default_locale() {
             PathBuf::new()
@@ -139,6 +149,8 @@ pub(super) fn load(inputs: Inputs<'_>) -> Result<LocalizedContent, Error> {
                 loader::PageLoadContext {
                     project_content_root: content_root,
                     citation_inputs,
+                    macro_inputs,
+                    directory_macros: &directory_macros,
                     content_root: &root,
                     diagnostics,
                     locale,

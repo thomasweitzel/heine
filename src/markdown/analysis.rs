@@ -48,22 +48,42 @@ use super::{
     validate_event,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct MarkdownFacts {
     word_count: u64,
     reading_time: Option<u64>,
     math: MathFacts,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct MathFacts {
     mode: crate::config::MathMode,
     present: bool,
+    #[serde(serialize_with = "serialize_macros")]
+    macros: std::sync::Arc<crate::math_macros::Definitions>,
+}
+
+fn serialize_macros<S: serde::Serializer>(
+    macros: &std::sync::Arc<crate::math_macros::Definitions>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    macros.as_ref().serialize(serializer)
 }
 
 impl MarkdownFacts {
     pub(crate) fn math_mode(&self) -> crate::config::MathMode {
         self.math.mode
+    }
+
+    pub(crate) fn math_macros(&self) -> std::sync::Arc<crate::math_macros::Definitions> {
+        self.math.macros.clone()
+    }
+
+    pub(crate) fn set_math_macros(
+        &mut self,
+        macros: std::sync::Arc<crate::math_macros::Definitions>,
+    ) {
+        self.math.macros = macros;
     }
 }
 
@@ -99,6 +119,7 @@ impl MarkdownAnalysis {
                 math: MathFacts {
                     mode,
                     present: math_present,
+                    macros: Default::default(),
                 },
             },
             search_sections,
@@ -173,6 +194,7 @@ pub(super) fn analyze_and_validate(
             scan_renderer_requests: validation.scan_renderer_requests,
             links: TransformLinks {
                 math: validation.renderer.config().math(),
+                math_macros: validation.renderer.config().math_macros(),
                 assets: Some(validation.assets),
                 pages: Some(validation.pages),
             },
@@ -370,6 +392,7 @@ fn analyze_inner(
             math: MathFacts {
                 mode: config.math(),
                 present: math_present,
+                macros: config.shared_math_macros(),
             },
         },
         search_sections: sections,

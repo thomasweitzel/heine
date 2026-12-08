@@ -62,7 +62,7 @@ message prefix, and declares its public interface.
 # kits/paper/kit.toml
 name = "paper"
 version = "1.0.0"
-heine = ">=0.14.0, <0.15.0"
+heine = ">=0.15.0, <0.16.0"
 message_prefix = "paper-"
 
 [public]

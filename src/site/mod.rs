@@ -128,6 +128,9 @@ impl BuildOptions {
 
 #[derive(Debug, Diagnostic, Error)]
 pub(crate) enum Error {
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    MathMacros(#[from] Box<crate::math_macros::Error>),
     #[error("content directory {0} does not exist or is not a directory")]
     MissingContent(PathBuf),
     #[error("configured locale {locale} has no content directory at {path}")]
@@ -388,6 +391,7 @@ impl Site {
                     })
             })
             .transpose()?;
+        let mut macro_inputs = crate::math_macros::Cache::default();
         let locales = locales::load(locales::Inputs {
             content_root,
             diagnostics,
@@ -401,6 +405,7 @@ impl Site {
             localization: &localization,
             publication,
             citation_inputs: &mut citation_inputs,
+            macro_inputs: &mut macro_inputs,
         })?;
         let mut pages = locales.pages;
         let excluded_drafts = std::sync::Arc::new(locales.excluded_drafts);
@@ -409,6 +414,15 @@ impl Site {
         if let Some(latest_data_input) = data.latest_input() {
             for task in &mut tasks {
                 task.latest_input = task.latest_input.max(latest_data_input);
+            }
+        }
+        let latest_macro_input = markdown_renderer
+            .config()
+            .math_macro_latest()
+            .max(macro_inputs.latest());
+        if let Some(latest_macro_input) = latest_macro_input {
+            for task in &mut tasks {
+                task.latest_input = task.latest_input.max(latest_macro_input);
             }
         }
         for task in &mut tasks {
@@ -532,6 +546,9 @@ impl Site {
             .locales()
             .map(|locale| {
                 let mut latest = data.latest_input().unwrap_or(SystemTime::UNIX_EPOCH);
+                if let Some(input) = latest_macro_input {
+                    latest = latest.max(input);
+                }
                 if let Some(input) = locale_data[locale].latest_input() {
                     latest = latest.max(input);
                 }

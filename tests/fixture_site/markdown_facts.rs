@@ -1,6 +1,362 @@
 use super::*;
 
 #[test]
+fn macro_maps_iterate_in_name_order_for_current_and_other_pages() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath_macros = ['macros.toml']\n");
+    fixture.write(
+        "math/macros.toml",
+        "'\\zeta' = 'Z'\n'\\alpha' = 'A'\n'\\beta' = 'B'\n",
+    );
+    fixture.write(
+        "content/en/index.page",
+        "template = 'index.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write("content/en/index.md", "Hello.\n");
+    fixture.write(
+        "content/en/other.page",
+        "template = 'other.tera'\ncontent.main = 'other.md'\n",
+    );
+    fixture.write("content/en/other.md", "Hello.\n");
+    fixture.write("templates/index.tera", "{% for name, body in page.markdown.main.math.macros %}{{ body }}{% endfor %}|{% set other = page(id='other') %}{% for name, body in other.markdown.main.math.macros %}{{ body }}{% endfor %}");
+    fixture.write("templates/other.tera", "Other");
+    for _ in 0..4 {
+        build_at(fixture.path(), BuildMode::Full).expect("build");
+        let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+        assert_eq!(output, "ABZ|ABZ");
+    }
+}
+
+#[test]
+fn macro_files_apply_in_order_and_reject_invalid_values() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nmath = 'katex'\nmath_macros = ['a.toml', 'b.toml']\n",
+    );
+    fixture.write("math/a.toml", "'\\word' = '\\text{FIRST}'\n");
+    fixture.write("math/b.toml", "'\\word' = '\\text{SECOND}'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write("content/en/index.md", "$\\word$\n");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    build_at(fixture.path(), BuildMode::Full).expect("ordered macros build");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert!(
+        output.contains("SECOND") && !output.contains("FIRST"),
+        "{output}"
+    );
+    for contents in [
+        "'\\word' = false\n",
+        "'\\word' = 1\n",
+        "'\\word' = [\n",
+        "'word' = 'x'\n",
+    ] {
+        fixture.write("math/b.toml", contents);
+        assert!(
+            build_at(fixture.path(), BuildMode::Full).is_err(),
+            "{contents}"
+        );
+    }
+}
+
+#[test]
+fn macro_filter_rejects_non_string_values() {
+    let fixture = Fixture::new();
+    fixture.write("content/en/index.page", "template = 'page.tera'\n");
+    for value in ["none", "true", "3", "{'bad': 3}"] {
+        fixture.write(
+            "templates/page.tera",
+            &format!("{{{{ '$x$' | markdown(macros={value}) }}}}"),
+        );
+        assert!(
+            build_at(fixture.path(), BuildMode::Full).is_err(),
+            "{value}"
+        );
+    }
+}
+
+#[test]
+fn output_directory_diagnostic_names_math_input_root() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[build]\noutput_dir = 'math/output'\n");
+    let report = format!(
+        "{:?}",
+        build_at(fixture.path(), BuildMode::Full).expect_err("input root is protected")
+    );
+    assert!(report.contains("math/"), "{report}");
+}
+
+#[test]
+fn macro_files_follow_nested_directories_and_locales() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\nmath_macros = ['base.toml']\n[i18n]\ndefault_locale = 'en'\n[i18n.locales.en]\ndirection = 'ltr'\n[i18n.locales.de]\ndirection = 'ltr'\n");
+    fixture.write("math/base.toml", "'\\word' = '\\text{BASE}'\n");
+    fixture.write("math/en.toml", "'\\word' = '\\text{ENGLISH}'\n");
+    fixture.write("math/de.toml", "'\\word' = '\\text{GERMAN}'\n");
+    fixture.write(
+        "content/en/nested/_directory.toml",
+        "[pages]\nmath_macros = ['en.toml']\n",
+    );
+    fixture.write(
+        "content/de/_directory.toml",
+        "[pages]\nmath_macros = ['de.toml']\n",
+    );
+    for (page, input) in [
+        ("content/en/index.page", "content/en/main.md"),
+        ("content/en/nested/index.page", "content/en/nested/main.md"),
+        ("content/de/index.page", "content/de/main.md"),
+    ] {
+        fixture.write(page, "template = 'page.tera'\ncontent.main = 'main.md'\n");
+        fixture.write(input, "$\\word$\n");
+    }
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    build_at(fixture.path(), BuildMode::Full).expect("localized macros build");
+    for (path, expected) in [
+        ("public/index.html", "BASE"),
+        ("public/nested/index.html", "ENGLISH"),
+        ("public/de/index.html", "GERMAN"),
+    ] {
+        let output = fs::read_to_string(fixture.path().join(path)).expect("output");
+        assert!(output.contains(expected), "{path}: {output}");
+    }
+}
+
+#[test]
+fn macros_work_in_segments_headings_and_image_alternatives() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nmath = 'katex'\nmath_macros = ['a.toml']\n",
+    );
+    fixture.write("math/a.toml", "'\\word' = '\\text{VISIBLE}'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\n[content]\nmain = 'main.md'\nsegments = 'segments.md'\n",
+    );
+    fixture.write(
+        "content/en/main.md",
+        "# Heading $\\word$\n\n![A $\\word$](example.png)\n",
+    );
+    fixture.write(
+        "content/en/segments.md",
+        "<!-- segment: first -->\n$\\word$\n",
+    );
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}|{{ page.content.segments.first | markdown(math=page.markdown.segments.math.mode, macros=page.markdown.segments.math.macros) }}");
+    build_at(fixture.path(), BuildMode::Full).expect("macro in structural contexts");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    let (main, segment) = output.split_once('|').expect("two outputs");
+    assert!(
+        main.contains("VISIBLE") && main.contains("alt=\"A $\\word$\""),
+        "{main}"
+    );
+    assert!(segment.contains("VISIBLE"), "{segment}");
+}
+
+#[test]
+fn page_macros_apply_inside_source_aware_components() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
+    fixture.write("math/page.toml", "'\\word' = '''\n\\text{VISIBLE}\n'''\n");
+    fixture.write("content/en/index.page", "template = 'page.tera'\ncontent.main = 'index.md'\n[markdown]\nmath_macros = ['page.toml']\n");
+    fixture.write(
+        "content/en/index.md",
+        ":::component[site.note]\n$\\word$\n:::\n",
+    );
+    fixture.write(
+        "templates/components.tera",
+        "{% component site.note() %}<aside>{{ body }}</aside>{% endcomponent site.note %}",
+    );
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    build_at(fixture.path(), BuildMode::Full).expect("component with macro builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert!(
+        output.contains("<aside>") && output.contains("VISIBLE"),
+        "{output}"
+    );
+}
+
+#[test]
+fn scoped_macros_drive_validation_rendering_and_template_facts() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nmath = 'katex'\nmath_macros = ['base.toml']\n",
+    );
+    fixture.write(
+        "math/base.toml",
+        "'\\word' = '\\text{GLOBAL}'\n'\\gone' = 'x'\n",
+    );
+    fixture.write(
+        "math/dir.toml",
+        "'\\word' = '\\text{DIRECTORY}'\n'\\gone' = false\n",
+    );
+    fixture.write("math/input.toml", "'\\word' = '\\text{INPUT}'\n");
+    fixture.write(
+        "content/en/_directory.toml",
+        "[pages]\nmath_macros = ['dir.toml']\n",
+    );
+    fixture.write("content/en/index.page", "template = 'page.tera'\n[content]\nmain = 'main.md'\nother = 'other.md'\n[markdown.input_math_macros]\nother = ['input.toml']\n");
+    fixture.write("content/en/main.md", "$\\word$\n");
+    fixture.write("content/en/other.md", "$\\word$\n");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}|{{ markdown(content='other') }}|{{ page.content.other | markdown(math=page.markdown.other.math.mode, macros=page.markdown.other.math.macros) }}|{{ '$\\\\word$' | markdown }}");
+    build_at(fixture.path(), BuildMode::Full).expect("scoped macros build");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    let parts: Vec<_> = output.split('|').collect();
+    assert!(parts[0].contains("DIRECTORY"), "{output}");
+    assert!(parts[1].contains("INPUT"), "{output}");
+    assert!(parts[2].contains("INPUT"), "{output}");
+    assert!(parts[3].contains("GLOBAL"), "{output}");
+}
+
+#[test]
+fn macro_removal_and_filter_maps_are_checked() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nmath = 'katex'\nmath_macros = ['base.toml']\n",
+    );
+    fixture.write("math/base.toml", "'\\word' = 'x'\n");
+    fixture.write("math/remove.toml", "'\\missing' = false\n");
+    fixture.write("content/en/index.page", "template = 'page.tera'\ncontent.main = 'index.md'\n[markdown]\nmath_macros = ['remove.toml']\n");
+    fixture.write("content/en/index.md", "$\\word$\n");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("absent removal fails");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("remove.toml")
+            && report.contains("index.page")
+            && report.contains("inherited"),
+        "{report}"
+    );
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write(
+        "templates/page.tera",
+        "{{ '$\\\\word$' | markdown(macros={}) }}",
+    );
+    assert!(
+        build_at(fixture.path(), BuildMode::Full).is_err(),
+        "empty map replaces global macros"
+    );
+    fixture.write(
+        "templates/page.tera",
+        "{{ '$x$' | markdown(macros={'bad': 'x'}) }}",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid name fails");
+    assert!(format!("{error:?}").contains("invalid math macro name"));
+}
+
+#[test]
+fn quick_build_refreshes_cross_page_macro_dependents() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
+    fixture.write("math/page.toml", "'\\word' = '\\text{BEFORE}'\n");
+    fixture.write("content/en/index.page", "template = 'index.tera'\n");
+    fixture.write("content/en/other.page", "template = 'other.tera'\ncontent.main = 'other.md'\n[markdown]\nmath_macros = ['page.toml']\n");
+    fixture.write("content/en/other.md", "$\\word$\n");
+    fixture.write("templates/index.tera", "{% set other = page(id='other') %}{{ other.content.main | markdown(math=other.markdown.main.math.mode, macros=other.markdown.main.math.macros) }}");
+    fixture.write("templates/other.tera", "{{ markdown(content='main') }}");
+    build_at(fixture.path(), BuildMode::Full).expect("initial build");
+    fixture.write("math/page.toml", "'\\word' = '\\text{AFTER}'\n");
+    fs::File::options()
+        .write(true)
+        .open(fixture.path().join("math/page.toml"))
+        .expect("macro file")
+        .set_times(fs::FileTimes::new().set_modified(SystemTime::now() + Duration::from_secs(1)))
+        .expect("modification time");
+    build_at(fixture.path(), BuildMode::Quick).expect("quick build");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("index");
+    assert!(output.contains("AFTER"), "{output}");
+    assert!(!fixture.path().join("public/math/page.toml").exists());
+}
+
+#[test]
+fn macro_configuration_checks_unoccupied_directories_and_input_names() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "content/en/empty/_directory.toml",
+        "[pages]\nmath_macros = ['missing.toml']\n",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("missing macro file");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("_directory.toml") && report.contains("missing.toml"),
+        "{report}"
+    );
+    fixture.write(
+        "content/en/empty/_directory.toml",
+        "[pages]\nmath_macros = []\n",
+    );
+    assert!(build_at(fixture.path(), BuildMode::Full).is_err());
+    fixture.write("content/en/empty/_directory.toml", "");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\n[markdown.input_math_macros]\nmissing = ['missing.toml']\n",
+    );
+    fixture.write("templates/page.tera", "ok");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("undeclared input");
+    assert!(format!("{error:?}").contains("declared Markdown input"));
+}
+
+#[test]
+fn macros_remain_available_in_every_math_mode() {
+    for mode in ["katex", "mathml", "tex", "off"] {
+        let fixture = Fixture::new();
+        fixture.write(
+            "heine.toml",
+            &format!("[markdown]\nmath = '{mode}'\nmath_macros = ['base.toml']\n"),
+        );
+        fixture.write("math/base.toml", "'\\test' = '\\text{VISIBLE}'\n");
+        fixture.write(
+            "content/en/index.page",
+            "template = 'page.tera'\ncontent.main = 'index.md'\n",
+        );
+        fixture.write("content/en/index.md", "$\\test$\n\n$$\n\\test\n$$\n");
+        fixture.write("templates/page.tera", "{% for name, body in page.markdown.main.math.macros %}{{ body }}{% endfor %}|{{ markdown(content='main') }}");
+        build_at(fixture.path(), BuildMode::Full).expect("mode builds");
+        let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+        let (facts, rendered) = output.split_once('|').expect("facts and rendered input");
+        assert!(facts.contains("VISIBLE"), "{mode}: {output}");
+        if matches!(mode, "tex" | "off") {
+            assert!(rendered.contains("\\test"), "{mode}: {output}");
+        } else {
+            assert!(
+                rendered.contains("<math") && rendered.contains("VISIBLE"),
+                "{mode}: {output}"
+            );
+        }
+    }
+}
+
+#[test]
+fn shared_input_uses_each_page_declarations_macros() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'katex'\n");
+    fixture.write("math/one.toml", "'\\word' = '\\text{FIRST}'\n");
+    fixture.write("math/two.toml", "'\\word' = '\\text{SECOND}'\n");
+    fixture.write("content/en/shared.md", "$\\word$\n");
+    fixture.write("content/en/index.page", "template = 'page.tera'\ncontent.main = 'shared.md'\n[markdown]\nmath_macros = ['one.toml']\n");
+    fixture.write("content/en/other.page", "template = 'page.tera'\ncontent.main = 'shared.md'\n[markdown]\nmath_macros = ['two.toml']\n");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    build_at(fixture.path(), BuildMode::Full).expect("shared source builds");
+    let first = fs::read_to_string(fixture.path().join("public/index.html")).expect("first");
+    let second = fs::read_to_string(fixture.path().join("public/other.html")).expect("second");
+    assert!(
+        first.contains("FIRST") && !first.contains("SECOND"),
+        "{first}"
+    );
+    assert!(
+        second.contains("SECOND") && !second.contains("FIRST"),
+        "{second}"
+    );
+}
+
+#[test]
 fn math_modes_follow_declarations_and_expose_source_facts() {
     let fixture = Fixture::new();
     fixture.write("heine.toml", "[markdown]\nmath = 'tex'\n");

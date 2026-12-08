@@ -75,6 +75,7 @@ fn builds_the_documented_starter_site() {
     );
     for directory in [
         "citations",
+        "math",
         "data",
         "deploy",
         "LICENSES",

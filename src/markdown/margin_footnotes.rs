@@ -552,6 +552,7 @@ fn transformed_events(
     let mut task_labels = task_labels.iter();
     let links = TransformLinks {
         math: context.renderer.config().math(),
+        math_macros: context.renderer.config().math_macros(),
         assets: context.assets,
         pages: context.pages,
     };

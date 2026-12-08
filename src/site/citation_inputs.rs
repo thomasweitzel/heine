@@ -4,7 +4,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs, io,
+    io,
     path::{Path, PathBuf},
     sync::{Arc, OnceLock},
 };
@@ -12,7 +12,7 @@ use std::{
 use hayagriva::citationberg::Style;
 use thiserror::Error;
 
-use crate::source_path::LogicalPath;
+use crate::source_file;
 
 pub(super) mod bibliography;
 mod catalog;
@@ -452,36 +452,18 @@ pub(super) enum InputError {
 /// Reads one authored input without following symbolic links within its root.
 /// The caller retains the authored setting and its span for diagnostics.
 pub(super) fn read(root: &Path, value: &str) -> Result<String, InputError> {
-    let logical = LogicalPath::parse(value).ok_or_else(|| InputError::InvalidPath {
-        value: value.to_owned(),
-    })?;
-    let mut path = root.to_path_buf();
-    let mut metadata = fs::symlink_metadata(&path).map_err(|source| InputError::Read {
-        path: path.clone(),
-        source,
-    })?;
-    if metadata.file_type().is_symlink() {
-        return Err(InputError::Symlink { path });
-    }
-    for part in logical.as_path().components() {
-        path.push(part);
-        metadata = fs::symlink_metadata(&path).map_err(|source| InputError::Read {
-            path: path.clone(),
-            source,
-        })?;
-        if metadata.file_type().is_symlink() {
-            return Err(InputError::Symlink { path });
-        }
-    }
-    if !metadata.is_file() {
-        return Err(InputError::NotFile { path });
-    }
-    fs::read_to_string(&path).map_err(|source| InputError::Read { path, source })
+    source_file::read(root, value).map_err(|error| match error {
+        source_file::ReadError::InvalidPath { value } => InputError::InvalidPath { value },
+        source_file::ReadError::Symlink { path } => InputError::Symlink { path },
+        source_file::ReadError::Read { path, source } => InputError::Read { path, source },
+        source_file::ReadError::NotFile { path } => InputError::NotFile { path },
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     const PARENT: &str = r#"<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text"><info><title>Parent</title><id>https://example.org/parent</id></info><citation><layout><text variable="title"/></layout></citation><bibliography><layout><text variable="title"/></layout></bibliography></style>"#;
     const CHILD: &str = r#"<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0"><info><title>Child</title><id>https://example.org/child</id><link rel="independent-parent" href="https://example.org/parent"/></info></style>"#;

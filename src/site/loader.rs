@@ -46,6 +46,49 @@ use policy::{
 };
 use renderer_sources::renderer_sources_for;
 
+pub(super) fn check_macro_descriptors(
+    descriptors: &BTreeMap<PathBuf, DirectoryDescriptor>,
+    root: &Path,
+    markdown: &crate::config::MarkdownConfig,
+    cache: &mut crate::math_macros::Cache,
+    diagnostics: &crate::source_diagnostic::DiagnosticPaths,
+) -> Result<BTreeMap<PathBuf, Arc<crate::math_macros::Definitions>>, Error> {
+    if descriptors
+        .values()
+        .all(|descriptor| descriptor.math_macros.is_none())
+    {
+        return Ok(BTreeMap::new());
+    }
+    let mut resolved = BTreeMap::new();
+    for descriptor in descriptors.values() {
+        let mut definitions = descriptor
+            .relative
+            .ancestors()
+            .skip(1)
+            .find_map(|path| resolved.get(path).cloned())
+            .unwrap_or_else(|| markdown.shared_math_macros());
+        if let Some(files) = &descriptor.math_macros {
+            if files.get_ref().is_empty() {
+                return Err(invalid(
+                    &descriptor.path,
+                    &descriptor.text,
+                    files.span().into(),
+                    "select at least one math macro file",
+                ));
+            }
+            definitions = cache.resolve(
+                root,
+                files.get_ref(),
+                &descriptor.source,
+                &definitions,
+                diagnostics,
+            )?;
+        }
+        resolved.insert(descriptor.relative.clone(), definitions);
+    }
+    Ok(resolved)
+}
+
 /// Keeps Markdown-owned interface messages source-aware through locale
 /// validation, rather than turning a missing translation into a render error.
 #[derive(Debug, Diagnostic, ThisError)]
@@ -150,6 +193,8 @@ struct SitemapDirectoryBoundary {
 pub(super) struct PageLoadContext<'a> {
     pub(super) project_content_root: &'a Path,
     pub(super) citation_inputs: &'a mut super::citation_inputs::InputCache,
+    pub(super) macro_inputs: &'a mut crate::math_macros::Cache,
+    pub(super) directory_macros: &'a BTreeMap<PathBuf, Arc<crate::math_macros::Definitions>>,
     pub(super) content_root: &'a Path,
     pub(super) diagnostics: &'a crate::source_diagnostic::DiagnosticPaths,
     pub(super) locale: &'a Locale,
@@ -488,6 +533,72 @@ pub(super) fn load_page(
             ));
         }
         markdown_modes.insert(name, mode.into_inner());
+    }
+    let macro_root = context
+        .project_content_root
+        .parent()
+        .unwrap_or(context.project_content_root)
+        .join("math");
+    let mut inherited_macros = ancestors
+        .last()
+        .and_then(|descriptor| context.directory_macros.get(&descriptor.relative))
+        .cloned()
+        .unwrap_or_else(|| context.markdown.shared_math_macros());
+    let mut page_source = None;
+    if let Some(files) = &raw.markdown.math_macros {
+        if files.get_ref().is_empty() {
+            return Err(invalid(
+                path,
+                &text,
+                files.span().into(),
+                "select at least one math macro file",
+            ));
+        }
+        inherited_macros = context.macro_inputs.resolve(
+            &macro_root,
+            files.get_ref(),
+            page_source.get_or_insert_with(|| {
+                context.diagnostics.named_source(path, text.clone(), "TOML")
+            }),
+            &inherited_macros,
+            context.diagnostics,
+        )?;
+    }
+    let mut markdown_macros = BTreeMap::new();
+    for (name, files) in raw.markdown.input_math_macros {
+        if !markdown_names.contains(&name) {
+            return Err(invalid(
+                path,
+                &text,
+                files.span().into(),
+                format!(
+                    "markdown.input_math_macros entry {name:?} must name a declared Markdown input"
+                ),
+            ));
+        }
+        if files.get_ref().is_empty() {
+            return Err(invalid(
+                path,
+                &text,
+                files.span().into(),
+                "select at least one math macro file",
+            ));
+        }
+        let definitions = context.macro_inputs.resolve(
+            &macro_root,
+            files.get_ref(),
+            page_source.get_or_insert_with(|| {
+                context.diagnostics.named_source(path, text.clone(), "TOML")
+            }),
+            &inherited_macros,
+            context.diagnostics,
+        )?;
+        markdown_macros.insert(name, definitions);
+    }
+    for name in &markdown_names {
+        markdown_macros
+            .entry(name.clone())
+            .or_insert_with(|| inherited_macros.clone());
     }
     let page_citations = raw
         .citations
@@ -837,6 +948,7 @@ pub(super) fn load_page(
         content,
         markdown_content: markdown_names,
         markdown_modes,
+        markdown_macros,
         markdown_sources,
         renderer_sources,
         renderer_requests: BTreeMap::new(),
@@ -897,7 +1009,6 @@ fn page_toml_error(
     diagnostics: &crate::source_diagnostic::DiagnosticPaths,
 ) -> Error {
     if error.message().starts_with("unknown field")
-        && error.message().contains("expected `math`")
         && let Some(span) = error.span()
         && let Some(key) = text.get(span.clone())
         && let Ok(parsed_key) = toml::from_str::<toml::Table>(&format!("{key} = ''"))

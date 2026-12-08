@@ -10,7 +10,8 @@ declared Markdown input exposes a deterministic Unicode word count:
 
 `page.content.main` remains the value rendered through `markdown`; the parallel
 `page.markdown.main` view contains facts derived from that original source. It also
-exposes the effective math mode and whether the input contains recognized math;
+exposes the effective math mode, shared macro definitions, and whether the
+input contains recognized math;
 see [mathematics in Markdown](math.md#load-resources-for-declared-math).
 
 ## Enable an estimate
