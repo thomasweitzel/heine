@@ -23,4 +23,5 @@ input contains KaTeX math in its declared mode. Templates that render other
 inputs, use a different mode in the Markdown filter, or add math in another
 way must include the resources those uses need.
 
-The reference site's math example uses shared macros and requires Heine 0.15.0.
+The reference site's math example uses shared macros and equation references.
+The kit requires Heine 0.16.0 or later within the 0.16 release series.
