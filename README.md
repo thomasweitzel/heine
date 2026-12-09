@@ -1,6 +1,6 @@
 # Heine
 
-Heine is a fast static-site generator. It builds a complete model of your
+Heine is a static-site generator. It builds a complete model of your
 site before it creates the files for your website. When a page, asset,
 translation, listing, or generated file refers to another part of the site,
 Heine can check that relationship during the build and point to its source when
@@ -14,6 +14,13 @@ For example, a missing internal page or copied asset fails where it is
 authored instead of becoming a browser 404. The same model lets multilingual
 content, collections, taxonomies, and generated routes use the pages that
 already exist instead of reconstructing them in templates.
+
+## How Heine is developed
+
+Heine is developed with substantial help from AI coding agents, mainly OpenAI's
+Codex. The agents write most of the implementation, help develop the design,
+and review code. I decide the architecture and public API, review every change
+before it is merged, and am responsible for releases and maintenance.
 
 ## Documentation and downloads
 
