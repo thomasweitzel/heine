@@ -10,6 +10,7 @@ readme = "README.md"
 license = "EUPL-1.2+"
 keywords = ["static-site", "ssg", "markdown", "website"]
 categories = ["command-line-utilities", "web-programming"]
+exclude = ["/scripts/", "/starter-site/scripts/"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
