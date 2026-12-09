@@ -119,6 +119,7 @@ fn chicago_ambiguous_citations_remain_ambiguous_in_both_footnote_modes() {
         None,
         &[],
         &view.replacements,
+        None,
     )
     .unwrap();
     let margin_plan = margin_footnotes::plan(
@@ -139,6 +140,7 @@ fn chicago_ambiguous_citations_remain_ambiguous_in_both_footnote_modes() {
             table_scroll_label: None,
             replacements: &[],
             citations: &view.replacements,
+            equations: None,
         },
         &margin_plan,
         &["Footnote 1".into()],
@@ -221,6 +223,7 @@ fn ibid_page_plan_reuses_first_reference_order_in_both_footnote_modes() {
         None,
         &[],
         &view.replacements,
+        None,
     )
     .unwrap();
     let margin_plan = margin_footnotes::plan(
@@ -241,6 +244,7 @@ fn ibid_page_plan_reuses_first_reference_order_in_both_footnote_modes() {
             table_scroll_label: None,
             replacements: &[],
             citations: &view.replacements,
+            equations: None,
         },
         &margin_plan,
         &["Footnote 1".into()],

@@ -52,7 +52,8 @@ The page template renders the selected Markdown and places its bibliography:
 {{ bibliography() }}
 ```
 
-The template must render the selected source and place `bibliography()` once.
+The template must render the selected source and place its result intact once.
+It must also place `bibliography()` intact once.
 The bibliography contains the cited works. Its surrounding heading belongs to
 the template. Citation links target the bibliography section. In a Markdown
 heading, the table of contents displays the formatted citation; the heading

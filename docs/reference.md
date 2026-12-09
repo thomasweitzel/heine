@@ -281,6 +281,8 @@ required = ["title", "published", "extra.author"]
 | `pages.toc`               | boolean           | absent      | Only `false`; requires an otherwise effective inherited table of contents                                                                   | Suppresses that inherited default for this descriptor subtree                                      |
 | `pages.footnotes.content` | string            | absent      | Simple declared-content name for one unsegmented `.md` file; each effective descendant must render                                          | Recursive default margin-footnote source                                                           |
 | `pages.footnotes`         | boolean           | absent      | Only `false`; requires an otherwise effective inherited margin-footnote setting                                                             | Suppresses that inherited default for this descriptor subtree                                      |
+| `pages.equations.content` | string | absent | Simple declared-content name for one unsegmented `.md` input in `katex` or `mathml` mode | Recursive default equation source |
+| `pages.equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that default for this subtree |
 | `pages.metadata.required` | array of strings  | `[]`        | `title`, `description`, `summary`, `authors`, `published`, `updated`, or `extra.<name>`                                                     | Adds requirements for descendant pages                                                             |
 
 Requirements accumulate from `content/<locale>/_directory.toml` to a page or nested descriptor. A page template overrides its inherited default; `template = false` explicitly disables rendering.
@@ -307,6 +309,8 @@ Each `.page` defines a page. Its ID is its path below its `content/<locale>/` tr
 | `toc`                          | boolean                    | absent                   | Only `false`; requires an otherwise effective inherited table of contents                                                                | Suppresses that inherited directory default for this page                    |
 | `footnotes.content`            | string                     | absent                   | Rendered page; simple declared-content name for one unsegmented `.md` file; requires the `footnotes` extension and global marker message | Selects the page's margin-footnote source                                    |
 | `footnotes`                    | boolean                    | absent                   | Only `false`; requires an otherwise effective inherited margin-footnote setting                                                          | Suppresses that inherited directory default for this page                    |
+| `equations.content` | string | absent | Rendered page; one declared unsegmented Markdown input in `katex` or `mathml` mode | Selects the page-local equation source |
+| `equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that directory default for this page |
 | `taxonomies.<name>`            | non-empty array of strings | absent                   | `<name>` must be configured, the page must belong to its source collection, and terms are literal portable filename components           | `page.taxonomies.<name>` term links                                          |
 | `weight`                       | integer or boolean         | `0`, except index pages  | Integer, or exactly `false` on a non-index page                                                                                          | `page.weight`; `false` excludes a non-index page from sibling ordering       |
 | `suffix`                       | string                     | `".html"`                | Non-empty extension without `/`, `\`, NUL, `.`, or `..`                                                                                  | Rendered filename extension                                                  |
@@ -406,9 +410,9 @@ preserved.
 Heine rejects cycles and limits bibliography resolution to 50 links per
 chain, 1,000 recursive visits per field or entry, and 100,000 source bytes
 per expanded abbreviation-bearing field.
-A page template must
-call `markdown(content=...)` for the selected source and place `bibliography()`
-exactly once. The generated bibliography owns the `__heine-bibliography` ID.
+A page template must call `markdown(content=...)` for the selected source and
+place its result intact exactly once. It must also place `bibliography()`
+intact exactly once. The generated bibliography owns the `__heine-bibliography` ID.
 It contains a `ul.csl-bibliography` list with `li.csl-entry` items. The list
 exposes `data-align`, `data-hanging`, `data-line-spacing`, and
 `data-entry-spacing`; entries contain `csl-content` and, when supplied by the
@@ -481,7 +485,7 @@ Markdown file, a line that looks like `<!-- segment: name -->` is therefore a
 marker even when it appears inside a fenced code block. Keep literal marker
 examples in an unsegmented input, or phrase them so they are not marker-shaped.
 Segmented Markdown cannot contain block components or renderer directives, or
-be selected for a table of contents, margin footnotes, or citations.
+be selected for a table of contents, margin footnotes, citations, or equations.
 
 For example, this declared text file begins with a segment marker, so it
 becomes structured content rather than one text value:
@@ -517,6 +521,19 @@ instances, and page facts agree. Renderer directives also require this function
 so Heine can insert their results. The function reads from the current page;
 content obtained from another page must not contain renderer directives when
 passed to the filter.
+For [equation references](math.md#number-and-reference-equations), the selected
+input contains top-level display math followed by `{#eq-label}` on the same
+line as its closing `$$`, and links with `eq:label` destinations. A
+label-shaped string on the following line remains ordinary Markdown text.
+Labels begin with an ASCII letter and continue with
+ASCII letters, digits, `_`, or `-`; they are case-sensitive and unique per
+input. Heine numbers labels in source order, resolves forward references, and
+reports missing or duplicate labels. Empty links show the number in parentheses;
+other links retain their text. Generated targets use `__heine-equation-` plus
+the label. A labeled expression must omit its own TeX tag or automatic
+numbering; Heine does not check for a conflict. Templates and trusted raw HTML
+must avoid the reserved target prefix.
+
 The following boundaries are part of the current contract:
 
 | Behavior                              | Current rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -728,6 +745,12 @@ letters, digits, hyphens, and underscores:
 | `SPDX-FileComment`        | string or array | absent   | Non-empty values when present                                                 | Optional ordered comments    |
 
 ## Template contract
+
+When a Markdown input is selected for a table of contents, margin footnotes,
+citations, equations, or contains block components, call `markdown(content="…")` once
+and place the returned HTML intact once in the rendered page. Capturing the
+result in a variable is permitted; discarding, duplicating, or changing it is
+a template error.
 
 Templates use [Tera 2](https://keats.github.io/tera/#template). Heine provides only the following render-facing values;
 they are scoped to the locale currently being rendered unless noted otherwise.

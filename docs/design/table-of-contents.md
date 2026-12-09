@@ -79,10 +79,11 @@ derived and must not use that ToC.
 ### Margin-footnote composition
 
 [Margin footnotes](margin-footnotes.md) may select the same source as a ToC.
-The source must be rendered exactly once per output document through
-`markdown(content="…")`. Zero or repeated calls are template errors: generated
-heading and local-note identifiers need one rendered source occurrence. One
-call satisfies both features when they select the same source.
+The source must be rendered through `markdown(content="…")` and its result
+placed intact exactly once per output document. Heine checks both the call and
+the returned HTML in the template output. The template supplies an HTML context
+where its headings and notes can be used. One call satisfies both features when
+they select the same source.
 
 A Markdown heading inside a margin-footnote definition is ancillary note
 content. It does not enter `page.toc` or receive a generated ToC anchor. This

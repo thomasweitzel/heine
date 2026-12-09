@@ -22,6 +22,7 @@ pub(crate) struct ComponentRenderContext<'a> {
     pub(crate) table_scroll_label: Option<&'a str>,
     pub(crate) replacements: &'a [super::RendererReplacement],
     pub(crate) citations: &'a [super::citation::Replacement],
+    pub(crate) equations: Option<&'a super::equation::EquationPlan>,
 }
 
 #[cfg(test)]
@@ -87,6 +88,7 @@ pub(crate) fn render_with_citations(
     table_scroll_label: Option<&str>,
     replacements: &[super::RendererReplacement],
     citations: &[super::citation::Replacement],
+    equations: Option<&super::equation::EquationPlan>,
 ) -> Result<String, RenderError> {
     let events = transformed_events_with_citations(
         input,
@@ -97,6 +99,7 @@ pub(crate) fn render_with_citations(
         table_scroll_label,
         replacements,
         citations,
+        equations,
     )?;
     let mut output = String::new();
     html::push_html(&mut output, events.into_iter().map(|(event, _)| event));
@@ -127,6 +130,7 @@ where
         context.table_scroll_label,
         context.replacements,
         context.citations,
+        context.equations,
     )
     .map_err(super::component::ComponentRenderError::Markdown)?;
     let events = replace_component_bodies(events, components, render_component)?;
@@ -234,6 +238,7 @@ pub(super) fn transformed_events_with_links_anchors(
         table_scroll_label,
         replacements,
         &[],
+        None,
     )
 }
 
@@ -250,6 +255,7 @@ fn transformed_events_with_citations(
     table_scroll_label: Option<&str>,
     replacements: &[super::RendererReplacement],
     citations: &[super::citation::Replacement],
+    equations: Option<&super::equation::EquationPlan>,
 ) -> Result<Vec<(Event<'static>, std::ops::Range<usize>)>, RenderError> {
     let events: Vec<_> = Parser::new_ext(input, options(renderer.config()))
         .into_offset_iter()
@@ -278,6 +284,10 @@ fn transformed_events_with_citations(
     let events = picture::transform(input, events, assets)?;
     let events = apply_renderer_replacements(events, replacements);
     let events = super::citation::replace_events(events, citations)?;
+    let events = match equations {
+        Some(plan) => plan.apply(events),
+        None => events,
+    };
     let mut footnote_definition_depth = 0usize;
     let mut image_depth = 0usize;
     let mut transformed_events = Vec::with_capacity(events.len());

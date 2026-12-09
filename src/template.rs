@@ -445,6 +445,7 @@ impl TemplateEngine {
                     })
                     .unwrap_or_default(),
                 context.page.as_ref().and_then(|page| page.page.citations()),
+                context.page.as_ref().and_then(|page| page.page.equations()),
             )
             .map_err(|message| {
                 Error::source_aware_render_error(template, rendering, &self.sources, None, message)
@@ -498,12 +499,6 @@ impl TemplateEngine {
             Error::source_aware_render_error(template, rendering, &self.sources, None, message)
         })?;
         let rendered = rendered?;
-        let rendered = self
-            .runtime
-            .finish_bibliography(rendered)
-            .map_err(|message| {
-                Error::source_aware_render_error(template, rendering, &self.sources, None, message)
-            })?;
         let unmatched = source_aware_renders
             .into_iter()
             .filter(|source| source.calls != 1)
@@ -531,6 +526,18 @@ impl TemplateEngine {
                 message,
             ));
         }
+        let rendered = self
+            .runtime
+            .finish_source_aware_outputs(rendered)
+            .map_err(|message| {
+                Error::source_aware_render_error(template, rendering, &self.sources, None, message)
+            })?;
+        let rendered = self
+            .runtime
+            .finish_bibliography(rendered)
+            .map_err(|message| {
+                Error::source_aware_render_error(template, rendering, &self.sources, None, message)
+            })?;
         Ok(rendered)
     }
 
@@ -629,6 +636,7 @@ impl TemplateEngine {
                             .citations()
                             .filter(|citation| citation.content == name)
                             .map_or(&[], |citation| &citation.replacements),
+                        equations: page.equations().filter(|plan| plan.content() == name),
                     },
                     footnotes.plan(),
                     &labels,
@@ -649,6 +657,7 @@ impl TemplateEngine {
                             .citations()
                             .filter(|citation| citation.content == name)
                             .map_or(&[], |citation| &citation.replacements),
+                        equations: page.equations().filter(|plan| plan.content() == name),
                     },
                     plan.calls(),
                     |call, body| self.render_markdown_component(call, body, context),

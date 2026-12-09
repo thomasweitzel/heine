@@ -221,6 +221,9 @@ pub(crate) enum Error {
     MarginFootnotes(#[from] Box<markdown::MarginFootnoteDiagnostic>),
     #[error(transparent)]
     #[diagnostic(transparent)]
+    Equations(#[from] Box<markdown::equation::EquationDiagnostic>),
+    #[error(transparent)]
+    #[diagnostic(transparent)]
     MarkdownMessageConfiguration(#[from] Box<loader::MarkdownMessageConfigurationDiagnostic>),
     #[error(transparent)]
     #[diagnostic(transparent)]

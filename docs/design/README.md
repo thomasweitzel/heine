@@ -12,6 +12,7 @@ guides and the [reference](../reference.md) instead.
 - [Copied-asset licensing coverage](asset-licensing-coverage.md)
 - [Creating a new site](new-site.md)
 - [Draft publication](drafts.md)
+- [Equation numbering and references](equation-references.md)
 - [Kits](kits.md)
 - [Localized value formatting](localized-value-formatting.md)
 - [Markdown block components](markdown-block-components.md)

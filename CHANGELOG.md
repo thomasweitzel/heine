@@ -32,6 +32,23 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Added
+
+- **Equation references.** Number labeled display equations and link to them
+  within a selected Markdown input. Page and directory settings select the
+  input, and Heine checks references before rendering. See the
+  [math guide](docs/math.md#number-and-reference-equations).
+
+### Changed
+
+- **Starter kit compatibility.** Starter kit 0.4.0 supports Heine 0.16 and
+  includes a numbered equation example. **Migration:** Select starter kit
+  `^0.4.0` when upgrading the kit for Heine 0.16.
+- **Source-aware Markdown output.** Templates must place the HTML returned for
+  a selected table-of-contents, margin-footnote, citation, equation, or Markdown-component
+  source intact exactly once. **Migration:** Insert the result of
+  `markdown(content="…")` once without transforming it.
+
 ## [0.15.0] - 2026-12-09
 
 ### Added

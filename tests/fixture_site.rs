@@ -41,6 +41,8 @@ mod content;
 mod deploy;
 #[path = "fixture_site/drafts.rs"]
 mod drafts;
+#[path = "fixture_site/equations.rs"]
+mod equations;
 #[path = "fixture_site/feed.rs"]
 mod feed;
 #[path = "fixture_site/i18n.rs"]

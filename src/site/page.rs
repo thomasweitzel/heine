@@ -296,6 +296,7 @@ pub(super) struct Page {
     pub(super) toc: Option<TocPlan>,
     pub(super) footnotes: Option<MarginFootnotePlan>,
     pub(super) citations: Option<super::citation_inputs::PagePlan>,
+    pub(super) equations: Option<crate::markdown::equation::EquationPlan>,
     pub(super) draft: bool,
     pub(super) metadata: Metadata,
     pub(super) translationid: Option<TranslationId>,

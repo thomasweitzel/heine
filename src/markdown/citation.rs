@@ -40,6 +40,7 @@ pub(crate) struct Collector {
     footnote: Option<String>,
     heading: bool,
     collect_headings: bool,
+    headings_only: bool,
     raw_html: Vec<String>,
     pub(crate) headings: Vec<Vec<(Range<usize>, String)>>,
     pub(crate) footnote_references: BTreeMap<String, usize>,
@@ -51,6 +52,14 @@ impl Collector {
     pub(crate) fn with_headings(collect_headings: bool) -> Self {
         Self {
             collect_headings,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn headings_only() -> Self {
+        Self {
+            collect_headings: true,
+            headings_only: true,
             ..Self::default()
         }
     }
@@ -96,6 +105,16 @@ impl Collector {
                 }
             }
             _ => {}
+        }
+        if self.headings_only {
+            match event {
+                Event::Start(Tag::FootnoteDefinition(label)) => {
+                    self.footnote = Some(label.to_string());
+                }
+                Event::End(TagEnd::FootnoteDefinition) => self.footnote = None,
+                _ => {}
+            }
+            return;
         }
         if let Event::InlineHtml(html) = event {
             update_raw_html(&mut self.raw_html, html);

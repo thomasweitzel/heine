@@ -114,8 +114,8 @@ directory default for pages that happen not to need notes.
 
 ## Template contract
 
-The selected source must be rendered exactly once in each output document
-through the existing source-aware function:
+The selected source must be rendered through the source-aware function and
+its result placed intact exactly once in each output document:
 
 ```tera
 {% if page.footnotes %}

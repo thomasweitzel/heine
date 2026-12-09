@@ -66,7 +66,7 @@ pub(super) fn register(
             }
             if markdown_runtime.is_selected_source(state, input)? {
                 return Err(tera::Error::message(
-                    "this page's source-aware Markdown content must use markdown(content=\"…\") so Heine can apply its checked rendering plan",
+                    "this text matches a source-aware Markdown input on this page; use markdown(content=\"…\") with the declared input name so Heine can apply the correct rendering plan, including when another input has identical text",
                 ));
             }
             let locale = markdown_runtime.locale(state)?;
@@ -97,24 +97,24 @@ pub(super) fn register(
                 .with_locale(locale.clone());
             let page_links = markdown_content_runtime.pages().with_locale(locale);
             let content = markdown_content_runtime.markdown_content(state, name)?;
+            let source_aware = content.toc.is_some()
+                || content.footnotes.is_some()
+                || content.has_components
+                || content.citations.is_some()
+                || content.equations.is_some();
             if let Some(prepared) = markdown_content_runtime.prepared_markdown(name)? {
-                if content.toc.is_some()
-                    || content.footnotes.is_some()
-                    || content.has_components
-                    || content.citations.is_some()
-                {
+                let prepared = if source_aware {
                     markdown_content_runtime.record_source_aware_render(name)?;
-                }
+                    markdown_content_runtime.preserve_source_aware_output(name, prepared)?
+                } else {
+                    prepared
+                };
                 return Ok(tera::Value::safe_string(&prepared));
             }
             let renderer = markdown_renderer.with_math(content.math);
             let renderer = renderer.with_math_macros(content.math_macros);
             let table_scroll_label = markdown_content_runtime.table_scroll_label(state)?;
-            if content.toc.is_some()
-                || content.footnotes.is_some()
-                || content.has_components
-                || content.citations.is_some()
-            {
+            if source_aware {
                 markdown_content_runtime.record_source_aware_render(name)?;
             }
             let rendered = if let Some(footnotes) = content.footnotes {
@@ -130,6 +130,7 @@ pub(super) fn register(
                         table_scroll_label: table_scroll_label.as_deref(),
                         replacements: content.replacements,
                         citations: content.citations.map_or(&[], |value| &value.replacements),
+                        equations: content.equations,
                     },
                     footnotes.plan(),
                     &labels,
@@ -144,11 +145,16 @@ pub(super) fn register(
                     table_scroll_label.as_deref(),
                     content.replacements,
                     content.citations.map_or(&[], |value| &value.replacements),
+                    content.equations,
                 )
             };
-            rendered
-                .map(|output| tera::Value::safe_string(&output))
-                .map_err(|error| tera::Error::message(error.to_string()))
+            let output = rendered.map_err(|error| tera::Error::message(error.to_string()))?;
+            let output = if source_aware {
+                markdown_content_runtime.preserve_source_aware_output(name, output)?
+            } else {
+                output
+            };
+            Ok(tera::Value::safe_string(&output))
         },
     );
 }

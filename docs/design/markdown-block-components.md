@@ -207,6 +207,9 @@ Heine supplied. A filter that strips, truncates, or rewrites either the marker
 or body is a build error. The marker must survive ordinary HTML autoescaping
 unchanged.
 
+The template also places the complete source-aware Markdown result intact
+once. Heine checks its final placement separately from each component body.
+
 The production document plan, not a textual search and replacement, identifies
 where the component result belongs. The marker pair protects only the body
 value while Tera renders the component. Heine chooses a deterministic reserved
