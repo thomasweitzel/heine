@@ -141,8 +141,7 @@ limitations: for example, `katex-rs` 0.4.0 does not retain an overridden
 `\color` inside `\tag`.
 
 In `katex-rs` 0.4.0, a lexical error in a string macro body can truncate the
-expansion without a diagnostic. Check macro definitions and rendered output;
-see [upstream issue #50](https://github.com/katex-rs/katex-rs/issues/50).
+expansion without a diagnostic. Check macro definitions and rendered output.
 
 Each input exposes its complete map as `page.markdown.<name>.math.macros`.
 `markdown(content="main")` uses that map automatically. The Markdown filter

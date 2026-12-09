@@ -96,9 +96,7 @@ author-date citations. For example, works by Alice Smith and
 Bob Smith from 2020 can both appear as “Smith, 2020,” with neither given name
 in the bibliography. Heine does not currently detect this. Review the rendered
 citations and their reference entries when authors share a surname, especially
-when their works have the same year. See the
-[upstream name-disambiguation issue](https://github.com/typst/hayagriva/issues/470)
-for its status.
+when their works have the same year.
 
 ## Bibliography entries and output
 
