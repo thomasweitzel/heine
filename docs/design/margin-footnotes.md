@@ -114,8 +114,8 @@ directory default for pages that happen not to need notes.
 
 ## Template contract
 
-The selected source must be rendered exactly once in each output document
-through the existing source-aware function:
+The selected source must be rendered through the source-aware function and
+its result placed intact exactly once in each output document:
 
 ```tera
 {% if page.footnotes %}
@@ -151,7 +151,7 @@ the same source-aware rendering boundary used by the table of contents.
 Other Markdown features retain their own contracts. Search extracts the
 original source-level text, including definition text, and never receives a
 margin-presented HTML variant. Atom feeds use their authored summaries rather
-than page-body Markdown. No other source-aware HTML renderer exists.
+than page-body Markdown.
 
 An effective table of contents and margin-footnote setting may select the same
 Markdown document. A single `markdown(content="…")` call applies both heading

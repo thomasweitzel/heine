@@ -658,6 +658,25 @@ fn bibliography_and_selected_source_must_each_be_placed_once() {
 }
 
 #[test]
+fn bibliography_inside_prepared_markdown_is_preserved_once() {
+    let fixture = configured_fixture();
+    fixture.write(
+        "content/en/index.md",
+        ":::component[site.note]\nInside [@work].\n:::\n",
+    );
+    fixture.write(
+        "templates/components.tera",
+        "{% component site.note() %}<aside>{{ body }}{{ bibliography() }}</aside>{% endcomponent %}",
+    );
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    build_at(fixture.path(), BuildMode::Full).expect("nested preserved output builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("csl-bibliography"), "{output}");
+    assert!(!output.contains("<!--heine-markdown-"), "{output}");
+    assert!(!output.contains("<!--heine-bibliography-"), "{output}");
+}
+
+#[test]
 fn citations_render_with_a_markdown_component() {
     let fixture = configured_fixture();
     fixture.write(

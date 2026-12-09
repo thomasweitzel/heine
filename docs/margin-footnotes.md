@@ -182,10 +182,10 @@ note content, so they do not appear in a table of contents and receive no
 generated heading anchor. A definition cannot contain another footnote
 reference, because that reference would have no separate local prose block.
 
-The selected input must be rendered once with `markdown(content="…")`. A
-missing call leaves no promised local-note structure; two calls duplicate
-generated IDs. Heine reports either as a template error. The `markdown` filter
-still renders arbitrary text, but it rejects the exact selected source.
+Call `markdown(content="…")` once for the selected input and place its result
+intact once in the page. Heine reports missing, duplicated, or changed output
+as a template error. The `markdown` filter still renders arbitrary text, but it
+rejects the exact selected source.
 
 ## Directory defaults
 

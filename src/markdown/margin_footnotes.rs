@@ -41,6 +41,7 @@ pub(crate) struct RenderContext<'a> {
     pub(crate) table_scroll_label: Option<&'a str>,
     pub(crate) replacements: &'a [super::RendererReplacement],
     pub(crate) citations: &'a [super::citation::Replacement],
+    pub(crate) equations: Option<&'a super::equation::EquationPlan>,
 }
 
 #[derive(Debug, Clone)]
@@ -562,6 +563,10 @@ fn transformed_events(
     let events = picture::transform(input, events, context.assets)?;
     let events = apply_renderer_replacements(events, context.replacements);
     let events = super::citation::replace_events(events, context.citations)?;
+    let events = match context.equations {
+        Some(plan) => plan.apply(events),
+        None => events,
+    };
     let mut in_definition = 0usize;
     let mut image_depth = 0usize;
     let mut transformed_events = Vec::with_capacity(events.len());

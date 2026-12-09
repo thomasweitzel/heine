@@ -266,6 +266,12 @@ file. Configure it with `[toc]` on a page or `[pages.toc]` in a directory
 descriptor. Templates read `page.toc` and render the selected source with
 `markdown(content="…")`, which gives its headings matching fragment IDs.
 
+### Equation label
+
+An author-chosen identifier attached to a display equation in one selected
+Markdown input. Heine numbers labeled equations in source order and checks
+links to them. See [equation references](math.md#number-and-reference-equations).
+
 ### Margin footnote
 
 An optional, page-owned presentation of ordinary Markdown footnotes from one

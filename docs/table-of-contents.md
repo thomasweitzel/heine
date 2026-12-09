@@ -117,14 +117,14 @@ Raw HTML headings are not Markdown headings, so they neither appear in the
 ToC nor receive generated IDs. Heine also does not inspect manually authored
 HTML IDs for collisions.
 
-Use `markdown(content="…")` exactly once for the selected source. The familiar
-filter still renders arbitrary text:
+Call `markdown(content="…")` once for the selected source and place its result
+intact once in the page. The familiar filter still renders arbitrary text:
 
 ```tera
 {{ data.notice | markdown }}
 ```
 
-If a ToC-enabled page omits its selected source, renders it more than once, or
+If a ToC-enabled page omits, duplicates, or changes the rendered result, or
 passes the exact source through `| markdown`, Heine reports a template error.
 This keeps every generated fragment attached to one rendered heading. A
 transformed copy cannot be recognized reliably, so do not use it as the source

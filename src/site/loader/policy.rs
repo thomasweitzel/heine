@@ -195,20 +195,23 @@ pub(super) fn parse_toc(
     }
 }
 
-pub(super) fn parse_footnotes(
+pub(super) fn parse_content_selection(
     raw: toml::Spanned<toml::Value>,
     path: &Path,
     source: &str,
     table_name: &str,
-) -> Result<FootnotesPolicy, Error> {
+    feature: &str,
+) -> Result<ContentSelectionPolicy, Error> {
     let span: SourceSpan = raw.span().into();
     match raw.into_inner() {
-        toml::Value::Boolean(false) => Ok(FootnotesPolicy::Disabled(span)),
+        toml::Value::Boolean(false) => Ok(ContentSelectionPolicy::Disabled(span)),
         toml::Value::Boolean(true) => Err(invalid(
             path,
             source,
             span,
-            "field `footnotes` accepts only false; use [footnotes] to select a Markdown source",
+            format!(
+                "field `{feature}` accepts only false; use [{feature}] to select a Markdown source"
+            ),
         )),
         toml::Value::Table(mut table) => {
             let content = table
@@ -219,7 +222,7 @@ pub(super) fn parse_footnotes(
                         path,
                         source,
                         span,
-                        "footnotes.content must be a string declared content name",
+                        format!("{feature}.content must be a string declared content name"),
                     )
                 })?;
             if !source_path::is_simple_identifier(&content) {
@@ -227,7 +230,7 @@ pub(super) fn parse_footnotes(
                     path,
                     source,
                     table_key_span(source, span, table_name, "content"),
-                    "footnotes.content must be a simple declared content name",
+                    format!("{feature}.content must be a simple declared content name"),
                 ));
             }
             if let Some((field, _)) = table.into_iter().next() {
@@ -235,10 +238,10 @@ pub(super) fn parse_footnotes(
                     path,
                     source,
                     table_key_span(source, span, table_name, &field),
-                    format!("unknown footnotes field {field:?}"),
+                    format!("unknown {feature} field {field:?}"),
                 ));
             }
-            Ok(FootnotesPolicy::Enabled(FootnotesSettings {
+            Ok(ContentSelectionPolicy::Enabled(ContentSelectionSettings {
                 content,
                 content_span: table_key_span(source, span, table_name, "content"),
                 span,
@@ -248,7 +251,7 @@ pub(super) fn parse_footnotes(
             path,
             source,
             span,
-            "field `footnotes` must be false or a [footnotes] table",
+            format!("field `{feature}` must be false or a [{feature}] table"),
         )),
     }
 }
@@ -344,40 +347,47 @@ pub(super) fn effective_footnotes<'a>(
         .copied()
 }
 
-pub(super) fn footnotes_for<'a>(
-    raw: Option<&'a FootnotesPolicy>,
+pub(super) fn content_selection_for<'a>(
+    raw: Option<&'a ContentSelectionPolicy>,
     ancestors: &'a [&'a DirectoryDescriptor],
     path: &'a Path,
     source: &'a str,
-) -> Result<Option<FootnotesSettingsRef<'a>>, Error> {
+    feature: &str,
+    policy: impl Fn(&'a DirectoryDescriptor) -> Option<&'a ContentSelectionPolicy>,
+) -> Result<Option<ContentSelectionRef<'a>>, Error> {
+    let inherited = ancestors
+        .iter()
+        .rev()
+        .find_map(|descriptor| policy(descriptor).map(|selection| (*descriptor, selection)));
     match raw {
-        Some(FootnotesPolicy::Disabled(span)) => match effective_footnotes(ancestors) {
-            Some(DirectoryDescriptor {
-                footnotes: Some(FootnotesPolicy::Enabled(_)),
-                ..
-            }) => Ok(None),
-            _ => Err(invalid(
-                path,
-                source,
-                *span,
-                "footnotes = false requires an otherwise effective inherited margin-footnote setting",
-            )),
-        },
-        Some(FootnotesPolicy::Enabled(settings)) => Ok(Some(FootnotesSettingsRef {
+        Some(ContentSelectionPolicy::Disabled(span)) => {
+            if matches!(inherited, Some((_, ContentSelectionPolicy::Enabled(_)))) {
+                Ok(None)
+            } else {
+                Err(invalid(
+                    path,
+                    source,
+                    *span,
+                    format!(
+                        "{feature} = false requires an otherwise effective inherited {feature} setting"
+                    ),
+                ))
+            }
+        }
+        Some(ContentSelectionPolicy::Enabled(settings)) => Ok(Some(ContentSelectionRef {
             settings,
             path,
             source,
         })),
-        None => match effective_footnotes(ancestors) {
-            Some(descriptor) => match descriptor.footnotes.as_ref() {
-                Some(FootnotesPolicy::Enabled(settings)) => Ok(Some(FootnotesSettingsRef {
+        None => match inherited {
+            Some((descriptor, ContentSelectionPolicy::Enabled(settings))) => {
+                Ok(Some(ContentSelectionRef {
                     settings,
                     path: &descriptor.path,
                     source: &descriptor.text,
-                })),
-                Some(FootnotesPolicy::Disabled(_)) | None => Ok(None),
-            },
-            None => Ok(None),
+                }))
+            }
+            _ => Ok(None),
         },
     }
 }
@@ -408,6 +418,7 @@ struct RawPagePolicy {
     toc: Option<toml::Spanned<toml::Value>>,
     footnotes: Option<toml::Spanned<toml::Value>>,
     citations: Option<toml::Spanned<toml::Value>>,
+    equations: Option<toml::Spanned<toml::Value>>,
     metadata: Option<RawMetadataPolicy>,
 }
 
@@ -426,7 +437,8 @@ pub(in crate::site) struct DirectoryDescriptor {
     pub(super) authors: Option<ResolvedAuthors>,
     pub(super) sitemap_exclusion: Option<SourceSpan>,
     pub(super) toc: Option<TocPolicy>,
-    pub(super) footnotes: Option<FootnotesPolicy>,
+    pub(super) footnotes: Option<ContentSelectionPolicy>,
+    pub(super) equations: Option<ContentSelectionPolicy>,
     pub(super) citations: Option<crate::site::citation_inputs::policy::Policy>,
     pub(super) modified: SystemTime,
 }
@@ -453,20 +465,20 @@ pub(in crate::site) struct TocSettingsRef<'a> {
 }
 
 #[derive(Debug, Clone)]
-pub(in crate::site) enum FootnotesPolicy {
+pub(in crate::site) enum ContentSelectionPolicy {
     Disabled(SourceSpan),
-    Enabled(FootnotesSettings),
+    Enabled(ContentSelectionSettings),
 }
 
 #[derive(Debug, Clone)]
-pub(in crate::site) struct FootnotesSettings {
+pub(in crate::site) struct ContentSelectionSettings {
     pub(super) content: String,
     pub(super) content_span: SourceSpan,
     pub(super) span: SourceSpan,
 }
 
-pub(in crate::site) struct FootnotesSettingsRef<'a> {
-    pub(super) settings: &'a FootnotesSettings,
+pub(in crate::site) struct ContentSelectionRef<'a> {
+    pub(super) settings: &'a ContentSelectionSettings,
     pub(super) path: &'a Path,
     pub(super) source: &'a str,
 }
@@ -579,7 +591,15 @@ pub(in crate::site) fn load_descriptors(
             .transpose()?;
         let footnotes = page_policy
             .footnotes
-            .map(|value| parse_footnotes(value, path, &text, "pages.footnotes"))
+            .map(|value| {
+                parse_content_selection(value, path, &text, "pages.footnotes", "footnotes")
+            })
+            .transpose()?;
+        let equations = page_policy
+            .equations
+            .map(|value| {
+                parse_content_selection(value, path, &text, "pages.equations", "equations")
+            })
             .transpose()?;
         let citations = page_policy
             .citations
@@ -619,6 +639,7 @@ pub(in crate::site) fn load_descriptors(
                 sitemap_exclusion,
                 toc,
                 footnotes,
+                equations,
                 citations,
                 modified: metadata_modified(source_path)?,
             },
@@ -680,7 +701,7 @@ pub(in crate::site) fn load_descriptors(
                 ));
             }
         }
-        if let Some(FootnotesPolicy::Disabled(span)) = descriptor.footnotes {
+        if let Some(ContentSelectionPolicy::Disabled(span)) = descriptor.footnotes {
             let ancestors = descriptor_ancestors(&descriptor.relative, &descriptors);
             let inherited = ancestors
                 .iter()
@@ -691,13 +712,31 @@ pub(in crate::site) fn load_descriptors(
                 .copied();
             if !matches!(
                 inherited.and_then(|ancestor| ancestor.footnotes.as_ref()),
-                Some(FootnotesPolicy::Enabled(_))
+                Some(ContentSelectionPolicy::Enabled(_))
             ) {
                 return Err(invalid(
                     &descriptor.path,
                     &descriptor.text,
                     span,
                     "pages.footnotes = false requires an otherwise effective inherited margin-footnote setting",
+                ));
+            }
+        }
+        if let Some(ContentSelectionPolicy::Disabled(span)) = descriptor.equations {
+            let ancestors = descriptor_ancestors(&descriptor.relative, &descriptors);
+            let inherited = ancestors
+                .iter()
+                .rev()
+                .find(|ancestor| {
+                    ancestor.relative != descriptor.relative && ancestor.equations.is_some()
+                })
+                .and_then(|ancestor| ancestor.equations.as_ref());
+            if !matches!(inherited, Some(ContentSelectionPolicy::Enabled(_))) {
+                return Err(invalid(
+                    &descriptor.path,
+                    &descriptor.text,
+                    span,
+                    "pages.equations = false requires an otherwise effective inherited equations setting",
                 ));
             }
         }

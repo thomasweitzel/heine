@@ -27,6 +27,7 @@ mod class_list;
 pub(crate) mod component;
 mod diagnostic;
 mod directive;
+pub(crate) mod equation;
 mod highlighting;
 pub(crate) mod margin_footnotes;
 mod math;
@@ -552,6 +553,7 @@ pub(crate) struct SourceAnalysisInputs<'a> {
     pub(crate) collect_search_sections: bool,
     pub(crate) renderer_sources: &'a BTreeMap<String, crate::renderer::Source>,
     pub(crate) citations: Option<&'a mut citation::Collector>,
+    pub(crate) equations: Option<&'a equation::EquationPlan>,
     pub(crate) scan_renderer_requests: bool,
 }
 
@@ -569,6 +571,7 @@ pub(crate) fn analyze_source_with_links(
             pages: inputs.pages,
             renderer_sources: inputs.renderer_sources,
             citations: inputs.citations,
+            equations: inputs.equations,
             scan_renderer_requests: inputs.scan_renderer_requests,
         },
         inputs.words_per_minute,
@@ -600,6 +603,7 @@ pub(crate) fn analyze_segmented_source(
             collect_search_sections: inputs.collect_search_sections,
             renderer_sources: inputs.renderer_sources,
             citations: None,
+            equations: None,
             scan_renderer_requests: false,
         })
         .map_err(|mut diagnostic| {

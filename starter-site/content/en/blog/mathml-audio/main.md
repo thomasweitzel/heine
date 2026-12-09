@@ -5,11 +5,11 @@ This is the first blog post. It keeps *small emphasis*, **important points**,
 
 Inline mathematics, such as $a^2 + b^2 = c^2$, can stay close to the sentence
 that needs it. The expression $x \in \RR$ uses a shared definition for the
-real numbers. A display formula has room to breathe:
+real numbers. The identity in [](eq:sum) is a display formula:
 
 $$
 \sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}
-$$
+$$ {#eq-sum}
 
 ## Localized values
 

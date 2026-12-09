@@ -1834,6 +1834,52 @@ fn selected_toc_content_is_rendered_exactly_once() {
 }
 
 #[test]
+fn selected_markdown_output_must_be_placed_intact_once() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n\n[toc]\ncontent = 'main'\n",
+    );
+    fixture.write("content/en/index.md", "## Heading\n\nText.\n");
+    for template in [
+        "{{ markdown(content='main') }}",
+        "{% set article = markdown(content='main') %}<article>{{ article }}</article>",
+    ] {
+        fixture.write("templates/page.tera", template);
+        build_at(fixture.path(), BuildMode::Full).expect("intact Markdown builds");
+        let output =
+            fs::read_to_string(fixture.path().join("public/index.html")).expect("page output");
+        assert!(
+            output.contains("<h2 id=\"heading\">Heading</h2>"),
+            "{output}"
+        );
+        assert!(!output.contains("<!--heine-markdown-"), "{output}");
+    }
+    for template in [
+        "{% set article = markdown(content='main') %}<p>Discarded</p>",
+        "{% set article = markdown(content='main') %}{{ article }}{{ article }}",
+        "{{ markdown(content='main') | upper }}",
+    ] {
+        fixture.write("templates/page.tera", template);
+        let error = build_at(fixture.path(), BuildMode::Full).expect_err("placement must fail");
+        assert!(
+            error
+                .to_string()
+                .contains("Markdown source \"main\" output must appear intact exactly once"),
+            "{error:?}"
+        );
+    }
+    fixture.write(
+        "templates/page.tera",
+        "<!--heine-markdown-unrelated-->{{ markdown(content='main') }}",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("later valid output builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("<!--heine-markdown-unrelated-->"));
+    assert!(output.contains("<h2 id=\"heading\">Heading</h2>"));
+}
+
+#[test]
 fn page_toc_replaces_a_directory_default_and_ignores_raw_html_headings() {
     let fixture = Fixture::new();
     fixture.write(
@@ -2523,7 +2569,49 @@ fn margin_footnotes_share_source_aware_toc_rendering_and_reject_the_raw_filter()
     fixture.write("templates/page.tera", "{{ page.content.main | markdown }}");
     let error = build_at(fixture.path(), BuildMode::Full).expect_err("raw filter is ambiguous");
     assert!(
-        error.to_string().contains("must use markdown(content"),
+        error.to_string().contains("use markdown(content"),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn distinct_source_aware_inputs_are_checked_independently() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nextensions = ['footnotes']\n[markdown.margin_footnotes]\nmarker_message = 'footnote-marker'\n",
+    );
+    fixture.write(
+        "locales/en/site.ftl",
+        "footnote-marker = Footnote { $number }\n",
+    );
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\n[content]\nmain = 'main.md'\nnotes = 'notes.md'\n[toc]\ncontent = 'main'\n[footnotes]\ncontent = 'notes'\n",
+    );
+    fixture.write("content/en/main.md", "## Heading\n");
+    fixture.write(
+        "content/en/notes.md",
+        "A note.[^one]\n\n[^one]: Explanation.\n",
+    );
+    fixture.write(
+        "templates/page.tera",
+        "{{ markdown(content='notes') }}{{ markdown(content='main') }}",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("both inputs build");
+    let html = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(html.contains("id=\"heading\""), "{html}");
+    assert!(html.contains("Explanation"), "{html}");
+    assert!(!html.contains("<!--heine-markdown-"), "{html}");
+    fixture.write(
+        "templates/page.tera",
+        "{{ markdown(content='notes') }}{% set ignored = markdown(content='main') %}",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("discarded input fails");
+    assert!(
+        error
+            .to_string()
+            .contains("Markdown source \"main\" output"),
         "{error:?}"
     );
 }
@@ -3363,9 +3451,7 @@ fn rejects_the_markdown_filter_for_block_component_content() {
 
     let error = build_at(fixture.path(), BuildMode::Full).expect_err("filter cannot use plan");
     assert!(
-        error
-            .to_string()
-            .contains("must use markdown(content=\"…\")"),
+        error.to_string().contains("use markdown(content=\"…\")"),
         "{error:?}"
     );
 }

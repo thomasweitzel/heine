@@ -41,8 +41,9 @@ use pagination::pagination_for;
 pub(crate) use policy::DuplicateCollectionMembership;
 pub(super) use policy::load_descriptors;
 use policy::{
-    DirectoryDescriptor, FootnotesPolicy, authors_for, collections_for, descriptor_ancestors,
-    effective_footnotes, footnotes_for, parse_footnotes, parse_toc, template_for, toc_for,
+    ContentSelectionPolicy, DirectoryDescriptor, authors_for, collections_for,
+    content_selection_for, descriptor_ancestors, effective_footnotes, parse_content_selection,
+    parse_toc, template_for, toc_for,
 };
 use renderer_sources::renderer_sources_for;
 
@@ -350,7 +351,7 @@ pub(super) fn draft_uses_margin_footnotes(
                 descriptor_ancestors(relative.parent().unwrap_or(Path::new("")), descriptors);
             effective_footnotes(&ancestors)
                 .and_then(|descriptor| descriptor.footnotes.as_ref())
-                .is_some_and(|policy| matches!(policy, FootnotesPolicy::Enabled(_)))
+                .is_some_and(|policy| matches!(policy, ContentSelectionPolicy::Enabled(_)))
         }
     }
 }
@@ -387,9 +388,28 @@ pub(super) fn load_page(
     let toc_config = toc_for(page_toc.as_ref(), &ancestors, path, &text)?;
     let page_footnotes = raw
         .footnotes
-        .map(|value| parse_footnotes(value, path, &text, "footnotes"))
+        .map(|value| parse_content_selection(value, path, &text, "footnotes", "footnotes"))
         .transpose()?;
-    let footnotes_config = footnotes_for(page_footnotes.as_ref(), &ancestors, path, &text)?;
+    let footnotes_config = content_selection_for(
+        page_footnotes.as_ref(),
+        &ancestors,
+        path,
+        &text,
+        "footnotes",
+        |descriptor| descriptor.footnotes.as_ref(),
+    )?;
+    let page_equations = raw
+        .equations
+        .map(|value| parse_content_selection(value, path, &text, "equations", "equations"))
+        .transpose()?;
+    let equations_config = content_selection_for(
+        page_equations.as_ref(),
+        &ancestors,
+        path,
+        &text,
+        "equations",
+        |descriptor| descriptor.equations.as_ref(),
+    )?;
     if let Some(toc) = &toc_config
         && template.is_none()
     {
@@ -727,6 +747,58 @@ pub(super) fn load_page(
     } else {
         None
     };
+    let equation_input = if let Some(config) = equations_config {
+        let settings = config.settings;
+        if template.is_none() {
+            return Err(invalid(
+                config.path,
+                config.source,
+                settings.span,
+                "equations require a page template",
+            ));
+        }
+        let Some(source) = markdown_sources
+            .get(&settings.content)
+            .filter(|_| content.get(&settings.content).is_some_and(Value::is_string))
+        else {
+            return Err(invalid(
+                config.path,
+                config.source,
+                settings.content_span,
+                format!(
+                    "equations.content {:?} must name a declared unsegmented Markdown file on page {id:?}",
+                    settings.content
+                ),
+            ));
+        };
+        let mode = markdown_modes
+            .get(&settings.content)
+            .copied()
+            .unwrap_or(context.markdown.math());
+        if !matches!(
+            mode,
+            crate::config::MathMode::Katex | crate::config::MathMode::Mathml
+        ) {
+            return Err(invalid(
+                config.path,
+                config.source,
+                settings.content_span,
+                format!(
+                    "equations require katex or mathml mode; input {:?} uses {:?}",
+                    settings.content,
+                    mode.as_str()
+                ),
+            ));
+        }
+        Some((
+            settings,
+            source,
+            source.text(&content[&settings.content]),
+            mode,
+        ))
+    } else {
+        None
+    };
     let footnote_input = if let Some(config) = footnotes_config {
         let settings = config.settings;
         let Some(markdown) = markdown_sources
@@ -778,6 +850,44 @@ pub(super) fn load_page(
         // A table-of-contents-only component error retains its later diagnostic order.
         component_plans.insert(settings.content.clone(), plan);
     }
+
+    if let Some((settings, source, authored, _)) = &equation_input
+        && !component_plans.contains_key(&settings.content)
+        && authored.contains(":::component[")
+        && let Some(plan) =
+            crate::markdown::ComponentPlan::parse_for_planning(authored).map_err(|error| {
+                Error::Markdown(Box::new(crate::markdown::source_error(
+                    &source.display_path,
+                    authored,
+                    error,
+                )))
+            })?
+    {
+        component_plans.insert(settings.content.clone(), plan);
+    }
+    let equations = equation_input
+        .map(|(settings, source, authored, mode)| {
+            let config = context.markdown.with_math(mode);
+            let component = component_plans.get(&settings.content);
+            let input = component.map_or(authored, |plan| plan.normalized());
+            crate::markdown::equation::EquationPlan::resolve(
+                settings.content.clone(),
+                &source.display_path,
+                input,
+                authored,
+                &config,
+                component.map_or(&[], |plan| plan.calls()),
+            )
+            .map_err(|error| match error {
+                crate::markdown::equation::EquationPlanError::Equation(error) => {
+                    Error::Equations(error)
+                }
+                crate::markdown::equation::EquationPlanError::Markdown(error) => {
+                    Error::Markdown(error)
+                }
+            })
+        })
+        .transpose()?;
 
     let mut shared_footnotes = None;
     let toc = toc_input.map(|(settings, markdown)| {
@@ -961,6 +1071,7 @@ pub(super) fn load_page(
         toc,
         footnotes,
         citations,
+        equations,
         draft,
         metadata,
         translationid,

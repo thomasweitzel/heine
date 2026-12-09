@@ -126,11 +126,24 @@ impl Page {
                 .as_ref()
                 .filter(|toc| toc.content() == name)
                 .map(TocPlan::anchors);
-            let mut citation_collector = self
+            let equation_plan = self
+                .equations
+                .as_ref()
+                .filter(|plan| plan.content() == name);
+            let needs_heading_texts = equation_plan.is_some() && fragments.is_some();
+            let mut citation_collector = if self
                 .citations
                 .as_ref()
-                .filter(|plan| plan.content == *name)
-                .map(|_| crate::markdown::citation::Collector::with_headings(fragments.is_some()));
+                .is_some_and(|plan| plan.content == *name)
+            {
+                Some(crate::markdown::citation::Collector::with_headings(
+                    fragments.is_some(),
+                ))
+            } else if needs_heading_texts {
+                Some(crate::markdown::citation::Collector::headings_only())
+            } else {
+                None
+            };
             let analysis_inputs = SourceAnalysisInputs {
                 display_path: &source.display_path,
                 input,
@@ -142,6 +155,7 @@ impl Page {
                 collect_search_sections,
                 renderer_sources: &self.renderer_sources,
                 citations: citation_collector.as_mut(),
+                equations: equation_plan,
                 scan_renderer_requests: !segmented,
             };
             let analysis = if segmented {
@@ -154,17 +168,22 @@ impl Page {
             }
             .map_err(|error| error.with_math_context(self.source.name(), name, mode))?;
             if let Some(collector) = citation_collector {
-                if let Some(problem) = collector.problems.into_iter().next() {
+                if self
+                    .citations
+                    .as_ref()
+                    .is_some_and(|plan| plan.content == *name)
+                    && let Some(problem) = collector.problems.first()
+                {
                     return Err(Box::new(crate::markdown::source_error(
                         &source.display_path,
                         authored,
                         crate::markdown::RenderError::Citation {
                             message: problem.message.to_owned(),
-                            span: problem.span,
+                            span: problem.span.clone(),
                         },
                     )));
                 }
-                if let Some(plan) = self.citations.as_mut() {
+                if let Some(plan) = self.citations.as_mut().filter(|plan| plan.content == *name) {
                     for group in &collector.groups {
                         for span in &group.keys {
                             let key = &input[span.clone()];
@@ -213,6 +232,20 @@ impl Page {
                     if let Some(toc) = self.toc.as_mut().filter(|toc| toc.content() == name) {
                         toc.update_heading_texts(&plan.heading_texts(&collector.headings));
                     }
+                } else if needs_heading_texts
+                    && let Some(toc) = self.toc.as_mut().filter(|toc| toc.content() == name)
+                {
+                    let headings = collector
+                        .headings
+                        .iter()
+                        .map(|parts| {
+                            parts
+                                .iter()
+                                .map(|(_, text)| text.as_str())
+                                .collect::<String>()
+                        })
+                        .collect::<Vec<_>>();
+                    toc.update_heading_texts(&headings);
                 }
             }
             if !analysis.renderer_requests.is_empty() && !renderer.allows_external_renderers() {
@@ -265,7 +298,11 @@ impl Page {
                     .footnotes
                     .as_ref()
                     .is_some_and(|plan| plan.content() == name)
-                || component_plan.is_some();
+                || component_plan.is_some()
+                || self
+                    .equations
+                    .as_ref()
+                    .is_some_and(|plan| plan.content() == name);
             let renderer_source = analysis
                 .renderer_requests
                 .iter()
@@ -502,6 +539,19 @@ impl Page {
                         crate::markdown::RenderError::RendererOffsets { span },
                     ))
                 })?;
+                if let Some(plan) = self
+                    .equations
+                    .as_mut()
+                    .filter(|plan| plan.content() == name)
+                {
+                    plan.rebase(&offsets).map_err(|span| {
+                        Box::new(crate::markdown::source_error(
+                            &source.display_path,
+                            authored,
+                            crate::markdown::RenderError::RendererOffsets { span },
+                        ))
+                    })?;
+                }
                 if let Some(plan) = self.citations.as_mut().filter(|plan| plan.content == *name) {
                     plan.rebase(&offsets).map_err(|span| {
                         Box::new(crate::markdown::source_error(

@@ -65,7 +65,8 @@ time therefore use the same page-wide rules as surrounding prose. A footnote
 definition itself must stay outside the component body.
 
 Render a source containing a block component with `markdown(content="…")`.
-The `markdown` filter cannot apply the page's component plan.
+Place the result intact once in the page. The `markdown` filter cannot apply
+the page's component plan.
 
 ## When not to use one
 

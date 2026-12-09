@@ -958,6 +958,26 @@ a:focus-visible {
     padding: 0;
 }
 
+.prose .heine-equation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--spacing-m);
+}
+
+.prose .heine-equation-math {
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.prose .heine-equation-math > .katex > math[display="block"] {
+    margin-block: 1em;
+}
+
+.prose .heine-equation-number {
+    white-space: nowrap;
+}
+
 .prose .katex > math {
     font-family: "STIX Two Math", math;
 }

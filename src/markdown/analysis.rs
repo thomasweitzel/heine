@@ -143,6 +143,7 @@ pub(crate) fn analyze(
         (fragments, collect_search_sections),
         None,
         None,
+        None,
     )
     .expect("analysis without checked relationships cannot fail")
 }
@@ -153,7 +154,15 @@ pub(crate) fn observe_citations(
     config: &MarkdownConfig,
     citations: &mut super::citation::Collector,
 ) -> Result<MarkdownAnalysis, RenderError> {
-    analyze_inner(input, config, None, (None, false), None, Some(citations))
+    analyze_inner(
+        input,
+        config,
+        None,
+        (None, false),
+        None,
+        Some(citations),
+        None,
+    )
 }
 
 /// Derives source facts and validates checked Markdown transformations in one
@@ -165,6 +174,7 @@ pub(super) struct ValidationInputs<'a> {
     pub(super) pages: &'a PageLinks,
     pub(super) renderer_sources: &'a std::collections::BTreeMap<String, crate::renderer::Source>,
     pub(super) citations: Option<&'a mut super::citation::Collector>,
+    pub(super) equations: Option<&'a super::equation::EquationPlan>,
     pub(super) scan_renderer_requests: bool,
 }
 
@@ -200,6 +210,7 @@ pub(super) fn analyze_and_validate(
             },
         }),
         validation.citations,
+        validation.equations,
     )
 }
 
@@ -218,6 +229,7 @@ fn analyze_inner(
     search: (Option<&[String]>, bool),
     validation: Option<Validation<'_>>,
     mut citations: Option<&mut super::citation::Collector>,
+    equations: Option<&super::equation::EquationPlan>,
 ) -> Result<MarkdownAnalysis, RenderError> {
     let (fragments, collect_search_sections) = search;
     let renderer_requests = if validation.is_none_or(|validation| validation.scan_renderer_requests)
@@ -248,6 +260,7 @@ fn analyze_inner(
     let mut events = Parser::new_ext(input, options(config)).into_offset_iter();
     let mut request_index = 0;
     let mut math_present = false;
+    let mut equation_reference: Option<(usize, bool)> = None;
 
     while let Some((event, span)) = events.next() {
         while request_index < renderer_requests.len()
@@ -259,6 +272,36 @@ fn analyze_inner(
             let request = request.span();
             span.start >= request.start && span.end <= request.end
         });
+        if !inside_request && let Some(plan) = equations {
+            match &event {
+                Event::Start(Tag::Link { dest_url, .. }) => {
+                    equation_reference = dest_url
+                        .strip_prefix("eq:")
+                        .and_then(|label| plan.number(label))
+                        .map(|number| (number, true));
+                }
+                Event::End(TagEnd::Link) => {
+                    if let Some((number, true)) = equation_reference.take() {
+                        let number = format!("({number})");
+                        text.push(&number);
+                        if collect_search_sections {
+                            section.text.push_str(&number);
+                        }
+                        if let Some(collector) = &mut citations {
+                            collector.observe(input, &Event::Text(number.into()), &span);
+                        }
+                    }
+                }
+                _ => {
+                    if let Some((_, empty)) = &mut equation_reference {
+                        *empty = false;
+                    }
+                }
+            }
+            if matches!(event, Event::Text(_)) && plan.is_label_text(&span) {
+                continue;
+            }
+        }
         let is_math = matches!(event, Event::InlineMath(_) | Event::DisplayMath(_));
         if is_math && !inside_request {
             math_present = true;

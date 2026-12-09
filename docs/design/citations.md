@@ -50,9 +50,9 @@ opening bracket writes a literal example in prose; an unclosed bracket remains
 literal. Ambiguity with a resolved shortcut reference is diagnosed. BibTeX
 aliases select the canonical work. Prefixes and suffixes are not supported.
 
-The template renders the selected source once and places `bibliography()` once.
-Heine verifies that the complete bibliography survives template rendering; a
-call count alone cannot detect a discarded or duplicated result. Citations link
+The template places the selected source and `bibliography()` intact once.
+Heine checks both results after template rendering; a call count alone cannot
+detect a discarded or duplicated result. Citations link
 to the bibliography section. The reference list contains cited works and its
 heading belongs to the template. The separate [publication catalog](publication-catalog.md)
 exposes bibliography facts for lists that can include uncited works.

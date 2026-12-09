@@ -661,7 +661,8 @@ lists all allowed modes and highlighting settings.
 
 A page can override the math mode for each declared Markdown input and use
 source facts to decide which resources to link. See the [math guide](math.md)
-for the configuration and template examples.
+for the configuration and template examples. It also shows how to number and
+reference display equations within one input.
 
 Ordinary Markdown tables work with the `tables` extension alone. To opt into
 responsive, keyboard-scrollable table regions, add this setting and its label

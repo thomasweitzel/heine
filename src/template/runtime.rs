@@ -30,6 +30,7 @@ pub(super) struct MarkdownContent<'a> {
     pub(super) footnotes: Option<&'a crate::site::FootnotesView>,
     pub(super) has_components: bool,
     pub(super) citations: Option<&'a crate::site::CitationView>,
+    pub(super) equations: Option<&'a crate::markdown::equation::EquationPlan>,
 }
 
 /// The only bridge from Tera's dynamic render state back to validated Heine
@@ -54,6 +55,7 @@ pub(super) struct TemplateRuntime {
     table_scroll_message: Option<String>,
     editorial_time_zone: Option<crate::config::EditorialTimeZone>,
     source_aware_renders: Arc<Mutex<Vec<SourceAwareRender>>>,
+    source_aware_outputs: Arc<Mutex<BTreeMap<String, PreservedOutput>>>,
     prepared_markdown: Arc<Mutex<BTreeMap<String, String>>>,
     bibliography: Arc<Mutex<Option<BibliographyRender>>>,
     publication_error: Arc<Mutex<Option<crate::site::PublicationMappingError>>>,
@@ -61,9 +63,55 @@ pub(super) struct TemplateRuntime {
 
 #[derive(Debug)]
 struct BibliographyRender {
+    output: PreservedOutput,
+    calls: usize,
+}
+
+#[derive(Debug)]
+struct PreservedOutput {
     html: String,
     marker: String,
-    calls: usize,
+}
+
+impl PreservedOutput {
+    fn new(kind: &str, name: &str, html: String) -> Self {
+        use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+        use sha2::{Digest, Sha256};
+        let mut digest = Sha256::new();
+        digest.update(name.as_bytes());
+        digest.update([0]);
+        digest.update(html.as_bytes());
+        let mut marker = format!(
+            "<!--heine-{kind}-{}-->",
+            URL_SAFE_NO_PAD.encode(digest.finalize())
+        );
+        while html.contains(&marker) {
+            marker.insert(marker.len() - 3, 'x');
+        }
+        Self { html, marker }
+    }
+
+    fn wrapped(&self) -> String {
+        format!("{}{}{}", self.marker, self.html, self.marker)
+    }
+
+    fn marker_positions(&self, rendered: &str) -> Option<(usize, usize)> {
+        let mut markers = rendered.match_indices(&self.marker);
+        let first = markers.next()?.0;
+        let second = markers.next()?.0;
+        (markers.next().is_none()
+            && rendered.get(first + self.marker.len()..second) == Some(self.html.as_str()))
+        .then_some((first, second))
+    }
+
+    fn remove_from(&self, rendered: &mut String) -> bool {
+        let Some((first, second)) = self.marker_positions(rendered) else {
+            return false;
+        };
+        rendered.replace_range(second..second + self.marker.len(), "");
+        rendered.replace_range(first..first + self.marker.len(), "");
+        true
+    }
 }
 
 #[derive(Debug)]
@@ -79,6 +127,7 @@ pub(super) enum SourceAwareRenderKind {
     MarginFootnotes,
     MarkdownComponents,
     Citations,
+    Equations,
 }
 
 impl SourceAwareRenderKind {
@@ -88,6 +137,7 @@ impl SourceAwareRenderKind {
             Self::MarginFootnotes => "margin-footnote",
             Self::MarkdownComponents => "block-component",
             Self::Citations => "citation",
+            Self::Equations => "equation",
         }
     }
 }
@@ -146,6 +196,7 @@ impl From<TemplateResources> for TemplateRuntime {
             table_scroll_message: resources.table_scroll_message,
             editorial_time_zone: resources.editorial_time_zone,
             source_aware_renders: Arc::new(Mutex::new(Vec::new())),
+            source_aware_outputs: Arc::new(Mutex::new(BTreeMap::new())),
             prepared_markdown: Arc::new(Mutex::new(BTreeMap::new())),
             bibliography: Arc::new(Mutex::new(None)),
             publication_error: Arc::new(Mutex::new(None)),
@@ -178,23 +229,13 @@ impl TemplateRuntime {
         &self,
         citations: Option<&crate::site::CitationView>,
     ) -> Result<(), String> {
-        use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-        use sha2::{Digest, Sha256};
         let mut current = self
             .bibliography
             .lock()
             .map_err(|_| "bibliography state is unavailable".to_owned())?;
-        *current = citations.map(|value| {
-            let digest = Sha256::digest(value.bibliography.as_bytes());
-            let marker = format!(
-                "<!--heine-bibliography-{}-->",
-                URL_SAFE_NO_PAD.encode(digest)
-            );
-            BibliographyRender {
-                html: value.bibliography.clone(),
-                marker,
-                calls: 0,
-            }
+        *current = citations.map(|value| BibliographyRender {
+            output: PreservedOutput::new("bibliography", "", value.bibliography.clone()),
+            calls: 0,
         });
         Ok(())
     }
@@ -208,7 +249,7 @@ impl TemplateRuntime {
             tera::Error::message("bibliography() requires citations on this page")
         })?;
         value.calls += 1;
-        Ok(format!("{}{}{}", value.marker, value.html, value.marker))
+        Ok(value.output.wrapped())
     }
 
     pub(super) fn finish_bibliography(&self, mut rendered: String) -> Result<String, String> {
@@ -222,19 +263,8 @@ impl TemplateRuntime {
         if value.calls != 1 {
             return Err("bibliography() must be called exactly once".into());
         }
-        let mut markers = rendered.match_indices(&value.marker);
-        let first = markers.next().map(|(index, _)| index);
-        let second = markers.next().map(|(index, _)| index);
-        if markers.next().is_some()
-            || first.zip(second).is_none_or(|(first, second)| {
-                rendered.get(first + value.marker.len()..second) != Some(value.html.as_str())
-            })
-        {
+        if !value.output.remove_from(&mut rendered) {
             return Err("bibliography output must appear intact exactly once".into());
-        }
-        if let (Some(first), Some(second)) = (first, second) {
-            rendered.replace_range(second..second + value.marker.len(), "");
-            rendered.replace_range(first..first + value.marker.len(), "");
         }
         Ok(rendered)
     }
@@ -552,6 +582,7 @@ impl TemplateRuntime {
             toc,
             footnotes,
             has_components: components.is_some(),
+            equations: page.equations().filter(|plan| plan.content() == name),
             citations: page
                 .citations()
                 .filter(|citations| citations.content == name),
@@ -586,7 +617,15 @@ impl TemplateRuntime {
             .citations()
             .and_then(|citation| page.content_markdown(&citation.content))
             .is_some_and(|(content, _, _)| content == input);
-        Ok(selected_toc || selected_footnotes || selected_component || selected_citations)
+        let selected_equations = page
+            .equations()
+            .and_then(|plan| page.content_markdown(plan.content()))
+            .is_some_and(|(content, _, _)| content == input);
+        Ok(selected_toc
+            || selected_footnotes
+            || selected_component
+            || selected_citations
+            || selected_equations)
     }
 
     pub(super) fn contains_renderer_marker(&self, input: &str) -> bool {
@@ -625,7 +664,12 @@ impl TemplateRuntime {
         footnotes: Option<&crate::site::FootnotesView>,
         components: impl IntoIterator<Item = String>,
         citations: Option<&crate::site::CitationView>,
+        equations: Option<&crate::markdown::equation::EquationPlan>,
     ) -> Result<(), String> {
+        self.source_aware_outputs
+            .lock()
+            .map_err(|_| "Heine source-aware Markdown output is unavailable".to_owned())?
+            .clear();
         let mut current = self
             .source_aware_renders
             .lock()
@@ -649,6 +693,13 @@ impl TemplateRuntime {
             current.push(SourceAwareRender {
                 kind: SourceAwareRenderKind::Citations,
                 content: citations.content.clone(),
+                calls: 0,
+            });
+        }
+        if let Some(equations) = equations {
+            current.push(SourceAwareRender {
+                kind: SourceAwareRenderKind::Equations,
+                content: equations.content().to_owned(),
                 calls: 0,
             });
         }
@@ -679,6 +730,29 @@ impl TemplateRuntime {
         Ok(())
     }
 
+    pub(super) fn preserve_source_aware_output(
+        &self,
+        content: &str,
+        html: String,
+    ) -> tera::TeraResult<String> {
+        let output = PreservedOutput::new("markdown", content, html);
+        let wrapped = output.wrapped();
+        self.source_aware_outputs
+            .lock()
+            .map_err(|_| tera::Error::message("Heine source-aware Markdown output is unavailable"))?
+            .insert(content.to_owned(), output);
+        Ok(wrapped)
+    }
+
+    pub(super) fn finish_source_aware_outputs(&self, rendered: String) -> Result<String, String> {
+        let mut outputs = self
+            .source_aware_outputs
+            .lock()
+            .map_err(|_| "Heine source-aware Markdown output is unavailable".to_owned())?;
+        let outputs = std::mem::take(&mut *outputs);
+        finish_preserved_markdown(outputs, rendered)
+    }
+
     pub(super) fn finish_source_aware_renders(&self) -> Result<Vec<SourceAwareRender>, String> {
         self.source_aware_renders
             .lock()
@@ -693,5 +767,104 @@ impl TemplateRuntime {
             .ok_or_else(|| {
                 tera::Error::message(format!("Heine internal render context has no {field}"))
             })
+    }
+}
+
+fn finish_preserved_markdown(
+    outputs: BTreeMap<String, PreservedOutput>,
+    rendered: String,
+) -> Result<String, String> {
+    if outputs.is_empty() {
+        return Ok(rendered);
+    }
+    let by_marker: BTreeMap<_, _> = outputs
+        .iter()
+        .map(|(name, output)| (output.marker.as_str(), name.as_str()))
+        .collect();
+    let max_marker_len = by_marker
+        .keys()
+        .map(|marker| marker.len())
+        .max()
+        .unwrap_or(0);
+    let mut positions: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    let mut remaining = rendered.as_str();
+    let mut offset = 0;
+    const PREFIX: &str = "<!--heine-markdown-";
+    while let Some(start) = remaining.find(PREFIX) {
+        let candidate = &remaining[start..];
+        let limit = candidate.floor_char_boundary(candidate.len().min(max_marker_len));
+        if let Some(end) = candidate[..limit].find("-->") {
+            let marker = &candidate[..end + 3];
+            if let Some(name) = by_marker.get(marker) {
+                positions.entry(name).or_default().push(offset + start);
+            }
+        }
+        let consumed = start + PREFIX.len();
+        remaining = &remaining[consumed..];
+        offset += consumed;
+    }
+    let mut markers = Vec::with_capacity(outputs.len() * 2);
+    for (name, output) in &outputs {
+        let Some([first, second]) = positions.get(name.as_str()).map(Vec::as_slice) else {
+            return Err(format!(
+                "Markdown source {name:?} output must appear intact exactly once"
+            ));
+        };
+        if rendered.get(first + output.marker.len()..*second) != Some(output.html.as_str()) {
+            return Err(format!(
+                "Markdown source {name:?} output must appear intact exactly once"
+            ));
+        }
+        markers.push((*first, output.marker.len()));
+        markers.push((*second, output.marker.len()));
+    }
+    markers.sort_unstable_by_key(|(position, _)| *position);
+    let mut clean = String::with_capacity(rendered.len());
+    let mut previous = 0;
+    for (position, len) in markers {
+        clean.push_str(&rendered[previous..position]);
+        previous = position + len;
+    }
+    clean.push_str(&rendered[previous..]);
+    Ok(clean)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PreservedOutput, finish_preserved_markdown};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn nested_preserved_markdown_is_checked_before_markers_are_removed() {
+        let inner = PreservedOutput::new("markdown", "inner", "<p>Inner</p>".into());
+        let outer = PreservedOutput::new(
+            "markdown",
+            "outer",
+            format!("<aside>{}</aside>", inner.wrapped()),
+        );
+        let rendered = outer.wrapped();
+        let outputs = BTreeMap::from([("inner".into(), inner), ("outer".into(), outer)]);
+        assert_eq!(
+            finish_preserved_markdown(outputs, rendered).unwrap(),
+            "<aside><p>Inner</p></aside>"
+        );
+    }
+
+    #[test]
+    fn preserved_output_requires_one_unchanged_occurrence() {
+        for html in ["", "<p>Text</p>"] {
+            let output = PreservedOutput::new("markdown", "main", html.to_owned());
+            let wrapped = output.wrapped();
+            let mut page = format!("<article>{wrapped}</article>");
+            assert!(output.remove_from(&mut page));
+            assert_eq!(page, format!("<article>{html}</article>"));
+            for mut invalid in [
+                String::new(),
+                format!("{wrapped}{wrapped}"),
+                wrapped.to_uppercase(),
+            ] {
+                assert!(!output.remove_from(&mut invalid));
+            }
+        }
     }
 }

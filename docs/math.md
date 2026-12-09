@@ -67,7 +67,9 @@ pass its declared input's effective mode and macro definitions:
 
 The filter cannot recover a source identity from the text, including when that
 text comes from another page. Source-aware features retain their existing
-requirement to use `markdown(content="…")`.
+requirement to use `markdown(content="…")`. The filter also rejects text
+identical to a selected input on the current page. If another declared input
+has identical text, render it by name with `markdown(content="other")`.
 
 Heine checks declared Markdown before rendering templates, using the input's
 effective mode. A filter argument changes only that rendering call. For
@@ -84,6 +86,95 @@ For example, to render another page's declared input with its math settings:
 
 A quick build may leave a page that reads another page's facts unchanged after
 those facts change. Use a full build when cross-page content or facts change.
+
+## Number and reference equations
+
+A page can number labeled display equations in one declared, unsegmented
+Markdown input. Select that input in its `.page` file:
+
+```toml
+[content]
+main = "article.md"
+
+[equations]
+content = "main"
+```
+
+Place an [equation label](glossary.md#equation-label) on the same line as the
+closing `$$` of a standalone display equation, then link to it from the same
+input:
+
+```markdown
+The sum in [](eq:sum) has a closed form.
+
+$$
+\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}
+$$ {#eq-sum}
+```
+
+A label-shaped string on the following line is ordinary Markdown text.
+
+Heine numbers labeled equations in source order. The empty link displays the
+number in parentheses; `[the sum](eq:sum)` keeps its link text. References can
+precede their targets. A label starts with an ASCII letter and continues with
+ASCII letters, digits, underscores, or hyphens. Labels are case-sensitive and
+must be unique within the selected input. Missing and duplicate labels stop the
+build and identify the Markdown source.
+
+Heine supplies the text for an empty reference during rendering. Other Markdown
+renderers may leave that link empty; use descriptive link text when the source
+also needs to be readable in those renderers. Equation references use `eq:`
+links. When citations are enabled, `[@eq-sum]` refers to a bibliography key;
+it never resolves an equation label.
+
+The input must use `katex` or `mathml` and the page must have a template. Render
+the input with `markdown(content="main")` and place its complete result on the
+page exactly once. A directory can select the default input with
+`[pages.equations]` and `content = "main"`. A nearer directory or page can
+replace that selection; `equations = false` suppresses an inherited selection.
+
+A labeled equation must be a top-level Markdown block. Equations inside lists,
+quotes, footnotes, and block components cannot carry labels. References may
+occur elsewhere in the selected input. Without an equation selection, `eq:`
+links retain their ordinary Markdown behavior.
+
+Use an unnumbered TeX expression in a labeled block, for example `aligned`
+for multiple lines. A TeX `\tag` or a numbered environment can add another
+number; Heine does not check for this conflict. Unlabeled equations retain
+their ordinary TeX rendering.
+
+Heine outputs a `.heine-equation` container with the target ID
+`__heine-equation-<label>`. Its `.heine-equation-math` child holds the formula,
+and `.heine-equation-number` holds the number. The number is readable without
+CSS. A site can style the container and make the math child scroll when it is
+too wide. Templates and trusted raw HTML must avoid IDs with the reserved ID
+prefix. References and numbering are local to the selected input.
+
+For example, the starter kit places the number at the inline end. To move it
+to the inline start and align it with the top of the equation row, override
+its grid rules:
+
+```css
+.prose .heine-equation {
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+.prose .heine-equation-number {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+}
+
+.prose .heine-equation-math {
+    grid-column: 2;
+    grid-row: 1;
+}
+```
+
+Use `align-self: center` or `end` to align the number with the middle or
+bottom of the row. The formula's margins contribute to the row height. The
+inline start follows the page's text direction. These rules change visual
+placement; the document order remains formula first, number second.
 
 ## Share macro definitions
 
