@@ -229,10 +229,12 @@ reading time](markdown-facts.md) for its inclusion rules and limitations.
 including events in headings, lists, quotations, links, tables, footnotes,
 and image alternatives. It is not a TeX-validity result. In `tex` mode,
 recognized expressions are preserved without TeX validation. In `katex` and
-`mathml` modes, invalid TeX fails the build. An unclosed delimiter that the
-parser treats as text does not count as math. Code and renderer directive
-bodies are not Markdown math. An image alternative keeps recognized TeX and
-its delimiters as plain text; it cannot contain rendered math markup.
+`mathml` modes, errors returned by the renderer fail the build. See the
+[math guide](math.md#share-macro-definitions) for a macro-expansion limitation.
+An unclosed delimiter that the parser treats as text does not count as math.
+Code and renderer directive bodies are not Markdown math. An image alternative
+keeps recognized TeX and its delimiters as plain text; it cannot contain rendered
+math markup.
 
 | Field                                    | Type             | Default | Constraints                                                                  | Effect                                      |
 |------------------------------------------|------------------|---------|------------------------------------------------------------------------------|---------------------------------------------|
@@ -540,8 +542,10 @@ may supply a math font. Renderer and browser limitations can change or omit
 notation in MathML output; see the [math guide](math.md) for examples. Both
 modes use the same TeX parser. The commands
 `\href`, `\url`, `\includegraphics`, `\htmlClass`,
-`\htmlId`, `\htmlStyle`, and `\htmlData` are unavailable and produce a build
-diagnostic. Macro definitions do not persist between expressions, and each
+`\htmlId`, `\htmlStyle`, and `\htmlData` have no built-in implementation in
+Heine and produce a build diagnostic unless a user-defined macro supplies the
+name. Such a definition does not restore the built-in command. Macro definitions
+do not persist between expressions, and each
 expression permits at most 100 macro expansions. The renderer limits active
 nesting during parsing, tree building, and markup serialization; exceeding a
 limit produces a diagnostic. The `\reflectbox` and `\mathreflectbox` commands

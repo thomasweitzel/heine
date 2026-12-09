@@ -32,16 +32,15 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
-### Fixed
-
-- **Math diagnostics.** Invalid TeX reports suggest checking macros used by
-  the expression as well as the expression itself.
+## [0.15.0] - 2026-12-09
 
 ### Added
 
 - **Shared math macros.** Define reusable TeX macros in `math/` files and
   refine them for directories, pages, and individual Markdown inputs. Templates
   can inspect each input's definitions and pass them to the Markdown filter.
+  The [math guide](docs/math.md#share-macro-definitions) describes renderer
+  limitations that can affect macro expansion.
 
 ### Changed
 

@@ -193,10 +193,6 @@ both resources, emits a native `picture`, and uses the light source as its
 fallback. Read the [generated-picture design](design/renderer-pictures.md) for
 the complete contract.
 
-For complete local Typst SVG and KaTeX HTML walkthroughs, including
-installation, profiles, stylesheets, accessibility, and test commands, see
-[reproducible renderer examples](renderer-examples.md).
-
 ## Build and development behavior
 
 The first permitted build runs each selected renderer. Later builds reuse a

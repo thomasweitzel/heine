@@ -97,8 +97,6 @@ pub(super) fn register(
                 .with_locale(locale.clone());
             let page_links = markdown_content_runtime.pages().with_locale(locale);
             let content = markdown_content_runtime.markdown_content(state, name)?;
-            let renderer = markdown_renderer.with_math(content.math);
-            let renderer = renderer.with_math_macros(content.math_macros);
             if let Some(prepared) = markdown_content_runtime.prepared_markdown(name)? {
                 if content.toc.is_some()
                     || content.footnotes.is_some()
@@ -109,6 +107,8 @@ pub(super) fn register(
                 }
                 return Ok(tera::Value::safe_string(&prepared));
             }
+            let renderer = markdown_renderer.with_math(content.math);
+            let renderer = renderer.with_math_macros(content.math_macros);
             let table_scroll_label = markdown_content_runtime.table_scroll_label(state)?;
             if content.toc.is_some()
                 || content.footnotes.is_some()

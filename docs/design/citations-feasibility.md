@@ -125,9 +125,9 @@ distinguishes the authors by initials and Alice's two works by year suffix in
 both sequences. With the same serialized APA style, it also distinguishes the
 authors in the sampled works. Different formatting alone is not the concern:
 the important distinction is whether a citation identifies its work.
-Hayagriva's open [issue 470](https://github.com/typst/hayagriva/issues/470)
+Hayagriva's [issue 470](https://github.com/typst/hayagriva/issues/470)
 reports related name-disambiguation problems; their relationship to the
-sampled cases needs investigation. Its open [issue 507](https://github.com/typst/hayagriva/issues/507)
+sampled cases needs investigation. Its [issue 507](https://github.com/typst/hayagriva/issues/507)
 reports a separate limit involving ambiguous groups.
 
 ### Potential checks

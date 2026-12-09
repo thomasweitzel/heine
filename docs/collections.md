@@ -142,25 +142,10 @@ template, or with `template = false`, cannot be listed. Ordering diagnostics
 show the relevant membership, publication time, title, or weight value when one exists,
 and the configured ordering declaration.
 
-Collection membership extends page metadata. Heine discovers pages through the
-content tree.
-
 ## Template contract
 
-Use `collection()` to read a collection in the current locale:
-
-```tera
-{% set posts = collection(name="posts") %}
-<p>{{ posts.count }} posts</p>
-
-{% for id in posts.page_ids %}
-  {% set post = page(id=id) %}
-  <article>
-    <h2><a href="{{ post.url }}">{{ post.title }}</a></h2>
-    <p>{{ post.summary }}</p>
-  </article>
-{% endfor %}
-```
+Use `collection()` to read a collection in the current locale, as shown in
+the [quick start](#quick-start).
 
 Each collection view exposes:
 
@@ -241,9 +226,9 @@ without hidden fallback or invented translations.
 
 ## Pagination
 
-Pagination is the first way to create pages from a resolved collection, not an
-alternative collection mechanism. It attaches to an ordinary authored listing
-page, which supplies page-one metadata, template, and canonical route.
+Pagination creates listing pages from a resolved collection. It attaches to an
+ordinary authored listing page, which supplies page-one metadata, template,
+and canonical route.
 Later pagers are generated render tasks without authored page identities. The
 [pagination guide](pagination.md) documents its syntax, routes, template
 contract, navigation policy, diagnostics, and quick-build behavior.

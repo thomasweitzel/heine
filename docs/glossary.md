@@ -188,10 +188,11 @@ named locations. See [declared content](declared-content.md).
 
 ### Markdown fact
 
-A deterministic value derived from one declared Markdown input, currently its
-Unicode `word_count` and optional locale-policy `reading_time`. Facts appear in
-`page.markdown.<name>` without changing the renderable `page.content.<name>`
-value. See [word counts and reading time](markdown-facts.md).
+A value for one declared Markdown input, including its Unicode `word_count`,
+optional `reading_time`, effective math mode and macro definitions, and whether
+the input contains recognized math. Facts appear in `page.markdown.<name>`
+without changing the renderable `page.content.<name>` value. See [word counts
+and reading time](markdown-facts.md) and [mathematics in Markdown](math.md).
 
 ### Renderer profile
 
