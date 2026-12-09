@@ -234,11 +234,12 @@ created with `heine new` leaves math off and does not include these assets.
 ## Supported input and diagnostics
 
 Heine checks expressions and reports renderer errors at the source.
-The KaTeX commands `\href`, `\url`, `\includegraphics`, `\htmlClass`,
+The built-in KaTeX commands `\href`, `\url`, `\includegraphics`, `\htmlClass`,
 `\htmlId`, `\htmlStyle`, and `\htmlData` are unavailable. Use Markdown links
-and images outside a formula instead. Definitions in one expression do not
-affect another expression. Each expression is limited to 100 macro expansions;
-exceeding that limit produces a diagnostic.
+and images outside a formula instead. A user-defined macro may use one of these
+names, but it does not restore the built-in command. Definitions in one
+expression do not affect another expression. Each expression is limited to
+100 macro expansions; exceeding that limit produces a diagnostic.
 
 The renderer limits parsing and tree building to 32 active expression,
 function, or group calls. A command with arguments can use more than one call.

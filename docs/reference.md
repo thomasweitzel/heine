@@ -542,8 +542,10 @@ may supply a math font. Renderer and browser limitations can change or omit
 notation in MathML output; see the [math guide](math.md) for examples. Both
 modes use the same TeX parser. The commands
 `\href`, `\url`, `\includegraphics`, `\htmlClass`,
-`\htmlId`, `\htmlStyle`, and `\htmlData` are unavailable and produce a build
-diagnostic. Macro definitions do not persist between expressions, and each
+`\htmlId`, `\htmlStyle`, and `\htmlData` have no built-in implementation in
+Heine and produce a build diagnostic unless a user-defined macro supplies the
+name. Such a definition does not restore the built-in command. Macro definitions
+do not persist between expressions, and each
 expression permits at most 100 macro expansions. The renderer limits active
 nesting during parsing, tree building, and markup serialization; exceeding a
 limit produces a diagnostic. The `\reflectbox` and `\mathreflectbox` commands
