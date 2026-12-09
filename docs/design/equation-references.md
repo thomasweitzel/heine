@@ -89,8 +89,8 @@ Labeled equations must be ordinary top-level Markdown blocks. Lists, quotes,
 footnotes, and component bodies need separate investigation.
 
 Existing ordinary `eq:` links keep their Markdown behavior when the feature
-is not selected. A `[@eq-energy]` reference overlaps Heine's
-existing citation syntax and may also name a bibliography key.
+is not selected. With citations enabled, `[@eq-energy]` names a bibliography
+key and does not resolve an equation label.
 
 The Markdown parser emits the display expression and following label as
 separate events with source ranges inside a paragraph. The planner must inspect
