@@ -20,7 +20,8 @@ templates = [
   "taxonomy-term.tera",
 ]
 assets = [
-  "assets/css/styles.v2.css",
+  "assets/css/styles.v3.css",
+  "assets/css/mathmlfixes.css",
   "assets/katex/katex.css",
   "assets/katex/fonts/KaTeX_AMS-Regular.woff2",
   "assets/katex/fonts/KaTeX_Caligraphic-Bold.woff2",

@@ -321,6 +321,7 @@ pub(crate) struct Renderer {
     allow_external_renderers: bool,
     refresh_renderers: bool,
     renderer_runtime: crate::renderer::RendererRuntime,
+    math_renderer: Arc<math::MathRenderer>,
 }
 
 impl Renderer {
@@ -363,6 +364,7 @@ impl Renderer {
             allow_external_renderers,
             refresh_renderers,
             renderer_runtime,
+            math_renderer: Arc::default(),
         })
     }
 
@@ -434,6 +436,7 @@ pub(crate) enum RenderError {
         tex: String,
         message: String,
         span: Range<usize>,
+        origin: Option<crate::math_macros::Origin>,
     },
     #[error("could not resolve Markdown asset {id:?}: {message}")]
     Asset {
@@ -668,10 +671,26 @@ fn validate_event(
 ) -> Result<(), RenderError> {
     match event {
         Event::InlineMath(tex) if matches!(links.math, MathMode::Katex | MathMode::Mathml) => {
-            validate_math(tex, false, "inline", span, links.math_macros)?;
+            validate_math(
+                tex,
+                false,
+                "inline",
+                span,
+                links.math_macros,
+                links.math,
+                links.math_renderer,
+            )?;
         }
         Event::DisplayMath(tex) if matches!(links.math, MathMode::Katex | MathMode::Mathml) => {
-            validate_math(tex, true, "display", span, links.math_macros)?;
+            validate_math(
+                tex,
+                true,
+                "display",
+                span,
+                links.math_macros,
+                links.math,
+                links.math_renderer,
+            )?;
         }
         Event::Start(Tag::Link { dest_url, .. }) => {
             resolve_link_destination(dest_url, span, links.assets, links.pages)?;

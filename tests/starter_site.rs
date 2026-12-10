@@ -215,8 +215,12 @@ fn assert_site_shell_and_search(output: &Path) {
         "ordinary starter-site output must not contain its draft post"
     );
 
-    assert!(output.join("assets/css/styles.v2.css").is_file());
-    assert!(!output.join("assets/css/styles.v1.css").exists());
+    assert!(output.join("assets/css/styles.v3.css").is_file());
+    assert!(!output.join("assets/css/styles.v2.css").exists());
+    assert!(
+        index.contains("href=\"/my-project/assets/css/styles.v3.css\" integrity=\"sha384-"),
+        "{index}"
+    );
     assert!(output.join("assets/js/search.js").is_file());
     let search_script =
         fs::read_to_string(output.join("assets/js/search.js")).expect("search script");
@@ -338,7 +342,7 @@ fn assert_starter_pagination_contract(source: &Path) {
         assert!(components.contains(item), "{components}");
     }
 
-    let styles = fs::read_to_string(source.join("kits/starter/assets/css/styles.v2.css"))
+    let styles = fs::read_to_string(source.join("kits/starter/assets/css/styles.v3.css"))
         .expect("starter stylesheet");
     for selector in [
         ".pagination {",
@@ -826,7 +830,6 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
     struct MathInProse {
         div_depth: Cell<usize>,
         prose_depth: Cell<Option<usize>>,
-        katex_parent: Cell<bool>,
         found: Cell<bool>,
     }
 
@@ -858,22 +861,9 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
                     self.div_depth.set(depth.saturating_sub(1));
                 }
                 if tag.kind == TagKind::StartTag && name == "math" {
-                    self.found.set(
-                        self.found.get()
-                            || (self.prose_depth.get().is_some() && self.katex_parent.get()),
-                    );
+                    self.found
+                        .set(self.found.get() || self.prose_depth.get().is_some());
                 }
-                self.katex_parent.set(
-                    tag.kind == TagKind::StartTag
-                        && name == "span"
-                        && tag.attrs.iter().any(|attr| {
-                            &*attr.name.local == "class"
-                                && attr
-                                    .value
-                                    .split_ascii_whitespace()
-                                    .any(|class| class == "katex")
-                        }),
-                );
             }
             TokenSinkResult::Continue
         }
@@ -893,7 +883,7 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
     assert!(output.join("index.html").is_file());
     assert!(output.join("404.html").is_file());
     assert!(output.join("de/404.html").is_file());
-    assert!(output.join("assets/css/styles.v2.css").is_file());
+    assert!(output.join("assets/css/styles.v3.css").is_file());
     assert!(output.join("LICENSES/OFL-1.1.txt").is_file());
     for path in ["about/index.html", "de/about/index.html"] {
         let about = fs::read_to_string(output.join(path)).expect("reference-site About page");
@@ -928,16 +918,15 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
     queue.push_back(post.clone().into());
     let _ = tokenizer.feed(&queue);
     tokenizer.end();
-    assert!(
-        tokenizer.sink.found.get(),
-        "MathML must be inside a KaTeX wrapper in prose"
-    );
+    assert!(tokenizer.sink.found.get(), "MathML must be inside prose");
     assert!(!post.contains("katex-html"), "{post}");
     assert!(!post.contains("assets/katex/katex.css"), "{post}");
+    assert!(post.contains("assets/css/mathmlfixes.css"), "{post}");
+    assert!(output.join("assets/css/mathmlfixes.css").is_file());
     let stylesheet =
-        fs::read_to_string(output.join("assets/css/styles.v2.css")).expect("starter stylesheet");
+        fs::read_to_string(output.join("assets/css/styles.v3.css")).expect("starter stylesheet");
     assert!(
-        stylesheet.contains(".prose .katex > math {\n    font-family: \"STIX Two Math\", math;"),
+        stylesheet.contains(".prose math {\n    font-family: \"STIX Two Math\", math;"),
         "{stylesheet}"
     );
     assert!(

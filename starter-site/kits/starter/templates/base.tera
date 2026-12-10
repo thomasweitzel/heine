@@ -16,6 +16,10 @@
       {% set katex_css = asset(id="assets/katex/katex.css") %}
       <link rel="stylesheet" href="{{ katex_css.url }}"{% if katex_css.integrity %} integrity="{{ katex_css.integrity }}" crossorigin="anonymous"{% endif %}>
     {% endif %}
+    {% if page and page.markdown.main is defined and page.markdown.main.math.mode == "mathml" and page.markdown.main.math.present %}
+      {% set mathml_css = asset(id="assets/css/mathmlfixes.css") %}
+      <link rel="stylesheet" href="{{ mathml_css.url }}"{% if mathml_css.integrity %} integrity="{{ mathml_css.integrity }}" crossorigin="anonymous"{% endif %}>
+    {% endif %}
     {% set styles = asset(id="assets/css/styles.css") %}
     <link rel="stylesheet" type="text/css" href="{{ styles.url }}"{% if styles.integrity %} integrity="{{ styles.integrity }}" crossorigin="anonymous"{% endif %}>
     {% set posts_feed = feed(name="posts") %}

@@ -1,75 +1,19 @@
-//! Built-in TeX validation and KaTeX rendering.
+//! Built-in TeX validation and math rendering.
 
-use std::{collections::BTreeMap, ops::Range, sync::OnceLock};
+use std::ops::Range;
 
-use katex::{KatexContext, OutputFormat, Settings, types::ParseErrorKind};
+mod katex_engine;
+mod mathml;
 
 use super::RenderError;
-use crate::config::MathMode;
+use crate::{config::MathMode, math_macros::Definitions};
 
-const UNAVAILABLE_COMMANDS: &[&str] = &[
-    "\\href",
-    "\\url",
-    "\\includegraphics",
-    "\\htmlClass",
-    "\\htmlId",
-    "\\htmlStyle",
-    "\\htmlData",
-];
-
-// Bound macro expansion independently of the renderer's nesting limit.
+// Bound macro expansion independently of each renderer's nesting limit.
 const MAX_EXPANSIONS: usize = 100;
 
-fn settings(display: bool, macros: &BTreeMap<String, String>) -> Settings {
-    let settings = Settings::builder()
-        .display_mode(display)
-        .max_expand(MAX_EXPANSIONS)
-        .build();
-    if !macros.is_empty() {
-        let mut definitions = settings.macros.borrow_mut();
-        definitions.extend(macros.iter().map(|(name, body)| {
-            (
-                name.clone(),
-                katex::macros::MacroDefinition::String(body.clone()),
-            )
-        }));
-    }
-    settings
-}
-
-fn context() -> &'static KatexContext {
-    static CONTEXT: OnceLock<KatexContext> = OnceLock::new();
-    CONTEXT.get_or_init(|| {
-        let mut context = KatexContext::default();
-        // KaTeX otherwise substitutes rejected trust-sensitive commands with
-        // colored text while reporting success, potentially hiding math.
-        for command in UNAVAILABLE_COMMANDS {
-            context.functions.remove(*command);
-        }
-        context
-    })
-}
-
-fn report(
-    error: katex::ParseError,
-    tex: &str,
-    kind: &'static str,
-    span: Range<usize>,
-) -> RenderError {
-    let message = match &*error.kind {
-        ParseErrorKind::UndefinedControlSequence { name }
-            if UNAVAILABLE_COMMANDS.contains(&name.as_str()) =>
-        {
-            format!("{name} is not available in Heine math")
-        }
-        _ => error.to_string(),
-    };
-    RenderError::Math {
-        kind,
-        tex: tex.into(),
-        message,
-        span,
-    }
+#[derive(Default)]
+pub(super) struct MathRenderer {
+    mathml: mathml::Renderer,
 }
 
 pub(super) fn render_math(
@@ -78,15 +22,26 @@ pub(super) fn render_math(
     mode: MathMode,
     kind: &'static str,
     span: Range<usize>,
-    macros: &BTreeMap<String, String>,
+    macros: &Definitions,
+    math_renderer: &MathRenderer,
 ) -> Result<String, RenderError> {
-    // Fresh settings keep author-defined macros local to this expression.
-    let mut settings = settings(display, macros);
     if mode == MathMode::Mathml {
-        settings.output = OutputFormat::Mathml;
+        return math_renderer
+            .mathml
+            .render(tex, display, macros)
+            .map_err(|failure| RenderError::Math {
+                kind,
+                tex: tex.into(),
+                origin: failure
+                    .macro_name
+                    .as_deref()
+                    .and_then(|name| macros.origin(name))
+                    .cloned(),
+                message: failure.message,
+                span,
+            });
     }
-    katex::render_to_string(context(), tex, &settings)
-        .map_err(|error| report(error, tex, kind, span))
+    katex_engine::render(tex, display, kind, span, macros)
 }
 
 pub(super) fn validate_math(
@@ -94,16 +49,20 @@ pub(super) fn validate_math(
     display: bool,
     kind: &'static str,
     span: Range<usize>,
-    macros: &BTreeMap<String, String>,
+    macros: &Definitions,
+    mode: MathMode,
+    math_renderer: &MathRenderer,
 ) -> Result<(), RenderError> {
-    katex::parse(context(), tex, &settings(display, macros))
-        .map(|_| ())
-        .map_err(|error| report(error, tex, kind, span))
+    if mode == MathMode::Mathml {
+        return render_math(tex, display, mode, kind, span, macros, math_renderer).map(|_| ());
+    }
+    katex_engine::validate(tex, display, kind, span, macros)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
 
     fn validate_math(
         tex: &str,
@@ -111,7 +70,15 @@ mod tests {
         kind: &'static str,
         span: Range<usize>,
     ) -> Result<(), RenderError> {
-        super::validate_math(tex, display, kind, span, &BTreeMap::new())
+        super::validate_math(
+            tex,
+            display,
+            kind,
+            span,
+            &Definitions::new(),
+            MathMode::Katex,
+            &MathRenderer::default(),
+        )
     }
 
     fn render_math(
@@ -121,27 +88,53 @@ mod tests {
         kind: &'static str,
         span: Range<usize>,
     ) -> Result<String, RenderError> {
-        super::render_math(tex, display, mode, kind, span, &BTreeMap::new())
+        super::render_math(
+            tex,
+            display,
+            mode,
+            kind,
+            span,
+            &Definitions::new(),
+            &MathRenderer::default(),
+        )
     }
 
     #[test]
     fn configured_macros_are_available_without_leaking_state() {
-        let macros = BTreeMap::from([(r"\RR".into(), r"\mathbb{R}".into())]);
+        let macros: Definitions = BTreeMap::from([(r"\RR".into(), r"\mathbb{R}".into())]).into();
         for mode in [MathMode::Katex, MathMode::Mathml] {
-            super::validate_math(r"\RR", false, "inline", 0..3, &macros).expect("valid macro");
-            super::render_math(r"\RR", false, mode, "inline", 0..3, &macros)
-                .expect("renders macro");
+            super::validate_math(
+                r"\RR",
+                false,
+                "inline",
+                0..3,
+                &macros,
+                mode,
+                &MathRenderer::default(),
+            )
+            .expect("valid macro");
+            super::render_math(
+                r"\RR",
+                false,
+                mode,
+                "inline",
+                0..3,
+                &macros,
+                &MathRenderer::default(),
+            )
+            .expect("renders macro");
         }
         assert!(validate_math(r"\RR", false, "inline", 0..3).is_err());
     }
 
     #[test]
     fn configured_macros_support_arguments_nested_names_and_overrides() {
-        let macros = BTreeMap::from([
+        let macros: Definitions = BTreeMap::from([
             (r"\thing".into(), r"\text{#1}".into()),
             (r"\nested".into(), r"\thing{#1}".into()),
             (r"\href".into(), r"\text{#1}".into()),
-        ]);
+        ])
+        .into();
         for expression in [r"\nested{works}", r"\href{safe}"] {
             let html = super::render_math(
                 expression,
@@ -150,6 +143,7 @@ mod tests {
                 "inline",
                 0..expression.len(),
                 &macros,
+                &MathRenderer::default(),
             )
             .expect("macro renders");
             assert!(html.contains("katex-html"));
@@ -163,6 +157,7 @@ mod tests {
             "inline",
             0..expression.len(),
             &macros,
+            &MathRenderer::default(),
         )
         .expect("local override");
         let html = super::render_math(
@@ -172,24 +167,117 @@ mod tests {
             "inline",
             0..16,
             &macros,
+            &MathRenderer::default(),
         )
         .expect("configuration restored");
         assert!(html.contains("original"));
     }
 
     #[test]
+    fn mathml_expands_nested_macros_and_isolates_expression_state() {
+        let macros: Definitions = BTreeMap::from([
+            (r"\nested".into(), r"\thing{#1}".into()),
+            (r"\thing".into(), r"\text{#1}".into()),
+        ])
+        .into();
+        let renderer = MathRenderer::default();
+        let render = |tex: &str| {
+            super::render_math(
+                tex,
+                false,
+                MathMode::Mathml,
+                "inline",
+                0..tex.len(),
+                &macros,
+                &renderer,
+            )
+        };
+        let first = render(r"\nested{works}").expect("nested macro");
+        assert!(first.contains("works"));
+        assert_eq!(first, render(r"\nested{works}").expect("repeatable output"));
+        render(r"\gdef\temporary{x}\temporary").expect("local definition");
+        assert!(render(r"\temporary").is_err());
+    }
+
+    #[test]
+    fn mathml_reports_invalid_unused_macro_and_allows_text_links() {
+        let renderer = MathRenderer::default();
+        let macros: Definitions = BTreeMap::from([(r"\bad".into(), "x\\".into())]).into();
+        let error = super::render_math(
+            "x",
+            false,
+            MathMode::Mathml,
+            "inline",
+            0..1,
+            &macros,
+            &renderer,
+        )
+        .expect_err("invalid configured macro");
+        assert!(error.to_string().contains(r"\bad"), "{error}");
+        let tex = r"\text{\href{https://example.org}{link}}";
+        let html = super::render_math(
+            tex,
+            false,
+            MathMode::Mathml,
+            "inline",
+            0..tex.len(),
+            &Definitions::new(),
+            &renderer,
+        )
+        .expect("MathML text link");
+        assert!(html.contains("href=\"https://example.org\""));
+        let unsafe_link = r"\text{\href{javascript:alert(1)}{link}}";
+        assert!(
+            super::render_math(
+                unsafe_link,
+                false,
+                MathMode::Mathml,
+                "inline",
+                0..unsafe_link.len(),
+                &Definitions::new(),
+                &renderer
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn mathml_reports_undefined_tex_references() {
+        let expression = r"\ref{missing}";
+        let result = super::render_math(
+            expression,
+            false,
+            MathMode::Mathml,
+            "inline",
+            0..expression.len(),
+            &Definitions::new(),
+            &MathRenderer::default(),
+        );
+        let error = result.expect_err("undefined references must not be silently rendered");
+        assert!(error.to_string().contains(r"\ref"), "{error}");
+    }
+
+    #[test]
     fn configured_recursive_macros_reach_the_expansion_limit() {
-        let macros = BTreeMap::from([(r"\loop".into(), r"\loop".into())]);
+        let macros: Definitions = BTreeMap::from([(r"\loop".into(), r"\loop".into())]).into();
         let expression = r"\loop";
         assert!(
-            super::validate_math(expression, false, "inline", 0..expression.len(), &macros)
-                .is_err()
+            super::validate_math(
+                expression,
+                false,
+                "inline",
+                0..expression.len(),
+                &macros,
+                MathMode::Katex,
+                &MathRenderer::default()
+            )
+            .is_err()
         );
     }
 
     #[test]
     fn overridden_color_in_a_tag_follows_renderer_limit() {
-        let macros = BTreeMap::from([(r"\color".into(), "CUSTOM".into())]);
+        let macros: Definitions = BTreeMap::from([(r"\color".into(), "CUSTOM".into())]).into();
         let expression = r"x\tag{\color}";
         let result = super::render_math(
             expression,
@@ -198,6 +286,7 @@ mod tests {
             "display",
             0..expression.len(),
             &macros,
+            &MathRenderer::default(),
         );
         assert!(
             result.is_err(),
@@ -207,7 +296,7 @@ mod tests {
 
     #[test]
     fn registered_commands_are_reviewed_on_dependency_updates() {
-        let context = KatexContext::default();
+        let context = katex::KatexContext::default();
         let mut commands: Vec<_> = context.functions.keys().map(String::as_str).collect();
         commands.sort_unstable();
         let expected: Vec<_> = include_str!("katex-commands.txt").lines().collect();

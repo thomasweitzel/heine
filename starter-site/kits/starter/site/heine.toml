@@ -43,7 +43,7 @@ de = 260
 
 [[licensing.groups]]
 assets = [
-  "assets/css/styles.v2.css",
+  "assets/css/styles.v3.css",
   "assets/favicon.svg",
   "assets/images/flags/english.svg",
   "assets/images/flags/german.svg",

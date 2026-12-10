@@ -37,6 +37,7 @@ struct Selection {
 struct File {
     source: NamedSource<String>,
     entries: BTreeMap<toml::Spanned<String>, toml::Spanned<toml::Value>>,
+    origin: Arc<OriginSource>,
 }
 
 /// A build-local cache. Each file is read and parsed once, even when selected
@@ -48,7 +49,92 @@ pub(crate) struct Cache {
     latest: Option<SystemTime>,
 }
 
-pub(crate) type Definitions = BTreeMap<String, String>;
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct OriginSource {
+    name: String,
+    text: String,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Origin {
+    source: Arc<OriginSource>,
+    start: usize,
+    len: usize,
+}
+
+impl PartialEq for Origin {
+    fn eq(&self, other: &Self) -> bool {
+        (Arc::ptr_eq(&self.source, &other.source) || self.source == other.source)
+            && self.start == other.start
+            && self.len == other.len
+    }
+}
+
+impl Eq for Origin {}
+
+impl PartialOrd for Origin {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+// Scoped maps share source files. Avoid comparing the file text for every
+// inherited definition when resolving a cached scope.
+impl Ord for Origin {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let source_order = if Arc::ptr_eq(&self.source, &other.source) {
+            std::cmp::Ordering::Equal
+        } else {
+            self.source.cmp(&other.source)
+        };
+        source_order
+            .then_with(|| self.start.cmp(&other.start))
+            .then_with(|| self.len.cmp(&other.len))
+    }
+}
+
+impl Origin {
+    pub(crate) fn source(&self) -> NamedSource<String> {
+        NamedSource::new(self.source.name.clone(), self.source.text.clone()).with_language("TOML")
+    }
+
+    pub(crate) fn span(&self) -> SourceSpan {
+        (self.start, self.len).into()
+    }
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[serde(transparent)]
+pub(crate) struct Definitions {
+    values: BTreeMap<String, String>,
+    #[serde(skip)]
+    origins: BTreeMap<String, Origin>,
+}
+
+impl Definitions {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+    pub(crate) fn origin(&self, name: &str) -> Option<&Origin> {
+        self.origins.get(name)
+    }
+}
+
+impl From<BTreeMap<String, String>> for Definitions {
+    fn from(values: BTreeMap<String, String>) -> Self {
+        Self {
+            values,
+            origins: BTreeMap::new(),
+        }
+    }
+}
+
+impl std::ops::Deref for Definitions {
+    type Target = BTreeMap<String, String>;
+    fn deref(&self) -> &Self::Target {
+        &self.values
+    }
+}
 
 pub(crate) fn valid_name(name: &str) -> bool {
     name.strip_prefix('\\').is_some_and(|letters| {
@@ -148,6 +234,10 @@ impl Cache {
                 self.files.insert(
                     path.clone(),
                     File {
+                        origin: Arc::new(OriginSource {
+                            name: named.name().to_owned(),
+                            text: text.clone(),
+                        }),
                         source: named,
                         entries,
                     },
@@ -171,15 +261,27 @@ impl Cache {
                 }
                 match value.get_ref() {
                     toml::Value::String(body) => {
-                        definitions.insert(name.get_ref().clone(), body.clone());
+                        definitions
+                            .values
+                            .insert(name.get_ref().clone(), body.clone());
+                        let span = value.span();
+                        definitions.origins.insert(
+                            name.get_ref().clone(),
+                            Origin {
+                                source: file.origin.clone(),
+                                start: span.start,
+                                len: span.len(),
+                            },
+                        );
                     }
                     toml::Value::Boolean(false) if !site_scope => {
-                        if definitions.remove(name.get_ref()).is_none() {
+                        if definitions.values.remove(name.get_ref()).is_none() {
                             return Err(invalid(
                                 format!("{} has no inherited definition to remove", name.get_ref()),
                                 value.span(),
                             ));
                         }
+                        definitions.origins.remove(name.get_ref());
                     }
                     toml::Value::Boolean(false) => {
                         return Err(invalid(

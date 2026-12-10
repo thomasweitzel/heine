@@ -2863,9 +2863,52 @@ fn mathml_mode_renders_inline_and_display_math_and_checks_input() {
     let diagnostic = format!("{error:?}");
     assert!(diagnostic.contains("content/en/index.md:1"), "{diagnostic}");
     assert!(
-        diagnostic.contains("not available in Heine math"),
+        diagnostic.contains("Not valid in math mode"),
         "{diagnostic}"
     );
+}
+
+#[test]
+fn mathml_checks_tex_equation_references_within_each_expression() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[markdown]\nmath = 'mathml'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    fixture.write("content/en/index.md", "Before.\n\n$\\eqref{missing}$\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("unresolved reference");
+    let diagnostic = format!("{error:?}");
+    assert!(diagnostic.contains("index.md:3"), "{diagnostic}");
+    assert!(
+        diagnostic.contains("unresolved TeX equation reference"),
+        "{diagnostic}"
+    );
+
+    fixture.write(
+        "content/en/index.md",
+        "$$x\\tag{A}\\label{here}$$\n\n$\\eqref{here}$\n",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("cross-expression reference");
+    assert!(format!("{error:?}").contains("unresolved TeX equation reference"));
+
+    fixture.write(
+        "content/en/index.md",
+        r"$$\begin{gather}y=\eqref{here}\\ x\tag{A}\label{here}\end{gather}$$",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("reference within one expression");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).expect("output");
+    assert!(output.contains("href=\"#here\""), "{output}");
+    assert!(!output.contains("??"), "{output}");
+
+    fixture.write("content/en/index.md", "No math here.\n");
+    fixture.write(
+        "templates/page.tera",
+        r"{{ '$\\eqref{missing}$' | markdown }}",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("filter reference");
+    assert!(format!("{error:?}").contains("unresolved TeX equation reference"));
 }
 
 #[test]

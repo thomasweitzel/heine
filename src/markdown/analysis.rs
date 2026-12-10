@@ -205,6 +205,7 @@ pub(super) fn analyze_and_validate(
             links: TransformLinks {
                 math: validation.renderer.config().math(),
                 math_macros: validation.renderer.config().math_macros(),
+                math_renderer: &validation.renderer.math_renderer,
                 assets: Some(validation.assets),
                 pages: Some(validation.pages),
             },

@@ -2,7 +2,7 @@
 name = "heine"
 version = "0.16.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.96"
 description = "A small, checked static-site generator"
 repository = "https://github.com/thomasweitzel/heine/"
 homepage = "https://heine.rs/"
@@ -26,6 +26,7 @@ walkdir = "3.1.0"
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 html5ever = "0.40.1"
 katex-rs = "0.4.0"
+math-core = "0.9.1"
 giallo = { version = "0.6.0", features = ["dump"] }
 image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 base64 = "0.23.1"

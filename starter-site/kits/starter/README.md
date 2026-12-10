@@ -17,11 +17,12 @@ to WOFF2 files. The bundled fonts match the 0.19.1 distribution.
 
 ## Math resources
 
-The kit stylesheet selects STIX Two Math for native MathML output.
-The base template links the KaTeX stylesheet when the page's `main` Markdown
-input contains KaTeX math in its declared mode. Templates that render other
-inputs, use a different mode in the Markdown filter, or add math in another
-way must include the resources those uses need.
+The kit stylesheet selects STIX Two Math for native MathML output. The kit
+includes the MIT-licensed math-core 0.9.1 browser workaround stylesheet.
+When a page's `main` Markdown input contains math in `katex` or `mathml`
+mode, the base template links the matching stylesheet. Templates that render
+other inputs, use a different mode in the Markdown filter, or add math in
+another way must include the resources those uses need.
 
 The reference site's math example uses shared macros and equation references.
 The kit requires Heine 0.16.0 or later within the 0.16 release series.

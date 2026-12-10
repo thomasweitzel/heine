@@ -967,10 +967,16 @@ a:focus-visible {
 
 .prose .heine-equation-math {
     min-width: 0;
+}
+
+.prose .heine-equation-math,
+.prose :not(.katex *, li):has(> math[display="block"]),
+.prose :is(ul, ol):has(> li > math[display="block"]) {
     overflow-x: auto;
 }
 
-.prose .heine-equation-math > .katex > math[display="block"] {
+.prose .heine-equation-math > .katex > math[display="block"],
+.prose :not(.katex *) > math[display="block"] {
     margin-block: 1em;
 }
 
@@ -978,7 +984,8 @@ a:focus-visible {
     white-space: nowrap;
 }
 
-.prose .katex > math {
+.prose .katex > math,
+.prose math {
     font-family: "STIX Two Math", math;
 }
 

@@ -27,13 +27,15 @@ For native browser rendering, choose `math = "mathml"` instead. This produces
 MathML without the visual KaTeX HTML and does not require the KaTeX stylesheet
 or fonts. An OpenType math font such as STIX Two Math can improve layout; a
 site can supply one as a WOFF2 asset or rely on the reader's available fonts.
-Both modes use the same TeX parser, so they accept the same expressions and
-share the limitations below.
+KaTeX and MathML use different renderers and can accept different TeX. Check
+your formulas after switching modes. The MathML renderer requires its
+[browser workaround stylesheet](https://github.com/tmke8/math-core/blob/v0.9.1/css/mathmlfixes.css);
+the starter kit includes it.
 
-Browser MathML support can change or omit notation. For example, Chromium can
-render `\mathbb{R}` as an ordinary R and omit the line from `\cancel{x}`.
-The renderer also reverses horizontal and vertical outer array lines in MathML.
-Check your formulas in the browsers your readers use.
+Browser MathML support can change or omit notation. Check your formulas in the
+browsers your readers use, including with your chosen font and stylesheet.
+Both renderers emit inline style attributes for some expressions. A Content
+Security Policy that blocks those attributes can affect their appearance.
 
 ## Choose a mode for an input
 
@@ -231,6 +233,12 @@ other macros that call the command. Some built-in overrides have renderer
 limitations: for example, `katex-rs` 0.4.0 does not retain an overridden
 `\color` inside `\tag`.
 
+The MathML renderer checks all configured macro bodies before rendering an
+expression, including definitions that expression does not use. When a macro
+file contains an invalid definition, a declared input's diagnostic identifies
+the definition and the expression being rendered. KaTeX checks macro bodies as
+they are expanded.
+
 In `katex-rs` 0.4.0, a lexical error in a string macro body can truncate the
 expansion without a diagnostic. Check macro definitions and rendered output.
 
@@ -314,36 +322,50 @@ For long display formulas, a site may add horizontal scrolling:
 }
 ```
 
-The starter kit includes the KaTeX assets and STIX Two Math. The starter site
-uses KaTeX by default; changing only `math = "katex"` to `math = "mathml"` in
-its `heine.toml` switches to native MathML with STIX. The kit links its KaTeX
-stylesheet when a page's `main` Markdown input contains KaTeX math in its
-declared mode. Templates that render other inputs, use a different filter mode,
-or add math in another way must link the resources those uses need. A site
-created with `heine new` leaves math off and does not include these assets.
+The starter kit includes the KaTeX assets, MathML browser workarounds, and
+STIX Two Math. The starter site uses KaTeX by default; changing only
+`math = "katex"` to `math = "mathml"` in its `heine.toml` switches to native
+MathML with STIX. When a page's `main` Markdown input contains math in
+`katex` or `mathml` mode, the kit links the matching stylesheet. Templates
+that render other inputs, use a different filter mode, or add math in another
+way must link the resources those uses need. A site created with `heine new`
+leaves math off and does not include these assets.
 
 ## Supported input and diagnostics
 
 Heine checks expressions and reports renderer errors at the source.
-The built-in KaTeX commands `\href`, `\url`, `\includegraphics`, `\htmlClass`,
-`\htmlId`, `\htmlStyle`, and `\htmlData` are unavailable. Use Markdown links
+In `katex` mode, the built-in KaTeX commands `\href`, `\url`,
+`\includegraphics`, `\htmlClass`, `\htmlId`, `\htmlStyle`, and
+`\htmlData` are unavailable. Use Markdown links
 and images outside a formula instead. A user-defined macro may use one of these
 names, but it does not restore the built-in command. Definitions in one
 expression do not affect another expression. Each expression is limited to
 100 macro expansions; exceeding that limit produces a diagnostic.
 
-The renderer limits parsing and tree building to 32 active expression,
+In `mathml` mode, supported commands and their behavior come from math-core;
+for example, `\href` and `\url` can be used within `\text{...}`. The
+built-in `\ref` is unavailable in this mode. A TeX `\eqref` can refer to a
+label within the same expression; an unresolved reference fails the build.
+A tagged TeX label also creates a page ID. Use a distinct label for each tagged
+equation and avoid IDs already used elsewhere on the page. Duplicate labels or
+ID collisions are not detected. For example, two expressions using `\label{sum}`
+can produce references that both point to the first equation.
+Use Heine's checked equation references for links between expressions. Check
+expressions when switching modes.
+
+The KaTeX renderer limits parsing and tree building to 32 active expression,
 function, or group calls. A command with arguments can use more than one call.
 It also limits markup serialization to 192 nested containers. When an
 expression exceeds either limit, Heine reports a diagnostic. Long, flat
-expressions do not use up the nesting limit.
+expressions do not use up the nesting limit. Math-core has no equivalent
+nesting limit; extremely deeply nested expressions can exhaust the process
+stack and terminate the build.
 
-The supported TeX subset depends on the bundled renderer. For a description of
+The supported TeX subset depends on the selected renderer. For a description of
 KaTeX notation, see [KaTeX's supported functions](https://katex.org/docs/supported).
 The Rust renderer may differ from the JavaScript implementation. For
 `\reflectbox` and `\mathreflectbox`, reflection applies to visual HTML only;
-the MathML representation retains the unreflected content. In `math = "mathml"`
-mode, these commands therefore do not visually reflect their contents.
+the accompanying MathML representation retains the unreflected content.
 
 To preserve TeX delimiters for a renderer supplied by the site, use
 `math = "tex"` instead. The [reference](reference.md#heinetoml) describes all

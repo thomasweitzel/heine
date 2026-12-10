@@ -1,7 +1,7 @@
 use std::{fs, process::Command};
 
 #[test]
-fn math_builds_are_stable_and_excessive_nesting_reports_an_error() {
+fn math_builds_are_stable_and_katex_reports_excessive_nesting() {
     let parent = tempfile::tempdir().expect("temporary parent");
     let site = parent.path().join("site");
     let binary = env!("CARGO_BIN_EXE_heine");
@@ -51,6 +51,14 @@ fn math_builds_are_stable_and_excessive_nesting_reports_an_error() {
             .current_dir(&site)
             .output()
             .expect("build site");
+        if mode == "mathml" {
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            continue;
+        }
         assert_eq!(
             output.status.code(),
             Some(1),

@@ -654,7 +654,8 @@ add the generated highlighting stylesheet:
 
 `math = "katex"` renders supported TeX delimiters during the build. Add the
 stylesheet and fonts described in the [math guide](math.md) before publishing
-math. `math = "mathml"` emits native MathML without requiring those assets.
+math. `math = "mathml"` emits native MathML and needs the MathML browser
+workaround stylesheet described in the same guide.
 `math = "tex"` instead preserves escaped delimiters for a renderer such as
 KaTeX or MathJax that you add yourself. The [reference](reference.md#heinetoml)
 lists all allowed modes and highlighting settings.
