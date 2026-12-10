@@ -1,6 +1,7 @@
 '\RR' = '\mathbb{R}'
 '\norm' = '\left\lVert #1 \right\rVert'
 '\christoffel' = '\Gamma^{#1#2}_{#3}'
-'\indicatorSymbol' = '𝟙'
-# '\indicatorSymbol' = '\mathbb{1}'
+# KaTeX relies on font fallback for 𝟙 and reports warnings.
+# '\indicatorSymbol' = '𝟙'
+'\indicatorSymbol' = '\mathbf{1}'
 '\indicator'       = '\indicatorSymbol_{#1}'
