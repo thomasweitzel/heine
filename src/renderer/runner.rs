@@ -80,14 +80,14 @@ pub(crate) struct RendererRuntime {
 }
 
 impl RendererRuntime {
-    pub(crate) fn new(profiles: &Profiles, cache_root: PathBuf) -> Result<Self, String> {
+    pub(crate) fn new(profiles: &Profiles, site_root: &Path) -> Result<Self, String> {
         let manager = profiles
             .uses_workspace()
             .then(WorkspaceManager::new)
             .transpose()?;
         Ok(Self {
             manager: Arc::new(Mutex::new(manager)),
-            cache: RendererCache::open(cache_root)?,
+            cache: RendererCache::open(site_root.join(".heine/cache/renderers/v1"), site_root)?,
         })
     }
 }

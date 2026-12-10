@@ -18,9 +18,6 @@ use crate::{
     site::PageLinks,
 };
 
-#[cfg(test)]
-use std::path::PathBuf;
-
 mod analysis;
 pub(crate) mod citation;
 mod class_list;
@@ -330,11 +327,9 @@ impl Renderer {
     #[cfg(test)]
     pub(crate) fn new(config: MarkdownConfig) -> Result<Self, Box<InitializationError>> {
         let renderer_profiles = RendererProfiles::default();
-        let renderer_runtime = crate::renderer::RendererRuntime::new(
-            &renderer_profiles,
-            PathBuf::from(".heine/cache/renderers/v1"),
-        )
-        .expect("a stream-only renderer configuration has no workspace runtime");
+        let renderer_runtime =
+            crate::renderer::RendererRuntime::new(&renderer_profiles, std::path::Path::new("."))
+                .expect("a stream-only renderer configuration has no workspace runtime");
         Self::with_renderer_profiles(config, renderer_profiles, false, false, renderer_runtime)
     }
 
