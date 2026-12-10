@@ -1,3 +1,6 @@
 '\RR' = '\mathbb{R}'
 '\norm' = '\left\lVert #1 \right\rVert'
 '\christoffel' = '\Gamma^{#1#2}_{#3}'
+'\indicatorSymbol' = '𝟙'
+# '\indicatorSymbol' = '\mathbb{1}'
+'\indicator'       = '\indicatorSymbol_{#1}'
