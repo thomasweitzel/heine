@@ -360,6 +360,18 @@ fn reports_the_configuration_location_for_an_uncanonical_base_path() {
 }
 
 #[test]
+fn rejects_base_paths_with_empty_segments_at_the_configuration() {
+    for path in ["//attacker.example/", "/guide//", "/guide//page/"] {
+        let fixture = Fixture::new();
+        fixture.write("heine.toml", &format!("[site]\nbase_path = '{path}'\n"));
+        let error = build_at(fixture.path(), BuildMode::Full).expect_err("empty path segment");
+        let diagnostic = format!("{error:?}");
+        assert!(diagnostic.contains("heine.toml:2"), "{diagnostic}");
+        assert!(diagnostic.contains("empty"), "{diagnostic}");
+    }
+}
+
+#[test]
 fn rejects_an_unknown_configuration_key_at_its_source_location() {
     let fixture = Fixture::new();
     fixture.write("heine.toml", "[site]\nbase_peth = '/guide/'\n");

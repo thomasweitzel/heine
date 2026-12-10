@@ -42,16 +42,14 @@ impl TryFrom<String> for BasePath {
             );
         }
         if value != "/"
-            && value
-                .trim_matches('/')
+            && value[1..value.len() - 1]
                 .split('/')
                 .any(|segment| segment.is_empty() || matches!(segment, "." | ".."))
         {
             return Err("site.base_path must not contain empty, '.' or '..' path segments".into());
         }
         if value != "/"
-            && value
-                .trim_matches('/')
+            && value[1..value.len() - 1]
                 .split('/')
                 .any(|segment| !valid_url_segment(segment))
         {
@@ -135,5 +133,16 @@ mod tests {
         assert!(BasePath::try_from(String::from("/guide%2fnotes/")).is_err());
         assert!(BasePath::try_from(String::from("/%2E/")).is_err());
         assert!(BasePath::try_from(String::from("/guide\"/")).is_err());
+    }
+
+    #[test]
+    fn rejects_empty_segments_at_every_position() {
+        for value in ["//", "//attacker.example/", "/guide//", "/guide//page/"] {
+            let error = BasePath::try_from(value).expect_err("empty segment");
+            assert!(error.contains("empty"), "{value}: {error}");
+        }
+        for value in ["/", "/guide/", "/guide/page/", "/guide%20notes/"] {
+            assert!(BasePath::try_from(value).is_ok(), "{value}");
+        }
     }
 }
