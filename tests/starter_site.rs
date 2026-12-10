@@ -926,7 +926,8 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
     let stylesheet =
         fs::read_to_string(output.join("assets/css/styles.v3.css")).expect("starter stylesheet");
     assert!(
-        stylesheet.contains(".prose math {\n    font-family: \"STIX Two Math\", math;"),
+        stylesheet
+            .contains(".prose math:not(.katex math) {\n    font-family: \"STIX Two Math\", math;"),
         "{stylesheet}"
     );
     assert!(

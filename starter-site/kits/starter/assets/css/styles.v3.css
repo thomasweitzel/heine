@@ -984,8 +984,7 @@ a:focus-visible {
     white-space: nowrap;
 }
 
-.prose .katex > math,
-.prose math {
+.prose math:not(.katex math) {
     font-family: "STIX Two Math", math;
 }
 
