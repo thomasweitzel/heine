@@ -207,7 +207,8 @@ heine --allow-external-renderers --refresh-renderers
 At the start of each build session, Heine removes incomplete cache files from
 an interrupted atomic write. It does not scan the complete cache for every
 request, and it does not evict valid entries automatically. Remove `.heine/`
-when you want to discard the private cache completely.
+when you want to discard the private cache completely. Cache directories must
+not be symbolic links; Heine also rejects symbolic links when reading entries.
 
 `heine serve --allow-external-renderers` applies the same permission to every
 complete watched rebuild. Renderer source files and bundles live below

@@ -50,6 +50,15 @@ are corrected only to repair an error or explain a missed material migration.
   **Migration:** Insert the result of `markdown(content="…")` once without
   transforming it.
 
+### Fixed
+
+- **Development server redirects.** Requests beginning with multiple slashes
+  are rejected instead of producing a redirect to another host.
+- **Base paths.** Reject empty path segments at the beginning or end of
+  `site.base_path`, preventing protocol-relative URLs and malformed prefixes.
+- **Renderer cache.** Reject symbolic links in cache paths before cleaning,
+  reading, or writing cache entries.
+
 ## [0.15.0] - 2026-12-09
 
 ### Added

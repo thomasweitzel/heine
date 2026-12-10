@@ -92,6 +92,10 @@ async fn serve(
     headers: &HeaderMap,
     head: bool,
 ) -> Response {
+    // A redirect beginning with two slashes would be interpreted as a host.
+    if requested.starts_with("//") {
+        return not_found();
+    }
     let published = state.published.borrow().clone();
     let Some(path) = output_path(requested, &published) else {
         return base_redirect_or_not_found(requested, query, &published);
@@ -531,6 +535,58 @@ mod tests {
             directory_redirect_location("/guide/tags", None),
             "/guide/tags/"
         );
+    }
+
+    #[test]
+    fn rejects_network_path_redirects_for_get_and_head() {
+        let root = tempfile::tempdir().expect("temporary output");
+        fs::create_dir(root.path().join("attacker.example")).expect("directory");
+        fs::write(root.path().join("attacker.example/index.html"), "page").expect("index");
+        let (_sender, receiver) = tokio::sync::watch::channel(PublishedSite {
+            base_path: "/".try_into().expect("valid base path"),
+            output_root: root.path().to_owned(),
+            generation: 1,
+        });
+        let state = std::sync::Arc::new(ServerState {
+            published: receiver,
+        });
+        let runtime = tokio::runtime::Runtime::new().expect("runtime");
+        runtime.block_on(async {
+            for head in [false, true] {
+                for path in ["//attacker.example", "///attacker.example"] {
+                    let response =
+                        serve(state.clone(), path, Some("next=1"), &HeaderMap::new(), head).await;
+                    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+                    assert!(!response.headers().contains_key(header::LOCATION));
+
+                    let response = router(state.clone())
+                        .oneshot(
+                            Request::builder()
+                                .method(if head { "HEAD" } else { "GET" })
+                                .uri(format!("http://localhost{path}?next=1"))
+                                .body(Body::empty())
+                                .expect("request"),
+                        )
+                        .await
+                        .expect("router response");
+                    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+                    assert!(!response.headers().contains_key(header::LOCATION));
+                }
+                let response = serve(
+                    state.clone(),
+                    "/attacker.example",
+                    Some("next=1"),
+                    &HeaderMap::new(),
+                    head,
+                )
+                .await;
+                assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+                assert_eq!(
+                    response.headers()[header::LOCATION],
+                    "/attacker.example/?next=1"
+                );
+            }
+        });
     }
 
     #[test]

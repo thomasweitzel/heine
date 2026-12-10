@@ -25,6 +25,10 @@ Ports below `1024` are rejected. `--host 0.0.0.0` makes the server reachable
 from the local network, so use it only on a network you trust. The
 [reference](reference.md#site-root-and-commands) lists every command option.
 
+The preview has no access control. Even on localhost, other websites may be
+able to read served pages through the browser. Avoid serving confidential
+content, including confidential drafts.
+
 To preview unfinished [draft](drafts.md) pages declared with `draft = true`,
 add `--drafts`:
 

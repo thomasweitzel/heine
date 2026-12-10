@@ -20,12 +20,17 @@ use super::{
 #[derive(Clone, Debug)]
 pub(crate) struct RendererCache {
     root: PathBuf,
+    site_root: PathBuf,
 }
 
 impl RendererCache {
-    pub(super) fn open(root: PathBuf) -> Result<Self, String> {
+    pub(super) fn open(root: PathBuf, site_root: &Path) -> Result<Self, String> {
+        check_cache_path(site_root, &root)?;
         cleanup_cache(&root)?;
-        Ok(Self { root })
+        Ok(Self {
+            root,
+            site_root: site_root.to_path_buf(),
+        })
     }
 
     pub(super) fn read(
@@ -34,8 +39,27 @@ impl RendererCache {
         profile: &Profile,
         output: Output,
     ) -> Result<Option<RendererOutput>, String> {
+        check_cache_path(&self.site_root, &self.root)?;
         let bytes_path = self.root.join(format!("{key}.bin"));
         let digest_path = self.root.join(format!("{key}.sha256"));
+        for path in [&bytes_path, &digest_path] {
+            match fs::symlink_metadata(path) {
+                Ok(metadata) if metadata.file_type().is_symlink() => {
+                    return Err(format!(
+                        "renderer cache entry {} is a symbolic link",
+                        path.display()
+                    ));
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    return Err(format!(
+                        "could not inspect renderer cache entry {}: {error}",
+                        path.display()
+                    ));
+                }
+            }
+        }
         let (bytes, digest) = match (fs::read(&bytes_path), fs::read_to_string(&digest_path)) {
             (Ok(bytes), Ok(digest)) => (bytes, digest),
             (Err(error), _) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -60,6 +84,7 @@ impl RendererCache {
         result: &ResultCapabilities,
         bytes: &[u8],
     ) -> Result<(), String> {
+        check_cache_path(&self.site_root, &self.root)?;
         fs::create_dir_all(&self.root)
             .map_err(|error| format!("could not create renderer cache: {error}"))?;
         let digest = format!(
@@ -70,6 +95,39 @@ impl RendererCache {
         write_cache_file(&self.root.join(format!("{key}.bin")), bytes)?;
         write_cache_file(&self.root.join(format!("{key}.sha256")), digest.as_bytes())
     }
+}
+
+fn check_cache_path(site_root: &Path, root: &Path) -> Result<(), String> {
+    let relative = root
+        .strip_prefix(site_root)
+        .map_err(|_| "renderer cache is outside the site root".to_owned())?;
+    let mut path = site_root.to_path_buf();
+    for component in relative.components() {
+        path.push(component.as_os_str());
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "renderer cache path {} is a symbolic link",
+                    path.display()
+                ));
+            }
+            Ok(metadata) if !metadata.is_dir() => {
+                return Err(format!(
+                    "renderer cache path {} is not a directory",
+                    path.display()
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
+            Err(error) => {
+                return Err(format!(
+                    "could not inspect renderer cache path {}: {error}",
+                    path.display()
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(super) enum CacheInput<'a> {
@@ -233,7 +291,8 @@ mod tests {
         let stale = root.path().join("stale.bin");
         fs::write(&stale, "bytes").expect("incomplete cache entry");
 
-        let cache = RendererCache::open(root.path().to_path_buf()).expect("renderer cache");
+        let cache =
+            RendererCache::open(root.path().to_path_buf(), root.path()).expect("renderer cache");
         assert!(!stale.exists());
 
         let later_stale = root.path().join("later.bin");
@@ -245,6 +304,23 @@ mod tests {
         assert!(later_stale.exists());
         assert!(root.path().join("complete.bin").is_file());
         assert!(root.path().join("complete.sha256").is_file());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_cache_directory_replaced_by_a_symlink_after_opening() {
+        use std::os::unix::fs::symlink;
+
+        let site = tempfile::tempdir().expect("site");
+        let outside = tempfile::tempdir().expect("outside directory");
+        let root = site.path().join("cache");
+        let cache = RendererCache::open(root.clone(), site.path()).expect("cache opens");
+        symlink(outside.path(), root).expect("cache link");
+        let error = cache
+            .write("entry", &ResultCapabilities::Html, b"result")
+            .expect_err("symlinked cache");
+        assert!(error.contains("symbolic link"), "{error}");
+        assert_eq!(fs::read_dir(outside.path()).expect("outside").count(), 0);
     }
 
     #[test]

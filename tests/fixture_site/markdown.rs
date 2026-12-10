@@ -1,5 +1,67 @@
 use super::*;
 
+#[cfg(unix)]
+#[test]
+fn rejects_symlinked_renderer_cache_paths_before_cleanup() {
+    use std::os::unix::fs::symlink;
+
+    for relative in [
+        ".heine",
+        ".heine/cache",
+        ".heine/cache/renderers",
+        ".heine/cache/renderers/v1",
+    ] {
+        let fixture = Fixture::new();
+        let outside = tempfile::tempdir().expect("outside directory");
+        let sentinel = outside.path().join("valuable.bin");
+        fs::write(&sentinel, "keep").expect("sentinel");
+        let link = fixture.path().join(relative);
+        fs::create_dir_all(link.parent().expect("link parent")).expect("cache parent");
+        symlink(outside.path(), &link).expect("cache link");
+        let error = build_at(fixture.path(), BuildMode::Full).expect_err("symlinked cache");
+        assert!(error.to_string().contains("symbolic link"), "{error:?}");
+        assert_eq!(
+            fs::read_to_string(sentinel).expect("sentinel remains"),
+            "keep"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_symlinked_renderer_cache_entries() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[renderers.copy]\nprotocol='stream'\nprogram='cat'\ntimeout_seconds=10\ncache_identity='copy'\ninputs=['body']\nresult='html'\n[renderers.copy.block]\narguments=[]\n");
+    fixture.write(
+        "content/en/index.page",
+        "template='page.tera'\ncontent.main='index.md'\n",
+    );
+    fixture.write(
+        "content/en/index.md",
+        ":::render[copy]\n<p>example</p>\n:::\n",
+    );
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    let options = || BuildOptions::new(BuildMode::Full).allow_external_renderers();
+    build_at_with_options(fixture.path(), options()).expect("populate cache");
+    let cache = fixture.path().join(".heine/cache/renderers/v1");
+    let entry = fs::read_dir(cache)
+        .expect("cache directory")
+        .map(|entry| entry.expect("entry").path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "bin"))
+        .expect("cache entry");
+    let outside = tempfile::NamedTempFile::new().expect("outside file");
+    fs::remove_file(&entry).expect("remove cache entry");
+    symlink(outside.path(), &entry).expect("entry link");
+    let error = build_at_with_options(fixture.path(), options()).expect_err("symlinked entry");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("symbolic") && report.contains("link"),
+        "{report}"
+    );
+}
+
 #[test]
 fn image_alternative_math_preserves_tex_without_markup() {
     for mode in ["katex", "mathml", "tex", "off"] {

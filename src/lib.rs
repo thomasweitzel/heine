@@ -190,12 +190,7 @@ pub(crate) fn build_at_with_publication_in_runtime(
     let renderer_runtime = runtime
         .cloned()
         .map(Ok)
-        .unwrap_or_else(|| {
-            renderer::RendererRuntime::new(
-                config.renderers(),
-                paths.root().join(".heine/cache/renderers/v1"),
-            )
-        })
+        .unwrap_or_else(|| renderer::RendererRuntime::new(config.renderers(), paths.root()))
         .map_err(miette::Report::msg)?;
     let markdown = markdown::Renderer::with_renderer_profiles(
         config.markdown().clone(),
