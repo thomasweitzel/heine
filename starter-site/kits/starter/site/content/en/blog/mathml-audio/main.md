@@ -5,7 +5,9 @@ This is the first blog post. It keeps *small emphasis*, **important points**,
 
 Inline mathematics, such as $a^2 + b^2 = c^2$, can stay close to the sentence
 that needs it. The expression $x \in \RR$ uses a shared definition for the
-real numbers. The identity in [](eq:sum) is a display formula:
+real numbers. A macro with a parameter writes the indicator function:
+$\indicator{A}(s) = 1$ when $s$ belongs to the set $A$, and zero otherwise.
+The sum in [](eq:sum) is a display formula:
 
 $$
 \sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}

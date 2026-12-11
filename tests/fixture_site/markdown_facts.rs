@@ -900,3 +900,44 @@ fn absent_reading_time_policy_exposes_a_null_fact() {
         "2|none"
     );
 }
+
+#[test]
+fn mathml_macro_error_identifies_the_effective_definition() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nmath = 'mathml'\nmath_macros = ['base.toml']\n",
+    );
+    fixture.write("math/base.toml", "'\\bad' = 'x\\'\n");
+    fixture.write("math/page.toml", "'\\bad' = 'x\\'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n[markdown]\nmath_macros = ['page.toml']\n",
+    );
+    fixture.write("content/en/index.md", "$x$\n");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid macro");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("index.md") && report.contains("page.toml"),
+        "{report}"
+    );
+    assert!(report.contains("invalid macro definition"), "{report}");
+    assert!(!report.contains("base.toml"), "{report}");
+
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid site macro");
+    let report = format!("{error:?}");
+    assert!(report.contains("base.toml"), "{report}");
+    assert!(!report.contains("page.toml"), "{report}");
+
+    fixture.write("math/remove.toml", "'\\bad' = false\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n[markdown]\nmath_macros = ['remove.toml']\n",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("removed macro is not checked");
+}

@@ -278,6 +278,7 @@ fn transformed_events_with_citations(
     let links = TransformLinks {
         math: renderer.config().math(),
         math_macros: renderer.config().math_macros(),
+        math_renderer: &renderer.math_renderer,
         assets,
         pages,
     };

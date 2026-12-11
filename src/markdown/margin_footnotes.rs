@@ -554,6 +554,7 @@ fn transformed_events(
     let links = TransformLinks {
         math: context.renderer.config().math(),
         math_macros: context.renderer.config().math_macros(),
+        math_renderer: &context.renderer.math_renderer,
         assets: context.assets,
         pages: context.pages,
     };

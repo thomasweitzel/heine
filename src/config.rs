@@ -856,7 +856,7 @@ pub(crate) struct AssetConfig {
 pub(crate) struct MarkdownConfig {
     extensions: Vec<MarkdownExtension>,
     math: MathMode,
-    math_macros: Arc<std::collections::BTreeMap<String, String>>,
+    math_macros: Arc<crate::math_macros::Definitions>,
     math_macro_files: Option<toml::Spanned<Vec<toml::Spanned<String>>>>,
     math_macro_latest: Option<std::time::SystemTime>,
     highlighting: Option<Arc<HighlightingConfig>>,
@@ -873,7 +873,7 @@ impl MarkdownConfig {
         self.math
     }
 
-    pub(crate) fn math_macros(&self) -> &std::collections::BTreeMap<String, String> {
+    pub(crate) fn math_macros(&self) -> &crate::math_macros::Definitions {
         &self.math_macros
     }
 

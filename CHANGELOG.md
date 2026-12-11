@@ -32,6 +32,8 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-11
+
 ### Added
 
 - **Equation references.** Number labeled display equations and link to them
@@ -41,9 +43,16 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Changed
 
+- **MathML renderer.** Native MathML uses math-core, which supports a different
+  TeX subset, checks configured macro definitions, and rejects unresolved
+  TeX equation references. **Migration:** Check formulas and macros when
+  switching or upgrading; use the math-core browser workaround stylesheet and
+  a math font where needed.
+- **Rust compiler.** Building from source requires Rust 1.96 or later.
 - **Starter kit compatibility.** Starter kit 0.4.0 supports Heine 0.16 and
   includes a numbered equation example. **Migration:** Select starter kit
-  `^0.4.0` when upgrading the kit for Heine 0.16.
+  `^0.4.0` when upgrading for Heine 0.16. If a site licensing group names
+  `assets/css/styles.v2.css`, update it to `assets/css/styles.v3.css`.
 - **Source-aware Markdown output.** Templates must place the HTML returned for
   a source selected for a table of contents, margin footnotes, citations, or
   equations, or containing block components, intact exactly once.

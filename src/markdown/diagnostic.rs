@@ -23,6 +23,17 @@ pub(crate) struct SourceError {
     label: String,
     #[help]
     help: String,
+    #[related]
+    definitions: Vec<MacroDefinitionDiagnostic>,
+}
+
+#[derive(Debug, Diagnostic, Error)]
+#[error("math macro defined here")]
+struct MacroDefinitionDiagnostic {
+    #[source_code]
+    source_code: NamedSource<String>,
+    #[label("invalid macro definition")]
+    span: SourceSpan,
 }
 
 impl SourceError {
@@ -187,6 +198,16 @@ pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError)
         span: span.into(),
         label,
         help,
+        definitions: match &error {
+            RenderError::Math {
+                origin: Some(origin),
+                ..
+            } => vec![MacroDefinitionDiagnostic {
+                source_code: origin.source(),
+                span: origin.span(),
+            }],
+            _ => Vec::new(),
+        },
     }
 }
 
@@ -205,6 +226,7 @@ pub(crate) fn citation_bibliography_error(
         source_code: crate::source_diagnostic::named_source_at_display_path(path, source, "BibTeX"),
         span: span.into(),
         help: "correct the bibliography field".into(),
+        definitions: Vec::new(),
     }
 }
 
@@ -223,6 +245,7 @@ pub(crate) fn citation_configuration_error(
         source_code: crate::source_diagnostic::named_source_at_display_path(path, source, "TOML"),
         span: span.into(),
         help: "choose a compatible local CSL style or adjust its selection".into(),
+        definitions: Vec::new(),
     }
 }
 

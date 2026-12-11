@@ -55,7 +55,7 @@ pub(super) fn register(
                 if let Some(name) = macros.keys().find(|name| !crate::math_macros::valid_name(name)) {
                     return Err(tera::Error::message(format!("invalid math macro name {name:?}; use a backslash followed by ASCII letters")));
                 }
-                std::borrow::Cow::Owned(renderer.with_math_macros(std::sync::Arc::new(macros)).into_owned())
+                std::borrow::Cow::Owned(renderer.with_math_macros(std::sync::Arc::new(macros.into())).into_owned())
             } else {
                 renderer
             };

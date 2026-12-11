@@ -20,7 +20,8 @@ use super::{
 #[derive(Clone, Copy)]
 pub(super) struct TransformLinks<'a> {
     pub(super) math: MathMode,
-    pub(super) math_macros: &'a BTreeMap<String, String>,
+    pub(super) math_macros: &'a crate::math_macros::Definitions,
+    pub(super) math_renderer: &'a super::math::MathRenderer,
     pub(super) assets: Option<&'a AssetLinks>,
     pub(super) pages: Option<&'a PageLinks>,
 }
@@ -61,29 +62,57 @@ pub(super) fn transform_event(
         })),
         Event::InlineMath(tex) if in_image => {
             if matches!(links.math, MathMode::Katex | MathMode::Mathml) {
-                validate_math(&tex, false, "inline", span, links.math_macros)?;
+                validate_math(
+                    &tex,
+                    false,
+                    "inline",
+                    span,
+                    links.math_macros,
+                    links.math,
+                    links.math_renderer,
+                )?;
             }
             Ok(Event::Text(format!("${tex}$").into()))
         }
         Event::DisplayMath(tex) if in_image => {
             if matches!(links.math, MathMode::Katex | MathMode::Mathml) {
-                validate_math(&tex, true, "display", span, links.math_macros)?;
+                validate_math(
+                    &tex,
+                    true,
+                    "display",
+                    span,
+                    links.math_macros,
+                    links.math,
+                    links.math_renderer,
+                )?;
             }
             Ok(Event::Text(format!("$${tex}$$").into()))
         }
         Event::InlineMath(tex) => match links.math {
-            MathMode::Katex | MathMode::Mathml => {
-                render_math(&tex, false, links.math, "inline", span, links.math_macros)
-                    .map(|html| Event::InlineHtml(html.into()))
-            }
+            MathMode::Katex | MathMode::Mathml => render_math(
+                &tex,
+                false,
+                links.math,
+                "inline",
+                span,
+                links.math_macros,
+                links.math_renderer,
+            )
+            .map(|html| Event::InlineHtml(html.into())),
             MathMode::Tex => Ok(Event::Text(format!("${tex}$").into())),
             MathMode::Off => Ok(Event::Text(format!("${tex}$").into())),
         },
         Event::DisplayMath(tex) => match links.math {
-            MathMode::Katex | MathMode::Mathml => {
-                render_math(&tex, true, links.math, "display", span, links.math_macros)
-                    .map(|html| Event::Html(html.into()))
-            }
+            MathMode::Katex | MathMode::Mathml => render_math(
+                &tex,
+                true,
+                links.math,
+                "display",
+                span,
+                links.math_macros,
+                links.math_renderer,
+            )
+            .map(|html| Event::Html(html.into())),
             MathMode::Tex => Ok(Event::Text(format!("$${tex}$$").into())),
             MathMode::Off => Ok(Event::Text(format!("$${tex}$$").into())),
         },

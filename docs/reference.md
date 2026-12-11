@@ -555,20 +555,30 @@ syntax-highlighting behavior described in the [`heine.toml`](#heinetoml)
 table. They do not add a general client-side JavaScript or CSS pipeline.
 
 With `math = "katex"`, the site must link matching KaTeX CSS and supply its
-fonts. `math = "mathml"` emits MathML for native browser rendering; the site
-may supply a math font. Renderer and browser limitations can change or omit
-notation in MathML output; see the [math guide](math.md) for examples. Both
-modes use the same TeX parser. The commands
-`\href`, `\url`, `\includegraphics`, `\htmlClass`,
-`\htmlId`, `\htmlStyle`, and `\htmlData` have no built-in implementation in
-Heine and produce a build diagnostic unless a user-defined macro supplies the
-name. Such a definition does not restore the built-in command. Macro definitions
-do not persist between expressions, and each
-expression permits at most 100 macro expansions. The renderer limits active
-nesting during parsing, tree building, and markup serialization; exceeding a
-limit produces a diagnostic. The `\reflectbox` and `\mathreflectbox` commands
-reflect visual HTML but leave MathML unreflected. See the [math guide](math.md)
-for the limits, setup, and examples.
+fonts. The built-in commands `\href`, `\url`, `\includegraphics`,
+`\htmlClass`, `\htmlId`, `\htmlStyle`, and `\htmlData` are unavailable.
+A user-defined macro may use one of these names without restoring the built-in
+command. KaTeX limits parsing and tree building to 32 active expression,
+function, or group calls and markup serialization to 192 nested containers.
+Exceeding either limit produces a diagnostic. In KaTeX's combined output,
+`\reflectbox` and `\mathreflectbox` reflect the visual HTML but leave its
+MathML representation unreflected.
+
+With `math = "mathml"`, math-core emits MathML for native browser rendering.
+The site must supply the renderer's browser workaround stylesheet and may
+supply a math font. Math-core checks all configured macro bodies before
+rendering an expression. Its supported commands differ from KaTeX's: for
+example, `\href` and `\url` are available inside `\text{...}`, while the
+built-in `\ref` is unavailable. `\eqref` resolves labels within the same
+expression; an unresolved reference fails the build. Tagged TeX labels create
+page IDs. Duplicate labels or collisions with other page IDs are not detected
+and can make references point to the wrong equation. Extremely deeply nested
+expressions can exhaust the process stack and terminate the build.
+
+Both renderers may emit inline style attributes. Macro definitions do not
+persist between expressions, and each expression permits at most 100 macro
+expansions. Switching modes can require changes to expressions or macros. See
+the [math guide](math.md) for setup and examples.
 
 ## Renderer adapters
 
