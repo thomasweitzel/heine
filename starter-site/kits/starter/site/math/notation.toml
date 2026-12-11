@@ -3,5 +3,5 @@
 '\christoffel' = '\Gamma^{#1}_{#2#3}'
 # KaTeX relies on font fallback for 𝟙 and reports warnings.
 # '\indicatorSymbol' = '𝟙'
-'\indicatorSymbol' = '\mathbf{1}'
+'\indicatorSymbol' = '\mathbb{1}'
 '\indicator'       = '\indicatorSymbol_{#1}'
