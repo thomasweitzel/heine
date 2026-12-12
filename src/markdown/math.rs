@@ -37,6 +37,7 @@ pub(super) fn render_math(
                     .as_deref()
                     .and_then(|name| macros.origin(name))
                     .cloned(),
+                configured: Box::default(),
                 message: failure.message,
                 span,
             });

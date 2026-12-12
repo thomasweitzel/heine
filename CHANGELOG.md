@@ -32,6 +32,12 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Fixed
+
+- **KaTeX macro diagnostics.** Report lexical errors in expanded macro bodies
+  and show the expansion chain and matching configured definitions when the
+  renderer provides the macro names.
+
 ## [0.16.0] - 2026-12-11
 
 ### Added

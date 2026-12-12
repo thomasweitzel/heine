@@ -1,6 +1,6 @@
 [package]
 name = "heine"
-version = "0.16.0"
+version = "0.16.1"
 edition = "2024"
 rust-version = "1.96"
 description = "A small, checked static-site generator"
@@ -22,10 +22,10 @@ thiserror = "2.0.21"
 toml = "1.2.3"
 toml_edit = "0.25.21"
 tera = { version = "2.4.0", features = ["glob_fs", "preserve_order"] }
-walkdir = "3.1.0"
+walkdir = "3.1.1"
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 html5ever = "0.40.1"
-katex-rs = "0.4.0"
+katex-rs = "0.4.1"
 math-core = "0.9.1"
 giallo = { version = "0.6.0", features = ["dump"] }
 image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
@@ -38,7 +38,7 @@ mime_guess = "2.0.5"
 mime = "0.3.18"
 notify = "9.0.0"
 percent-encoding = "2.3.2"
-tokio = { version = "1.54.1", features = ["fs", "io-util", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.54.2", features = ["fs", "io-util", "net", "rt-multi-thread", "sync", "time"] }
 tokio-stream = { version = "0.1.19", features = ["sync"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
 fluent-bundle = "0.16.0"

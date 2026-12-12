@@ -28,12 +28,14 @@ pub(crate) struct SourceError {
 }
 
 #[derive(Debug, Diagnostic, Error)]
-#[error("math macro defined here")]
+#[error("{message}")]
 struct MacroDefinitionDiagnostic {
     #[source_code]
     source_code: NamedSource<String>,
-    #[label("invalid macro definition")]
+    #[label("{label}")]
     span: SourceSpan,
+    message: String,
+    label: String,
 }
 
 impl SourceError {
@@ -205,7 +207,18 @@ pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError)
             } => vec![MacroDefinitionDiagnostic {
                 source_code: origin.source(),
                 span: origin.span(),
+                message: "math macro defined here".into(),
+                label: "invalid macro definition".into(),
             }],
+            RenderError::Math { configured, .. } => configured
+                .iter()
+                .map(|(name, origin)| MacroDefinitionDiagnostic {
+                    source_code: origin.source(),
+                    span: origin.span(),
+                    message: format!("configured definition of {name}"),
+                    label: "configured here".into(),
+                })
+                .collect(),
             _ => Vec::new(),
         },
     }
