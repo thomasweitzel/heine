@@ -230,17 +230,16 @@ arguments and other macros, and TOML multiline literal strings can hold longer
 bodies. A definition can override a built-in command; removing the user
 definition restores the renderer's original behavior. Overrides also affect
 other macros that call the command. Some built-in overrides have renderer
-limitations: for example, `katex-rs` 0.4.0 does not retain an overridden
+limitations: for example, `katex-rs` 0.4.1 does not retain an overridden
 `\color` inside `\tag`.
 
 The MathML renderer checks all configured macro bodies before rendering an
 expression, including definitions that expression does not use. When a macro
 file contains an invalid definition, a declared input's diagnostic identifies
 the definition and the expression being rendered. KaTeX checks macro bodies as
-they are expanded.
-
-In `katex-rs` 0.4.0, a lexical error in a string macro body can truncate the
-expansion without a diagnostic. Check macro definitions and rendered output.
+they are expanded and reports the expansion chain when available. Diagnostics
+also show matching configured definitions; an expression can change a macro
+after those definitions are loaded.
 
 Each input exposes its complete map as `page.markdown.<name>.math.macros`.
 `markdown(content="main")` uses that map automatically. The Markdown filter

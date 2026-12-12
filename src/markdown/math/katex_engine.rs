@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, ops::Range, sync::OnceLock};
 use katex::{KatexContext, Settings, types::ParseErrorKind};
 
 use super::{MAX_EXPANSIONS, RenderError};
+use crate::math_macros::Definitions;
 
 const UNAVAILABLE_COMMANDS: &[&str] = &[
     "\\href",
@@ -51,8 +52,9 @@ fn report(
     tex: &str,
     kind: &'static str,
     span: Range<usize>,
+    macros: &Definitions,
 ) -> RenderError {
-    let message = match &*error.kind {
+    let mut message = match &*error.kind {
         ParseErrorKind::UndefinedControlSequence { name }
             if UNAVAILABLE_COMMANDS.contains(&name.as_str()) =>
         {
@@ -60,12 +62,30 @@ fn report(
         }
         _ => error.to_string(),
     };
+    if !error.macro_expansions().is_empty() {
+        let names = error
+            .macro_expansions()
+            .iter()
+            .map(|frame| frame.name.as_str())
+            .collect::<Vec<_>>()
+            .join(" → ");
+        message.push_str(&format!(" (while expanding {names})"));
+    }
+    let mut configured = Vec::new();
+    for frame in error.macro_expansions() {
+        if !configured.iter().any(|(name, _)| name == &frame.name)
+            && let Some(origin) = macros.origin(&frame.name)
+        {
+            configured.push((frame.name.clone(), origin.clone()));
+        }
+    }
     RenderError::Math {
         kind,
         tex: tex.into(),
         message,
         span,
         origin: None,
+        configured: configured.into_boxed_slice(),
     }
 }
 
@@ -74,10 +94,10 @@ pub(super) fn render(
     display: bool,
     kind: &'static str,
     span: Range<usize>,
-    macros: &BTreeMap<String, String>,
+    macros: &Definitions,
 ) -> Result<String, RenderError> {
     katex::render_to_string(context(), tex, &settings(display, macros))
-        .map_err(|error| report(error, tex, kind, span))
+        .map_err(|error| report(error, tex, kind, span, macros))
 }
 
 pub(super) fn validate(
@@ -85,9 +105,9 @@ pub(super) fn validate(
     display: bool,
     kind: &'static str,
     span: Range<usize>,
-    macros: &BTreeMap<String, String>,
+    macros: &Definitions,
 ) -> Result<(), RenderError> {
     katex::parse(context(), tex, &settings(display, macros))
         .map(|_| ())
-        .map_err(|error| report(error, tex, kind, span))
+        .map_err(|error| report(error, tex, kind, span, macros))
 }

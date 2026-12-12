@@ -23,6 +23,96 @@ fn invalid_macro_expansion_suggests_checking_definitions() {
 }
 
 #[test]
+fn katex_reports_nested_macro_expansions_and_lexical_errors() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nmath = 'katex'\nmath_macros = ['macros.toml']\n",
+    );
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n",
+    );
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    fixture.write(
+        "math/macros.toml",
+        "'\\outer' = '\\inner{#1}'\n'\\inner' = '\\notacommand{#1}'\n",
+    );
+    fixture.write("content/en/index.md", "$\\outer{x}$\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid nested macro");
+    let report = format!("{error:?}");
+    let flattened = report.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flattened.contains("while expanding \\outer → \\inner"),
+        "{report}"
+    );
+    assert!(report.contains("math/macros.toml"), "{report}");
+    assert!(
+        report.contains("configured definition of \\outer"),
+        "{report}"
+    );
+    assert!(
+        report.contains("configured definition of \\inner"),
+        "{report}"
+    );
+
+    fixture.write(
+        "math/macros.toml",
+        "'\\inner' = 'GOOD'\n'\\other' = '\\badcommand'\n'\\identity' = '#1'\n",
+    );
+    fixture.write("content/en/index.md", "$\\let\\inner\\other\\inner$\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid local alias");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("configured definition of \\inner"),
+        "{report}"
+    );
+    assert!(!report.contains("invalid macro definition"), "{report}");
+
+    fixture.write("content/en/index.md", "$\\identity{\\badcommand}$\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid argument");
+    let report = format!("{error:?}");
+    assert!(!report.contains("configured definition of"), "{report}");
+
+    fixture.write("math/macros.toml", "'\\bad' = 'x\\'\n");
+    fixture.write("content/en/index.md", "$\\bad$\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid macro body");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("index.md")
+            && report.contains("\\bad")
+            && report.contains("Unexpected character"),
+        "{report}"
+    );
+}
+
+#[test]
+fn katex_macro_diagnostic_uses_the_effective_definition() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nmath = 'katex'\nmath_macros = ['base.toml']\n",
+    );
+    fixture.write("math/base.toml", "'\\example' = 'GOOD'\n");
+    fixture.write("math/page.toml", "'\\example' = '\\notacommand'\n");
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n[markdown]\nmath_macros = ['page.toml']\n",
+    );
+    fixture.write("content/en/index.md", "$\\example$\n");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid page macro");
+    let report = format!("{error:?}");
+    assert!(report.contains("math/page.toml"), "{report}");
+    assert!(
+        report.contains("configured definition of \\example"),
+        "{report}"
+    );
+    assert!(!report.contains("math/base.toml"), "{report}");
+}
+
+#[test]
 fn macro_maps_iterate_in_name_order_for_current_and_other_pages() {
     let fixture = Fixture::new();
     fixture.write("heine.toml", "[markdown]\nmath_macros = ['macros.toml']\n");

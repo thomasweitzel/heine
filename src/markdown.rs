@@ -437,6 +437,7 @@ pub(crate) enum RenderError {
         message: String,
         span: Range<usize>,
         origin: Option<crate::math_macros::Origin>,
+        configured: Box<[(String, crate::math_macros::Origin)]>,
     },
     #[error("could not resolve Markdown asset {id:?}: {message}")]
     Asset {
