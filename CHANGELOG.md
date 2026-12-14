@@ -32,6 +32,11 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Added
+
+- **Equation number prefixes.** Set an equation prefix per page or directory to
+  produce chapter-style numbers and matching references, such as `(2.1)`.
+
 ### Fixed
 
 - **KaTeX macro diagnostics.** Report lexical errors in expanded macro bodies

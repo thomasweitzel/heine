@@ -282,6 +282,7 @@ required = ["title", "published", "extra.author"]
 | `pages.footnotes.content` | string            | absent      | Simple declared-content name for one unsegmented `.md` file; each effective descendant must render                                          | Recursive default margin-footnote source                                                           |
 | `pages.footnotes`         | boolean           | absent      | Only `false`; requires an otherwise effective inherited margin-footnote setting                                                             | Suppresses that inherited default for this descriptor subtree                                      |
 | `pages.equations.content` | string | absent | Simple declared-content name for one unsegmented `.md` input in `katex` or `mathml` mode | Recursive default equation source |
+| `pages.equations.prefix` | string | absent | Starts and ends with an ASCII letter or digit; contains only ASCII letters, digits, dots, and hyphens | Prefix and dot before equation numbers |
 | `pages.equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that default for this subtree |
 | `pages.metadata.required` | array of strings  | `[]`        | `title`, `description`, `summary`, `authors`, `published`, `updated`, or `extra.<name>`                                                     | Adds requirements for descendant pages                                                             |
 
@@ -310,6 +311,7 @@ Each `.page` defines a page. Its ID is its path below its `content/<locale>/` tr
 | `footnotes.content`            | string                     | absent                   | Rendered page; simple declared-content name for one unsegmented `.md` file; requires the `footnotes` extension and global marker message | Selects the page's margin-footnote source                                    |
 | `footnotes`                    | boolean                    | absent                   | Only `false`; requires an otherwise effective inherited margin-footnote setting                                                          | Suppresses that inherited directory default for this page                    |
 | `equations.content` | string | absent | Rendered page; one declared unsegmented Markdown input in `katex` or `mathml` mode | Selects the page-local equation source |
+| `equations.prefix` | string | absent | Starts and ends with an ASCII letter or digit; contains only ASCII letters, digits, dots, and hyphens | Prefix and dot before equation numbers |
 | `equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that directory default for this page |
 | `taxonomies.<name>`            | non-empty array of strings | absent                   | `<name>` must be configured, the page must belong to its source collection, and terms are literal portable filename components           | `page.taxonomies.<name>` term links                                          |
 | `weight`                       | integer or boolean         | `0`, except index pages  | Integer, or exactly `false` on a non-index page                                                                                          | `page.weight`; `false` excludes a non-index page from sibling ordering       |
@@ -531,9 +533,11 @@ ASCII letters, digits, `_`, or `-`; they are case-sensitive and unique per
 input. Heine numbers labels in source order, resolves forward references, and
 reports missing or duplicate labels. Empty links show the number in parentheses;
 other links retain their text. Generated targets use `__heine-equation-` plus
-the label. A labeled expression must omit its own TeX tag or automatic
-numbering; Heine does not check for a conflict. Templates and trusted raw HTML
-must avoid the reserved target prefix.
+the label. An optional prefix is followed by a dot and the input-local number
+in equations and automatic references. A nearer equation selection replaces
+the complete inherited selection, including its prefix. A labeled expression
+must omit its own TeX tag or automatic numbering; Heine does not check for a
+conflict. Templates and trusted raw HTML must avoid the reserved target prefix.
 
 The following boundaries are part of the current contract:
 
