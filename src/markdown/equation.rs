@@ -1,16 +1,51 @@
 //! Source planning for page-local equation references.
 
-use std::{collections::BTreeMap, ops::Range, path::Path};
+use std::{collections::BTreeMap, fmt, ops::Range, path::Path};
 
 use miette::{Diagnostic, NamedSource, SourceSpan};
 use thiserror::Error;
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
+/// An authored component of an equation number, checked for safe output.
+#[derive(Debug, Clone)]
+pub(crate) struct EquationPrefix(String);
+
+impl EquationPrefix {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        let bytes = value.as_bytes();
+        if bytes.first().is_some_and(u8::is_ascii_alphanumeric)
+            && bytes.last().is_some_and(u8::is_ascii_alphanumeric)
+            && bytes
+                .iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+        {
+            Some(Self(value.to_owned()))
+        } else {
+            None
+        }
+    }
+}
+
+struct EquationNumber<'a> {
+    prefix: Option<&'a EquationPrefix>,
+    number: usize,
+}
+
+impl fmt::Display for EquationNumber<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(formatter, "{}.", prefix.0)?;
+        }
+        self.number.fmt(formatter)
+    }
+}
+
 /// Resolved equation labels for one declared Markdown input.
 #[derive(Debug, Clone)]
 pub(crate) struct EquationPlan {
     content: String,
+    prefix: Option<EquationPrefix>,
     equations: Vec<Equation>,
     numbers: BTreeMap<String, usize>,
 }
@@ -27,6 +62,7 @@ impl EquationPlan {
 
     pub(crate) fn resolve(
         content: String,
+        prefix: Option<EquationPrefix>,
         path: &Path,
         input: &str,
         authored: &str,
@@ -52,6 +88,7 @@ impl EquationPlan {
             .collect();
         Ok(Self {
             content,
+            prefix,
             equations,
             numbers,
         })
@@ -59,6 +96,13 @@ impl EquationPlan {
 
     pub(crate) fn number(&self, label: &str) -> Option<usize> {
         self.numbers.get(label).copied()
+    }
+
+    pub(crate) fn format_number(&self, number: usize) -> impl fmt::Display + '_ {
+        EquationNumber {
+            prefix: self.prefix.as_ref(),
+            number,
+        }
     }
 
     pub(crate) fn is_label_text(&self, span: &Range<usize>) -> bool {
@@ -74,7 +118,7 @@ impl EquationPlan {
         &self,
         events: impl IntoIterator<Item = (Event<'a>, Range<usize>)>,
     ) -> Vec<(Event<'a>, Range<usize>)> {
-        apply(events, &self.equations, &self.numbers)
+        apply(events, &self.equations, &self.numbers, self.prefix.as_ref())
     }
 
     pub(crate) fn rebase(&mut self, offsets: &super::rebase::Rebase) -> Result<(), Range<usize>> {
@@ -377,6 +421,7 @@ fn apply<'a>(
     events: impl IntoIterator<Item = (Event<'a>, Range<usize>)>,
     equations: &[Equation],
     numbers: &BTreeMap<String, usize>,
+    prefix: Option<&EquationPrefix>,
 ) -> Vec<(Event<'a>, Range<usize>)> {
     let events = events.into_iter();
     let mut output = Vec::with_capacity(events.size_hint().0);
@@ -410,7 +455,10 @@ fn apply<'a>(
                         Event::Html(
                             format!(
                                 "</div><span class=\"heine-equation-number\">({})</span></div>",
-                                equation.number
+                                EquationNumber {
+                                    prefix,
+                                    number: equation.number
+                                }
                             )
                             .into(),
                         ),
@@ -457,7 +505,10 @@ fn apply<'a>(
                         matches!(event, Event::Start(Tag::Link { .. })) && *event_span == opening
                     })
                 {
-                    output.push((Event::Text(format!("({number})").into()), span.clone()));
+                    output.push((
+                        Event::Text(format!("({})", EquationNumber { prefix, number }).into()),
+                        span.clone(),
+                    ));
                 }
                 output.push((Event::End(TagEnd::Link), span));
             }
@@ -550,7 +601,7 @@ fn applies_labels_and_resolves_empty_and_named_links() {
         .collect();
     pulldown_cmark::html::push_html(
         &mut html,
-        apply(events, &equations, &numbers)
+        apply(events, &equations, &numbers, None)
             .into_iter()
             .map(|(event, _)| event),
     );

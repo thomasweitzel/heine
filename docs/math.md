@@ -129,11 +129,26 @@ also needs to be readable in those renderers. Equation references use `eq:`
 links. When citations are enabled, `[@eq-sum]` refers to a bibliography key;
 it never resolves an equation label.
 
+For chapter-style numbers, add a prefix to the equation selection:
+
+```toml
+[equations]
+content = "main"
+prefix = "2"
+```
+
+The equations and their empty references display `(2.1)`, `(2.2)`, and so on.
+The prefix starts and ends with an ASCII letter or digit and may also contain
+dots and hyphens. For example, `A` gives `(A.1)` and `2.3` gives `(2.3.1)`.
+Set the prefix to match the chapter; Heine numbers equations independently
+within each input and does not check prefixes across pages.
+
 The input must use `katex` or `mathml` and the page must have a template. Render
 the input with `markdown(content="main")` and place its complete result on the
 page exactly once. A directory can select the default input with
 `[pages.equations]` and `content = "main"`. A nearer directory or page can
 replace that selection; `equations = false` suppresses an inherited selection.
+An override replaces the complete selection, including its prefix.
 
 A labeled equation must be a top-level Markdown block. Equations inside lists,
 quotes, footnotes, and block components cannot carry labels. References may

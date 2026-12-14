@@ -872,6 +872,7 @@ pub(super) fn load_page(
             let input = component.map_or(authored, |plan| plan.normalized());
             crate::markdown::equation::EquationPlan::resolve(
                 settings.content.clone(),
+                settings.prefix.clone(),
                 &source.display_path,
                 input,
                 authored,

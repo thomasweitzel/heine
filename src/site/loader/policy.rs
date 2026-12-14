@@ -233,6 +233,31 @@ pub(super) fn parse_content_selection(
                     format!("{feature}.content must be a simple declared content name"),
                 ));
             }
+            let prefix = if feature == "equations" {
+                if let Some(value) = table.remove("prefix") {
+                    let prefix_span = table_key_span(source, span, table_name, "prefix");
+                    let prefix = value.as_str().ok_or_else(|| {
+                        invalid(
+                            path,
+                            source,
+                            prefix_span,
+                            "equations.prefix must be a string",
+                        )
+                    })?;
+                    Some(crate::markdown::equation::EquationPrefix::parse(prefix).ok_or_else(|| {
+                        invalid(
+                            path,
+                            source,
+                            prefix_span,
+                            "equations.prefix must start and end with an ASCII letter or digit and contain only ASCII letters, digits, dots, or hyphens",
+                        )
+                    })?)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
             if let Some((field, _)) = table.into_iter().next() {
                 return Err(invalid(
                     path,
@@ -243,6 +268,7 @@ pub(super) fn parse_content_selection(
             }
             Ok(ContentSelectionPolicy::Enabled(ContentSelectionSettings {
                 content,
+                prefix,
                 content_span: table_key_span(source, span, table_name, "content"),
                 span,
             }))
@@ -473,6 +499,7 @@ pub(in crate::site) enum ContentSelectionPolicy {
 #[derive(Debug, Clone)]
 pub(in crate::site) struct ContentSelectionSettings {
     pub(super) content: String,
+    pub(super) prefix: Option<crate::markdown::equation::EquationPrefix>,
     pub(super) content_span: SourceSpan,
     pub(super) span: SourceSpan,
 }

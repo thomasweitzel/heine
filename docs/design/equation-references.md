@@ -38,9 +38,11 @@ A directory descriptor supplies the same setting as a recursive default:
 content = "main"
 ```
 
-The nearest complete setting wins; `equations = false` suppresses an inherited
-setting. This follows the existing table-of-contents, margin-footnote, and
-citation configuration. No site-wide setting is needed to select page inputs.
+Either setting may include a `prefix`, such as `"2"` for chapter-style
+equation numbers. The nearest complete setting wins, including its prefix;
+`equations = false` suppresses an inherited setting. This follows the existing
+table-of-contents, margin-footnote, and citation configuration. No site-wide
+setting is needed to select page inputs.
 
 ## Composition
 
@@ -74,6 +76,9 @@ See [](eq:energy).
 A label-shaped string on the following line remains ordinary Markdown text.
 
 For the selected input, Heine numbers labeled display blocks in source order.
+An optional prefix and a dot precede the input-local number, so prefix `"2"`
+produces `(2.1)`, `(2.2)`, and so on. The author maintains the prefix; Heine
+does not derive it from page order or check it across pages.
 An empty link displays the resolved number in parentheses. A nonempty link
 keeps its authored text, for example `[the energy equation](eq:energy)`.
 Forward and backward references work; missing and duplicate labels are errors.

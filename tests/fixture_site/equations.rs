@@ -42,6 +42,93 @@ fn renders_forward_backward_and_named_equation_references_in_both_modes() {
 }
 
 #[test]
+fn equation_prefix_formats_numbers_and_references_in_both_modes() {
+    for mode in ["katex", "mathml"] {
+        let fixture = fixture_for(
+            mode,
+            "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\nprefix='A-1.2'\n[toc]\ncontent='main'\n",
+            "# See [](eq:b)\n\n$$x$$ {#eq-a}\n\n$$y$$ {#eq-b}\n\nSee [](eq:a).\n",
+        );
+        fixture.write("templates/page.tera", "{% for h in page.toc.headings %}[{{ h.text }}]{% endfor %}{{ markdown(content='main') }}");
+        build_at(fixture.path(), BuildMode::Full).expect("prefixed equations build");
+        let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+        assert!(
+            output.contains("heine-equation-number\">(A-1.2.1)</span>"),
+            "{output}"
+        );
+        assert!(
+            output.contains("href=\"#__heine-equation-b\">(A-1.2.2)</a>"),
+            "{output}"
+        );
+        assert!(output.contains("See (A-1.2.2)"), "{output}");
+    }
+}
+
+#[test]
+fn equation_prefix_follows_nearest_complete_selection() {
+    let fixture = fixture_for(
+        "katex",
+        "template='page.tera'\ncontent.main='index.md'\n",
+        "$$x$$ {#eq-a}\n",
+    );
+    fixture.write(
+        "content/en/_directory.toml",
+        "[pages.equations]\ncontent='main'\nprefix='2'\n",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("inherited prefix");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("heine-equation-number\">(2.1)</span>"));
+    fixture.write(
+        "content/en/index.page",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\nprefix='A'\n",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("override prefix");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("heine-equation-number\">(A.1)</span>"));
+    fixture.write(
+        "content/en/index.page",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("override without prefix");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("heine-equation-number\">(1)</span>"));
+}
+
+#[test]
+fn rejects_invalid_equation_prefixes() {
+    for prefix in ["''", "'.1'", "'1.'", "'-A'", "'A-'", "'a b'", "'ä'", "3"] {
+        let page = format!(
+            "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\nprefix={prefix}\n"
+        );
+        let fixture = fixture_for("katex", &page, "$$x$$ {#eq-a}\n");
+        let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid prefix");
+        let report = format!("{error:?}");
+        assert!(error.to_string().contains("equations.prefix"), "{report}");
+        assert!(
+            report.contains("index.page") && report.contains("prefix="),
+            "{report}"
+        );
+    }
+
+    let fixture = fixture_for(
+        "katex",
+        "template='page.tera'\ncontent.main='index.md'\n",
+        "$$x$$ {#eq-a}\n",
+    );
+    fixture.write(
+        "content/en/_directory.toml",
+        "[pages.equations]\ncontent='main'\nprefix='bad!'\n",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid directory prefix");
+    let report = format!("{error:?}");
+    assert!(error.to_string().contains("equations.prefix"), "{report}");
+    assert!(
+        report.contains("_directory.toml") && report.contains("prefix='bad!'"),
+        "{report}"
+    );
+}
+
+#[test]
 fn reports_missing_and_duplicate_equations_at_the_markdown_source() {
     for (markdown, expected) in [
         ("See [](eq:missing).", "not declared"),
@@ -544,6 +631,11 @@ fn search_and_word_counts_omit_label_syntax_and_include_reference_text() {
     let search = fs::read_to_string(fixture.path().join("public/search/site.json")).unwrap();
     assert!(search.contains("See (1)"), "{search}");
     assert!(!search.contains("#eq-sum"), "{search}");
+
+    fixture.write("content/en/index.page", "template='page.tera'\ntitle='Post'\ncollections=['posts']\ncontent.main='index.md'\n[equations]\ncontent='main'\nprefix='2'\n");
+    build_at(fixture.path(), BuildMode::Full).expect("index prefixed equations");
+    let search = fs::read_to_string(fixture.path().join("public/search/site.json")).unwrap();
+    assert!(search.contains("See (2.1)"), "{search}");
 }
 
 #[test]

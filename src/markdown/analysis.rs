@@ -283,7 +283,7 @@ fn analyze_inner(
                 }
                 Event::End(TagEnd::Link) => {
                     if let Some((number, true)) = equation_reference.take() {
-                        let number = format!("({number})");
+                        let number = format!("({})", plan.format_number(number));
                         text.push(&number);
                         if collect_search_sections {
                             section.text.push_str(&number);
