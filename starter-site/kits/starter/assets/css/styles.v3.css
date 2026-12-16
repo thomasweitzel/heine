@@ -965,6 +965,20 @@ a:focus-visible {
     gap: var(--spacing-m);
 }
 
+.prose .heine-equation:target {
+    position: relative;
+    scroll-margin-block: var(--sticky-header-block-size);
+}
+
+.prose .heine-equation:target::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--spacing-s));
+    border: var(--border);
+    border-radius: var(--radius);
+    pointer-events: none;
+}
+
 .prose .heine-equation-math {
     min-width: 0;
 }
