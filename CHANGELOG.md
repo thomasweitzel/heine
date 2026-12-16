@@ -3,9 +3,9 @@
 All notable user-facing changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Until 1.0, Heine uses `0.y.0` for deliberate public contract additions or
-changes expected to require migration in ordinary use. It uses `0.y.z` for
-fixes and documentation improvements that preserve practical compatibility.
+Until 1.0, Heine uses `0.y.0` for public contract changes expected to require
+migration in ordinary use. It uses `0.y.z` for additions, fixes, and
+documentation improvements that preserve practical compatibility.
 A patch fix may introduce a protective limit that rejects impractical inputs;
 its entry explains the limit and any required migration.
 
