@@ -12,14 +12,16 @@ An article can display equations with KaTeX, but references to equation
 numbers must be maintained by hand. KaTeX can produce automatic numbers using
 CSS counters, but Heine cannot use those numbers for checked references.
 
-The initial scope is one selected, unsegmented Markdown input on a page. An
-author-chosen label identifies an equation independently of its displayed
-number. Heine resolves labels before rendering, allowing forward references
-and reporting missing or duplicate labels at their authored locations.
+Each page selects one unsegmented Markdown input. An author-chosen label
+identifies an equation independently of its displayed number. Heine resolves
+labels before rendering, allowing forward references and reporting missing or
+duplicate labels at their authored locations.
 
 The feature uses the built-in `katex` and `mathml` modes. In
 `tex` mode an external renderer owns TeX processing, while `off` does not
-recognize Markdown math. Cross-page references, multiple inputs, and numbering
+recognize Markdown math. Reference-only inputs may use either mode. The
+[cross-page reference design](cross-page-equation-references.md) extends the
+original page-local relationship. Multiple selected inputs and numbering
 individual rows within TeX environments need separate designs.
 
 ## Configuration

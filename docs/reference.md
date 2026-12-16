@@ -281,7 +281,7 @@ required = ["title", "published", "extra.author"]
 | `pages.toc`               | boolean           | absent      | Only `false`; requires an otherwise effective inherited table of contents                                                                   | Suppresses that inherited default for this descriptor subtree                                      |
 | `pages.footnotes.content` | string            | absent      | Simple declared-content name for one unsegmented `.md` file; each effective descendant must render                                          | Recursive default margin-footnote source                                                           |
 | `pages.footnotes`         | boolean           | absent      | Only `false`; requires an otherwise effective inherited margin-footnote setting                                                             | Suppresses that inherited default for this descriptor subtree                                      |
-| `pages.equations.content` | string | absent | Simple declared-content name for one unsegmented `.md` input in `katex` or `mathml` mode | Recursive default equation source |
+| `pages.equations.content` | string | absent | Simple declared-content name for one unsegmented `.md` input; labeled equations require `katex` or `mathml` | Recursive default equation source |
 | `pages.equations.prefix` | string | absent | Starts and ends with an ASCII letter or digit; contains only ASCII letters, digits, dots, and hyphens | Prefix and dot before equation numbers |
 | `pages.equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that default for this subtree |
 | `pages.metadata.required` | array of strings  | `[]`        | `title`, `description`, `summary`, `authors`, `published`, `updated`, or `extra.<name>`                                                     | Adds requirements for descendant pages                                                             |
@@ -310,7 +310,7 @@ Each `.page` defines a page. Its ID is its path below its `content/<locale>/` tr
 | `toc`                          | boolean                    | absent                   | Only `false`; requires an otherwise effective inherited table of contents                                                                | Suppresses that inherited directory default for this page                    |
 | `footnotes.content`            | string                     | absent                   | Rendered page; simple declared-content name for one unsegmented `.md` file; requires the `footnotes` extension and global marker message | Selects the page's margin-footnote source                                    |
 | `footnotes`                    | boolean                    | absent                   | Only `false`; requires an otherwise effective inherited margin-footnote setting                                                          | Suppresses that inherited directory default for this page                    |
-| `equations.content` | string | absent | Rendered page; one declared unsegmented Markdown input in `katex` or `mathml` mode | Selects the page-local equation source |
+| `equations.content` | string | absent | Rendered page; one declared unsegmented Markdown input; labeled equations require `katex` or `mathml` | Selects the page-local equation source |
 | `equations.prefix` | string | absent | Starts and ends with an ASCII letter or digit; contains only ASCII letters, digits, dots, and hyphens | Prefix and dot before equation numbers |
 | `equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that directory default for this page |
 | `taxonomies.<name>`            | non-empty array of strings | absent                   | `<name>` must be configured, the page must belong to its source collection, and terms are literal portable filename components           | `page.taxonomies.<name>` term links                                          |
@@ -525,9 +525,15 @@ The function reads from the current page. Content obtained from another page
 must not contain renderer directives when passed to the filter.
 
 For [equation references](math.md#number-and-reference-equations), the selected
-input contains top-level display math followed by `{#eq-label}` on the same
-line as its closing `$$`, and links with `eq:label` destinations. A
-label-shaped string on the following line remains ordinary Markdown text.
+input may contain top-level display math followed by `{#eq-label}` on the same
+line as its closing `$$`, as well as links with `eq:label` or `eq:page-id#label`
+destinations. Labeled equations require `katex` or `mathml`; reference-only
+inputs may also use `off` or `tex`. The last `#` separates a qualified
+reference's page ID from its label. Heine resolves the page in the current
+locale, requiring a rendered page with the labeled equation. Percent escapes
+in the authored page ID remain literal. A self-qualified reference uses a
+local fragment URL. A label-shaped string on the following line remains
+ordinary Markdown text.
 Labels begin with an ASCII letter and continue with
 ASCII letters, digits, `_`, or `-`; they are case-sensitive and unique per
 input. Heine numbers labels in source order, resolves forward references, and

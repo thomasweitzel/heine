@@ -34,6 +34,9 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Added
 
+- **Cross-page equation references.** Link to a labeled equation on another
+  page and display its checked, automatically updated number. Reference-only
+  inputs can use any math mode.
 - **Equation number prefixes.** Set an equation prefix per page or directory to
   produce chapter-style numbers and matching references, such as `(2.1)`.
 

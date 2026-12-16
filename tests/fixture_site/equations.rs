@@ -10,6 +10,375 @@ fn fixture_for(mode: &str, page: &str, markdown: &str) -> Fixture {
 }
 
 #[test]
+fn cross_page_equation_reference_uses_target_number_in_reference_only_input() {
+    for mode in ["off", "tex"] {
+        let fixture = fixture_for(
+            "katex",
+            &format!(
+                "template='page.tera'\ncontent.main='index.md'\n[markdown.math]\nmain='{mode}'\n[equations]\ncontent='main'\n"
+            ),
+            "See [](eq:chapter/index#energy).\n",
+        );
+        fixture.write(
+            "content/en/chapter/index.page",
+            "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\nprefix='2'\n",
+        );
+        fixture.write("content/en/chapter/main.md", "$$x$$ {#eq-energy}\n");
+        build_at(fixture.path(), BuildMode::Full).expect("cross-page reference builds");
+        let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+        assert!(
+            output.contains("chapter/index.html#__heine-equation-energy\">(2.1)</a>"),
+            "{output}"
+        );
+    }
+}
+
+#[test]
+fn cross_page_equation_references_allow_cycles_and_self_qualification() {
+    for mode in ["katex", "mathml"] {
+        let fixture = fixture_for(
+            mode,
+            "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\nprefix='1'\n",
+            "See [](eq:chapter/index#same), [](eq:index#same), and [chapter](eq:chapter/index#same).\n\n$$x$$ {#eq-same}\n",
+        );
+        fixture.write("content/en/chapter/index.page", "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\nprefix='2'\n");
+        fixture.write(
+            "content/en/chapter/main.md",
+            "See [](eq:index#same).\n\n$$y$$ {#eq-same}\n",
+        );
+        build_at(fixture.path(), BuildMode::Full).expect("cyclic references build");
+        let root = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+        let chapter = fs::read_to_string(fixture.path().join("public/chapter/index.html")).unwrap();
+        assert!(
+            root.contains("href=\"/chapter/index.html#__heine-equation-same\">(2.1)</a>"),
+            "{root}"
+        );
+        assert!(
+            root.contains("href=\"#__heine-equation-same\">(1.1)</a>"),
+            "{root}"
+        );
+        assert!(
+            root.contains("href=\"/chapter/index.html#__heine-equation-same\">chapter</a>"),
+            "{root}"
+        );
+        assert!(
+            chapter.contains("href=\"/index.html#__heine-equation-same\">(1.1)</a>"),
+            "{chapter}"
+        );
+    }
+}
+
+#[test]
+fn cross_page_equation_references_report_missing_targets() {
+    let fixture = fixture_for(
+        "katex",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        "See [](eq:missing/index#energy).\n",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("missing target page");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("index.md") && report.contains("missing/index"),
+        "{report}"
+    );
+
+    fixture.write(
+        "content/en/chapter/index.page",
+        "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+    );
+    fixture.write("content/en/chapter/main.md", "No equations.\n");
+    fixture.write("content/en/index.md", "See [](eq:chapter/index#energy).\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("missing target equation");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("index.md") && report.contains("energy") && report.contains("not declared"),
+        "{report}"
+    );
+}
+
+#[test]
+fn cross_page_equation_references_report_invalid_destinations() {
+    for destination in ["eq:#energy", "eq:chapter#", "eq:chapter#1"] {
+        let fixture = fixture_for(
+            "katex",
+            "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+            &format!("See []({destination}).\n"),
+        );
+        let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid reference");
+        let report = format!("{error:?}");
+        assert!(
+            report.contains("index.md") && report.contains("invalid equation reference"),
+            "{report}"
+        );
+    }
+    let fixture = fixture_for(
+        "katex",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        "See [](eq:/chapter#energy).\n",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid page ID");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("index.md") && report.contains("page id"),
+        "{report}"
+    );
+}
+
+#[test]
+fn cross_page_equation_diagnostics_point_to_the_authored_reference() {
+    for (destination, message) in [
+        ("eq:#energy", "invalid equation reference"),
+        ("eq:missing/index#energy", "missing/index"),
+        ("eq:chapter/index#energy", "not declared"),
+    ] {
+        let fixture = fixture_for(
+            "mathml",
+            "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+            &format!("First paragraph.\n\nSee []({destination}).\n"),
+        );
+        fixture.write(
+            "content/en/chapter/index.page",
+            "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+        );
+        fixture.write("content/en/chapter/main.md", "No equations.\n");
+        let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid reference");
+        let report = format!("{error:?}");
+        assert!(report.contains("index.md:3:5"), "{report}");
+        assert!(report.contains(message), "{report}");
+    }
+}
+
+#[test]
+fn cross_page_equation_references_respect_draft_publication() {
+    let fixture = fixture_for(
+        "katex",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        "See [](eq:chapter/index#energy).\n",
+    );
+    fixture.write(
+        "content/en/chapter/index.page",
+        "draft=true\ntemplate='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+    );
+    fixture.write("content/en/chapter/main.md", "$$x$$ {#eq-energy}\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("draft target is excluded");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("index.md") && report.contains("draft = true"),
+        "{report}"
+    );
+    build_at_with_options(
+        fixture.path(),
+        BuildOptions::new(BuildMode::Full).preview_drafts(),
+    )
+    .expect("draft reference works in preview");
+}
+
+#[test]
+fn cross_page_equation_references_use_markdown_destinations_as_page_ids() {
+    let fixture = fixture_for(
+        "mathml",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        "[](eq:part#one/index#energy) [](eq:part\\#one/index#energy) [reference][e] [](eq:literal%23/index#energy) [](<eq:with space/index#energy>) [](eq:über/index#energy)\n\n[e]: eq:part&#35;one/index#energy\n",
+    );
+    fixture.write(
+        "content/en/part#one/index.page",
+        "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+    );
+    fixture.write("content/en/part#one/main.md", "$$x$$ {#eq-energy}\n");
+    for path in ["literal%23", "with space", "über"] {
+        fixture.write(
+            format!("content/en/{path}/index.page"),
+            "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+        );
+        fixture.write(format!("content/en/{path}/main.md"), "$$x$$ {#eq-energy}\n");
+    }
+    build_at(fixture.path(), BuildMode::Full).expect("page ID containing # builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert_eq!(
+        output
+            .matches("href=\"/part%23one/index.html#__heine-equation-energy\"")
+            .count(),
+        3,
+        "{output}"
+    );
+    assert!(output.contains(">reference</a>"), "{output}");
+    assert!(
+        output.contains("/literal%2523/index.html#__heine-equation-energy"),
+        "{output}"
+    );
+    assert!(
+        output.contains("/with%20space/index.html#__heine-equation-energy"),
+        "{output}"
+    );
+    assert!(
+        output.contains("/%C3%BCber/index.html#__heine-equation-energy"),
+        "{output}"
+    );
+}
+
+#[test]
+fn cross_page_equation_references_resolve_in_the_current_locale_and_base_path() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[i18n]\ndefault_locale='en'\n[i18n.locales.en]\ndirection='ltr'\n[i18n.locales.de]\ndirection='ltr'\n[site]\nbase_path='/example/'\n[markdown]\nmath='mathml'\n");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    for locale in ["en", "de"] {
+        fixture.write(
+            format!("content/{locale}/index.page"),
+            "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        );
+        fixture.write(
+            format!("content/{locale}/index.md"),
+            "See [](eq:chapter/index#energy).\n",
+        );
+        fixture.write(
+            format!("content/{locale}/chapter/index.page"),
+            "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+        );
+        fixture.write(
+            format!("content/{locale}/chapter/main.md"),
+            "$$x$$ {#eq-energy}\n",
+        );
+    }
+    build_at(fixture.path(), BuildMode::Full).expect("localized references build");
+    let english = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    let german = fs::read_to_string(fixture.path().join("public/de/index.html")).unwrap();
+    assert!(
+        english.contains("href=\"/example/chapter/index.html#__heine-equation-energy\""),
+        "{english}"
+    );
+    assert!(
+        german.contains("href=\"/example/de/chapter/index.html#__heine-equation-energy\""),
+        "{german}"
+    );
+
+    fixture.write("content/de/chapter/main.md", "$$x$$ {#eq-other}\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("missing localized label");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("content/de/index.md") && report.contains("energy"),
+        "{report}"
+    );
+}
+
+#[test]
+fn cross_page_equation_references_update_heading_and_search_text() {
+    let fixture = fixture_for(
+        "mathml",
+        "template='page.tera'\ntitle='Article'\ncollections=['posts']\ncontent.main='index.md'\n[equations]\ncontent='main'\n[toc]\ncontent='main'\n",
+        "# See [](eq:chapter/index#energy)\n",
+    );
+    fixture.write("heine.toml", "[markdown]\nmath='mathml'\n[collections.posts]\norder='id-asc'\n[search.site]\ncollections=['posts']\npath='search/site.json'\nversioned=false\n");
+    fixture.write("templates/page.tera", "{% if page.toc %}{% for h in page.toc.headings %}[{{ h.text }}]{% endfor %}{% endif %}{{ markdown(content='main') }}");
+    fixture.write(
+        "content/en/chapter/index.page",
+        "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\nprefix='2'\n",
+    );
+    fixture.write("content/en/chapter/main.md", "$$x$$ {#eq-energy}\n");
+    build_at(fixture.path(), BuildMode::Full).expect("cross-page heading builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    let search = fs::read_to_string(fixture.path().join("public/search/site.json")).unwrap();
+    assert!(output.contains("[See (2.1)]"), "{output}");
+    assert!(
+        output.contains("#__heine-equation-energy\">(2.1)</a>"),
+        "{output}"
+    );
+    assert!(search.contains("See (2.1)"), "{search}");
+
+    fixture.write(
+        "content/en/chapter/main.md",
+        "$$y$$ {#eq-first}\n\n$$x$$ {#eq-energy}\n",
+    );
+    fs::File::open(fixture.path().join("content/en/chapter/main.md"))
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(SystemTime::now() + Duration::from_secs(2)))
+        .unwrap();
+    build_at(fixture.path(), BuildMode::Quick).expect("quick build after target edit");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    let search = fs::read_to_string(fixture.path().join("public/search/site.json")).unwrap();
+    assert!(output.contains("[See (2.2)]"), "{output}");
+    assert!(search.contains("See (2.1)"), "{search}");
+
+    build_at(fixture.path(), BuildMode::Full).expect("full build after target edit");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    let search = fs::read_to_string(fixture.path().join("public/search/site.json")).unwrap();
+    assert!(output.contains("[See (2.2)]"), "{output}");
+    assert!(search.contains("See (2.2)"), "{search}");
+}
+
+#[test]
+fn cross_page_equation_references_work_in_component_bodies() {
+    let fixture = fixture_for(
+        "mathml",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        ":::component[site.note]\nSee [](eq:chapter/index#energy).\n:::\n",
+    );
+    fixture.write(
+        "templates/components.tera",
+        "{% component site.note() %}<aside>{{ body }}</aside>{% endcomponent site.note %}",
+    );
+    fixture.write(
+        "content/en/chapter/index.page",
+        "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+    );
+    fixture.write("content/en/chapter/main.md", "$$x$$ {#eq-energy}\n");
+    build_at(fixture.path(), BuildMode::Full).expect("cross-page component reference builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(
+        output.contains(
+            "<aside><p>See <a href=\"/chapter/index.html#__heine-equation-energy\">(1)</a>"
+        ),
+        "{output}"
+    );
+}
+
+#[test]
+fn quick_build_updates_every_paginated_cross_page_reference() {
+    let fixture = fixture_for(
+        "katex",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n[pagination]\ncollection='posts'\nper_page=1\n",
+        "See [](eq:chapter/index#energy).\n",
+    );
+    fixture.write(
+        "heine.toml",
+        "[markdown]\nmath='katex'\n[collections.posts]\norder='id-asc'\n",
+    );
+    fixture.write(
+        "content/en/chapter/index.page",
+        "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+    );
+    fixture.write("content/en/chapter/main.md", "$$x$$ {#eq-energy}\n");
+    for name in ["a", "b"] {
+        fixture.write(format!("content/en/{name}.page"), &format!("template='page.tera'\ntitle='{name}'\ncollections=['posts']\ncontent.main='{name}.md'\n"));
+        fixture.write(format!("content/en/{name}.md"), "Post.\n");
+    }
+    build_at(fixture.path(), BuildMode::Full).expect("initial paginated build");
+    fixture.write(
+        "content/en/chapter/main.md",
+        "$$y$$ {#eq-first}\n\n$$x$$ {#eq-energy}\n",
+    );
+    fs::File::open(fixture.path().join("content/en/chapter/main.md"))
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(SystemTime::now() + Duration::from_secs(2)))
+        .unwrap();
+    build_at(fixture.path(), BuildMode::Quick).expect("quick paginated build");
+    for path in ["public/index.html", "public/page/2.html"] {
+        let output = fs::read_to_string(fixture.path().join(path)).unwrap();
+        assert!(
+            output.contains("#__heine-equation-energy\">(2)</a>"),
+            "{path}: {output}"
+        );
+    }
+    build_at(fixture.path(), BuildMode::Full).expect("full paginated build after target edit");
+    for path in ["public/index.html", "public/page/2.html"] {
+        let output = fs::read_to_string(fixture.path().join(path)).unwrap();
+        assert!(
+            output.contains("#__heine-equation-energy\">(2)</a>"),
+            "{path}: {output}"
+        );
+    }
+}
+
+#[test]
 fn renders_forward_backward_and_named_equation_references_in_both_modes() {
     for mode in ["katex", "mathml"] {
         let fixture = fixture_for(
@@ -147,16 +516,23 @@ fn reports_missing_and_duplicate_equations_at_the_markdown_source() {
 }
 
 #[test]
-fn rejects_modes_that_do_not_render_math() {
-    for mode in ["off", "tex"] {
-        let fixture = fixture_for(
-            mode,
-            "template = 'page.tera'\ncontent.main = 'index.md'\n[equations]\ncontent = 'main'\n",
-            "$$x$$ {#eq-a}",
-        );
-        let error = build_at(fixture.path(), BuildMode::Full).expect_err("unsupported math mode");
-        assert!(format!("{error:?}").contains("katex or mathml"));
-    }
+fn labeled_equations_require_a_math_renderer() {
+    let fixture = fixture_for(
+        "tex",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n[equations]\ncontent = 'main'\n",
+        "$$x$$ {#eq-a}",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("unsupported math mode");
+    assert!(format!("{error:?}").contains("katex or mathml"));
+
+    let fixture = fixture_for(
+        "off",
+        "template = 'page.tera'\ncontent.main = 'index.md'\n[equations]\ncontent = 'main'\n",
+        "$$x$$ {#eq-a}",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("math remains ordinary text when off");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("{#eq-a}"), "{output}");
 }
 
 #[test]
@@ -351,11 +727,12 @@ fn unselected_input_keeps_ordinary_eq_links() {
     let fixture = fixture_for(
         "katex",
         "template='page.tera'\ncontent.main='index.md'\n",
-        "[label](eq:external)\n",
+        "[label](eq:external) [qualified](eq:page/index#label)\n",
     );
     build_at(fixture.path(), BuildMode::Full).expect("ordinary link");
     let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
     assert!(output.contains("href=\"eq:external\""), "{output}");
+    assert!(output.contains("href=\"eq:page/index#label\""), "{output}");
 }
 
 #[cfg(unix)]

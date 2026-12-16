@@ -143,12 +143,38 @@ dots and hyphens. For example, `A` gives `(A.1)` and `2.3` gives `(2.3.1)`.
 Set the prefix to match the chapter; Heine numbers equations independently
 within each input and does not check prefixes across pages.
 
-The input must use `katex` or `mathml` and the page must have a template. Render
-the input with `markdown(content="main")` and place its complete result on the
-page exactly once. A directory can select the default input with
-`[pages.equations]` and `content = "main"`. A nearer directory or page can
-replace that selection; `equations = false` suppresses an inherited selection.
-An override replaces the complete selection, including its prefix.
+The page must have a template. Render the selected input with
+`markdown(content="main")` and place its complete result on the page exactly
+once. An input with labeled equations must use `katex` or `mathml`; an input
+that only references equations may also use `off` or `tex`. With `off`, math
+delimiters and label-shaped text remain ordinary Markdown. A directory can
+select the default input with `[pages.equations]` and `content = "main"`. A
+nearer directory or page can replace that selection; `equations = false`
+suppresses an inherited selection. An override replaces the complete selection,
+including its prefix.
+
+To reference an equation on another page, give its page ID and label:
+
+```markdown
+See [](eq:chapters/one/index#energy), or [the energy equation](eq:chapters/one/index#energy).
+```
+
+Select the referring input with `[equations]` as shown above. The target must
+be a rendered page in the current locale with a selected equation input and the
+label `{#eq-energy}`. An empty link displays the target's number; authored
+link text stays unchanged. Heine checks the target and reports errors at the
+reference. Use prefixes or descriptive link text when numbers from different
+pages would otherwise be ambiguous.
+
+The final `#` separates the page ID from the label, so page IDs can themselves
+contain `#`. Percent escapes in the authored ID remain literal; Heine encodes
+the resolved output URL. A self-qualified reference uses the same local
+fragment URL as an unqualified reference. Moving an equation to another page
+requires updating references to its old page.
+
+After a target's Markdown changes, a quick build updates directly referring
+pages, including paginated outputs. Search indexes and indirect uses of
+derived page facts may remain stale; use a full build for complete consistency.
 
 A labeled equation must be a top-level Markdown block. Equations inside lists,
 quotes, footnotes, and block components cannot carry labels. References may
@@ -165,7 +191,7 @@ Heine outputs a `.heine-equation` container with the target ID
 and `.heine-equation-number` holds the number. The number is readable without
 CSS. A site can style the container and make the math child scroll when it is
 too wide. Templates and trusted raw HTML must avoid IDs with the reserved ID
-prefix. References and numbering are local to the selected input.
+prefix. Numbering is local to the selected input.
 
 For example, the starter kit places the number at the inline end. To move it
 to the inline start and align it with the top of the equation row, override

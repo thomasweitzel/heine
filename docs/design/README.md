@@ -10,6 +10,7 @@ guides and the [reference](../reference.md) instead.
 - [Absolute URLs](absolute-urls.md)
 - [Citations](citations.md)
 - [Copied-asset licensing coverage](asset-licensing-coverage.md)
+- [Cross-page equation references](cross-page-equation-references.md)
 - [Creating a new site](new-site.md)
 - [Draft publication](drafts.md)
 - [Equation numbering and references](equation-references.md)

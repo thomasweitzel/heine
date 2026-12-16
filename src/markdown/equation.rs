@@ -27,7 +27,8 @@ impl EquationPrefix {
     }
 }
 
-struct EquationNumber<'a> {
+#[derive(Clone, Copy)]
+pub(crate) struct EquationNumber<'a> {
     prefix: Option<&'a EquationPrefix>,
     number: usize,
 }
@@ -48,6 +49,32 @@ pub(crate) struct EquationPlan {
     prefix: Option<EquationPrefix>,
     equations: Vec<Equation>,
     numbers: BTreeMap<String, usize>,
+    pending: Vec<PendingReference>,
+    external: BTreeMap<String, ResolvedReference>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct PendingReference {
+    pub(crate) destination: String,
+    separator: usize,
+    pub(crate) span: Range<usize>,
+}
+
+impl PendingReference {
+    pub(crate) fn page(&self) -> &str {
+        &self.destination[..self.separator]
+    }
+
+    pub(crate) fn label(&self) -> &str {
+        &self.destination[self.separator + 1..]
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ResolvedReference {
+    href: String,
+    number: usize,
+    prefix: Option<EquationPrefix>,
 }
 
 pub(crate) enum EquationPlanError {
@@ -76,12 +103,27 @@ impl EquationPlan {
                 super::RenderError::RendererRequest(error),
             )))
         })?;
-        let equations =
-            plan_inner(input, super::options(config), components, &requests).map_err(|error| {
+        let (equations, pending) = plan_inner(input, super::options(config), components, &requests)
+            .map_err(|error| {
                 EquationPlanError::Equation(Box::new(EquationDiagnostic::new(
                     path, authored, error,
                 )))
             })?;
+        if !matches!(
+            config.math(),
+            crate::config::MathMode::Katex | crate::config::MathMode::Mathml
+        ) && let Some(equation) = equations.first()
+        {
+            return Err(EquationPlanError::Equation(Box::new(
+                EquationDiagnostic::new(
+                    path,
+                    authored,
+                    Problem::UnsupportedMode {
+                        span: equation.label_span.clone(),
+                    },
+                ),
+            )));
+        }
         let numbers = equations
             .iter()
             .map(|equation| (equation.label.clone(), equation.number))
@@ -91,6 +133,8 @@ impl EquationPlan {
             prefix,
             equations,
             numbers,
+            pending,
+            external: BTreeMap::new(),
         })
     }
 
@@ -98,11 +142,35 @@ impl EquationPlan {
         self.numbers.get(label).copied()
     }
 
-    pub(crate) fn format_number(&self, number: usize) -> impl fmt::Display + '_ {
-        EquationNumber {
-            prefix: self.prefix.as_ref(),
-            number,
+    pub(crate) fn reference_number(&self, destination: &str) -> Option<EquationNumber<'_>> {
+        if let Some(target) = self.external.get(destination) {
+            Some(EquationNumber {
+                prefix: target.prefix.as_ref(),
+                number: target.number,
+            })
+        } else {
+            self.number(destination).map(|number| EquationNumber {
+                prefix: self.prefix.as_ref(),
+                number,
+            })
         }
+    }
+
+    pub(crate) fn pending(&self) -> &[PendingReference] {
+        &self.pending
+    }
+
+    pub(crate) fn target(&self, label: &str, href: String) -> Option<ResolvedReference> {
+        self.number(label).map(|number| ResolvedReference {
+            href,
+            number,
+            prefix: self.prefix.clone(),
+        })
+    }
+
+    pub(crate) fn set_external(&mut self, references: BTreeMap<String, ResolvedReference>) {
+        self.external = references;
+        self.pending = Vec::new();
     }
 
     pub(crate) fn is_label_text(&self, span: &Range<usize>) -> bool {
@@ -118,7 +186,13 @@ impl EquationPlan {
         &self,
         events: impl IntoIterator<Item = (Event<'a>, Range<usize>)>,
     ) -> Vec<(Event<'a>, Range<usize>)> {
-        apply(events, &self.equations, &self.numbers, self.prefix.as_ref())
+        apply(
+            events,
+            &self.equations,
+            &self.numbers,
+            self.prefix.as_ref(),
+            &self.external,
+        )
     }
 
     pub(crate) fn rebase(&mut self, offsets: &super::rebase::Rebase) -> Result<(), Range<usize>> {
@@ -156,6 +230,15 @@ struct FirstLabel {
 }
 
 impl EquationDiagnostic {
+    pub(crate) fn external(
+        path: &Path,
+        authored: &str,
+        span: Range<usize>,
+        message: String,
+    ) -> Self {
+        Self::new(path, authored, Problem::External { span, message })
+    }
+
     fn new(path: &Path, authored: &str, problem: Problem) -> Self {
         let source =
             || crate::source_diagnostic::named_source_at_display_path(path, authored, "Markdown");
@@ -185,10 +268,28 @@ impl EquationDiagnostic {
                 "start the label with an ASCII letter; use letters, digits, underscores, or hyphens after it",
                 Vec::new(),
             ),
+            Problem::InvalidReference { destination, span } => (
+                span,
+                format!("invalid equation reference {destination:?}"),
+                "use a nonempty page ID and a label starting with an ASCII letter, followed by letters, digits, underscores, or hyphens",
+                Vec::new(),
+            ),
             Problem::UnsupportedPlacement { span } => (
                 span,
                 "labeled equations must be top-level blocks".into(),
                 "place the display equation and its label in a standalone top-level block",
+                Vec::new(),
+            ),
+            Problem::UnsupportedMode { span } => (
+                span,
+                "labeled equations require katex or mathml mode".into(),
+                "select katex or mathml for this Markdown input, or remove the equation label",
+                Vec::new(),
+            ),
+            Problem::External { span, message } => (
+                span,
+                message,
+                "select a rendered page with a matching labeled equation, or correct the reference",
                 Vec::new(),
             ),
         };
@@ -226,15 +327,26 @@ enum Problem {
         label: String,
         span: Range<usize>,
     },
+    InvalidReference {
+        destination: String,
+        span: Range<usize>,
+    },
     UnsupportedPlacement {
         span: Range<usize>,
+    },
+    UnsupportedMode {
+        span: Range<usize>,
+    },
+    External {
+        span: Range<usize>,
+        message: String,
     },
 }
 
 #[cfg(test)]
 fn plan(source: &str) -> Result<Vec<Equation>, Problem> {
     let requests = super::renderer_request::parse(source).unwrap_or_default();
-    plan_inner(source, Options::ENABLE_MATH, &[], &requests)
+    plan_inner(source, Options::ENABLE_MATH, &[], &requests).map(|(equations, _)| equations)
 }
 
 fn plan_inner(
@@ -242,10 +354,11 @@ fn plan_inner(
     options: Options,
     components: &[super::component::ComponentCall],
     requests: &[super::renderer_request::Request],
-) -> Result<Vec<Equation>, Problem> {
+) -> Result<(Vec<Equation>, Vec<PendingReference>), Problem> {
     let mut equations = Vec::new();
     let mut labels: BTreeMap<String, Range<usize>> = BTreeMap::new();
     let mut references = Vec::new();
+    let mut pending_references = Vec::new();
     let mut containers = 0usize;
     let mut paragraph_top_level = false;
     let mut paragraph_clean = false;
@@ -291,6 +404,23 @@ fn plan_inner(
         match event {
             Event::Start(Tag::Link { ref dest_url, .. }) if dest_url.starts_with("eq:") => {
                 if let Some(label) = dest_url.strip_prefix("eq:") {
+                    if let Some((page, target_label)) = label.rsplit_once('#') {
+                        if page.is_empty() || !valid_label(target_label) {
+                            return Err(Problem::InvalidReference {
+                                destination: label.to_owned(),
+                                span,
+                            });
+                        }
+                        pending_references.push(PendingReference {
+                            destination: label.to_owned(),
+                            separator: page.len(),
+                            span,
+                        });
+                        pending = None;
+                        paragraph_clean = false;
+                        candidate = None;
+                        continue;
+                    }
                     if !valid_label(label) {
                         return Err(Problem::InvalidLabel {
                             label: label.to_owned(),
@@ -407,7 +537,7 @@ fn plan_inner(
             return Err(Problem::Missing { label, span });
         }
     }
-    Ok(equations)
+    Ok((equations, pending_references))
 }
 
 fn valid_label(label: &str) -> bool {
@@ -422,6 +552,7 @@ fn apply<'a>(
     equations: &[Equation],
     numbers: &BTreeMap<String, usize>,
     prefix: Option<&EquationPrefix>,
+    external: &BTreeMap<String, ResolvedReference>,
 ) -> Vec<(Event<'a>, Range<usize>)> {
     let events = events.into_iter();
     let mut output = Vec::with_capacity(events.size_hint().0);
@@ -476,12 +607,35 @@ fn apply<'a>(
                 title,
                 id,
             }) if dest_url.starts_with("eq:") => {
-                if let Some(number) = numbers.get(&dest_url[3..]) {
-                    empty_reference = Some((span.clone(), *number));
+                let destination = &dest_url[3..];
+                let target = external.get(destination);
+                let resolved = target
+                    .map(|target| {
+                        (
+                            target.href.clone(),
+                            EquationNumber {
+                                prefix: target.prefix.as_ref(),
+                                number: target.number,
+                            },
+                        )
+                    })
+                    .or_else(|| {
+                        numbers.get(destination).map(|number| {
+                            (
+                                format!("#__heine-equation-{destination}"),
+                                EquationNumber {
+                                    prefix,
+                                    number: *number,
+                                },
+                            )
+                        })
+                    });
+                if let Some((href, number)) = resolved {
+                    empty_reference = Some((span.clone(), number));
                     output.push((
                         Event::Start(Tag::Link {
                             link_type,
-                            dest_url: format!("#__heine-equation-{}", &dest_url[3..]).into(),
+                            dest_url: href.into(),
                             title,
                             id,
                         }),
@@ -505,10 +659,7 @@ fn apply<'a>(
                         matches!(event, Event::Start(Tag::Link { .. })) && *event_span == opening
                     })
                 {
-                    output.push((
-                        Event::Text(format!("({})", EquationNumber { prefix, number }).into()),
-                        span.clone(),
-                    ));
+                    output.push((Event::Text(format!("({number})").into()), span.clone()));
                 }
                 output.push((Event::End(TagEnd::Link), span));
             }
@@ -601,7 +752,7 @@ fn applies_labels_and_resolves_empty_and_named_links() {
         .collect();
     pulldown_cmark::html::push_html(
         &mut html,
-        apply(events, &equations, &numbers, None)
+        apply(events, &equations, &numbers, None, &BTreeMap::new())
             .into_iter()
             .map(|(event, _)| event),
     );

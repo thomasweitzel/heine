@@ -196,6 +196,16 @@ impl PageLinks {
         }
     }
 
+    pub(crate) fn with_base_path(&self, base_path: BasePath) -> Self {
+        Self {
+            current_locale: self.current_locale.clone(),
+            base_path,
+            canonical_urls: self.canonical_urls.clone(),
+            targets: self.targets.clone(),
+            excluded_drafts: self.excluded_drafts.clone(),
+        }
+    }
+
     pub(crate) fn base_path(&self) -> &BasePath {
         &self.base_path
     }
