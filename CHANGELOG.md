@@ -32,6 +32,8 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-17
+
 ### Added
 
 - **Custom equation tags.** Assign a checked display value to a labeled
