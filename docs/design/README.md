@@ -31,6 +31,8 @@ guides and the [reference](../reference.md) instead.
 
 ## Deferred proposals
 
+- [Equation reference extensions](equation-reference-extensions.md): custom
+  tags and localized accessible names for equation references.
 - [Percentage and currency formatting](percentage-and-currency-formatting.md):
   extensions that await stable ICU4X formatter APIs.
 - [Renderer output dependencies](renderer-output-dependencies.md): a future

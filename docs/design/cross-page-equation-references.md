@@ -2,8 +2,7 @@
 
 ## Status
 
-Implemented for cross-page references. Custom tags remain under consideration
-and are not part of the implemented feature.
+Implemented for cross-page references.
 
 ## Purpose
 
@@ -13,8 +12,7 @@ checks both and supplies the link and number.
 
 Each page keeps its existing equation selection, numbering, and optional
 prefix. This works independently of Series. The core proposal does not
-introduce global equation numbering or cross-page label namespaces. Custom
-tags are considered separately below.
+introduce global equation numbering or cross-page label namespaces.
 
 ## Authoring
 
@@ -49,7 +47,9 @@ See [the energy equation](eq:chapters/one/index#energy).
 ```
 
 The first link displays the target's number, such as `(1.1)`; the second keeps
-its authored text. Both link to the target equation.
+its authored text. Both link to the target equation. The declaration's `eq-`
+prefix identifies an equation label; its label is `energy`, which references
+use without that prefix.
 
 After Markdown parsing, an `eq:` destination in the selected input has one of
 two forms:
@@ -121,37 +121,8 @@ Without an equation selection, `eq:` destinations retain their existing
 ordinary Markdown behavior, including the new-looking qualified form. Other
 inputs and the text-valued Markdown filter do not acquire equation context.
 
-## Custom tags under consideration
-
-An author may need an equation's displayed value to remain fixed when other
-equations are inserted, or may want a nonnumeric value. A separate extension
-could let the author supply a plain-text tag alongside the Markdown label:
-
-```markdown
-$$
-E = mc^2
-$$ {#eq-energy tag="1.2a"}
-```
-
-The syntax is illustrative. The target equation and its empty local and
-cross-page references would display `(1.2a)`; an explicit reference text
-would remain unchanged. The label would continue to identify the equation.
-Heine would own the tag, escape it for HTML, and use it independently of the
-math renderer. This approach would not extract TeX `\tag` commands.
-
-The following decisions need a concrete use case and a separate design before
-implementation:
-
-- Whether a tagged equation consumes an automatic counter value. Given an
-  automatic equation, a tagged equation, and another automatic equation,
-  the alternatives include `(1)`, `(A)`, `(2)` and `(1)`, `(A)`, `(3)`.
-- Whether displayed values must be unique within a page, including collisions
-  between a custom tag and an automatically generated number.
-- The accepted tag characters, whitespace, quoting, and escaping rules.
-- How custom tags interact with prefixes and renderer-provided numbering.
-
-Custom tags are not a prerequisite for cross-page references. They may be
-designed independently when the need for stable or nonnumeric values is clear.
+Custom tags and localized accessible names are discussed in the separate
+[equation reference extensions proposal](equation-reference-extensions.md).
 
 ## Build and diagnostics
 
@@ -200,9 +171,12 @@ several references are invalid, report the first error in a stable order.
 
 An edited target can change the number displayed by an unchanged source page.
 Record direct source-to-target dependencies and propagate each target page's
-relevant input timestamp to every render task for the referring authored page,
-including its pagination tasks. Apply the dependency before pagination expands
-the tasks or propagate it to all resulting tasks. Use the original target
+latest input timestamp to every render task for the referring authored page,
+including its pagination tasks. This timestamp includes the target `.page`
+file, ancestor directory descriptors, declared content, and renderer source
+files. The page and descriptors can supply the equation selection, prefix, and
+math mode. Apply the dependency before pagination expands the tasks or
+propagate it to all resulting tasks. Use the original target
 inputs rather than recursively propagating render-task timestamps: target
 equation numbers do not depend on numbers in the target's references.
 These direct dependencies do not track every use of derived page facts. For
@@ -218,18 +192,20 @@ update directly referring pages. Use a full build for complete consistency.
 
 ## Tests and documentation
 
-Cover the grammar above, including page IDs containing `#`, Markdown escapes,
-reference-style links, and malformed or empty components. Cover forward and
-backward references, cycles, self-qualified and same-page
-references, multiple pages with the same label, prefixes, explicit link text,
-and reference-only inputs. Check a target with a selected reference-only input
-but no matching equation declaration.
-Check both math renderers, default and non-default locales, excluded drafts,
-base paths and nested URLs, invalid targets, and diagnostics with source
-locations. A translated target that lacks the requested equation must fail in
-that locale. Exercise headings, search, and another source-aware feature when
-they share the input. Verify a target edit with a quick build and a full build,
-including all outputs of a paginated referring page, and test the documented
-limits. Update the math guide, reference, design
-record, and changelog. Add a starter-site example only if its content naturally
-benefits from a cross-page equation reference.
+Cover these cases:
+
+- Page IDs containing `#`, Markdown escapes, reference-style links, and
+  malformed or empty components.
+- Forward and backward references, cycles, self-qualified references, repeated
+  labels on different pages, prefixes, and explicit link text.
+- Reference-only inputs, including a target with no matching declaration.
+- Both math renderers, default and non-default locales, excluded drafts, base
+  paths, and nested URLs. A translation missing the target must fail in its locale.
+- Source-located diagnostics and interactions with headings, search, and other
+  source-aware features.
+- Target edits through quick and full builds, including paginated outputs and
+  the documented quick-build limits.
+
+Update the math guide, reference, design record, and changelog. Add a
+starter-site example only if its content naturally benefits from a cross-page
+equation reference.
