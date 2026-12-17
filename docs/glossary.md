@@ -269,8 +269,8 @@ descriptor. Templates read `page.toc` and render the selected source with
 ### Equation label
 
 An author-chosen identifier attached to a display equation in one selected
-Markdown input. Heine numbers labeled equations in source order and checks
-links to them. See [equation references](math.md#number-and-reference-equations).
+Markdown input. Heine checks references to the equation and displays an
+automatic number or an author-supplied tag. See [equation references](math.md#number-and-reference-equations).
 
 ### Margin footnote
 
