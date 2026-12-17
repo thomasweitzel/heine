@@ -42,6 +42,8 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Fixed
 
+- **Images with margin footnotes.** Preserve Markdown image alternatives when
+  rendering an input selected for margin footnotes.
 - **KaTeX macro diagnostics.** Report lexical errors in expanded macro bodies
   and show the expansion chain and matching configured definitions when the
   renderer provides the macro names.

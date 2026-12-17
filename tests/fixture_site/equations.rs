@@ -1082,6 +1082,43 @@ fn resolves_equation_references_in_image_alternatives() {
 }
 
 #[test]
+fn margin_footnotes_preserve_images_with_equation_references_in_alternatives() {
+    let fixture = fixture_for(
+        "mathml",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n[footnotes]\ncontent='main'\n",
+        "![See **the result** [](eq:a)](https://example.org/a.png \"Figure\")\n\nA note with ![inline](https://example.org/b.png).[^n]\n\n[^n]: Explanation with ![note image](https://example.org/c.png).\n\n:::component[site.note]\n![component image](https://example.org/d.png)\n:::\n\n$$x$$ {#eq-a}\n",
+    );
+    fixture.write("heine.toml", "[markdown]\nmath='mathml'\nextensions=['footnotes']\n[markdown.margin_footnotes]\nmarker_message='footnote-marker'\n");
+    fixture.write(
+        "locales/en/site.ftl",
+        "footnote-marker = Footnote { $number }\n",
+    );
+    fixture.write(
+        "templates/components.tera",
+        "{% component site.note() %}<aside>{{ body }}</aside>{% endcomponent site.note %}",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("image and margin footnote build");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(
+        output.contains(
+            "<img src=\"https://example.org/a.png\" alt=\"See the result (1)\" title=\"Figure\" />"
+        ),
+        "{output}"
+    );
+    assert!(output.contains("__heine-footnote"), "{output}");
+    for (url, alt) in [
+        ("https://example.org/b.png", "inline"),
+        ("https://example.org/c.png", "note image"),
+        ("https://example.org/d.png", "component image"),
+    ] {
+        assert!(
+            output.contains(&format!("src=\"{url}\" alt=\"{alt}\"")),
+            "{output}"
+        );
+    }
+}
+
+#[test]
 fn resolves_reference_style_links_and_autolinks_to_equations() {
     for mode in ["katex", "mathml"] {
         let fixture = fixture_for(
