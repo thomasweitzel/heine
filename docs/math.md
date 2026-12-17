@@ -207,7 +207,8 @@ target must be a rendered page in the current locale with a selected equation
 input and the label `{#eq-energy}`. If that locale's target lacks the label,
 the build fails. Cross-locale equation references are not supported.
 
-An empty link displays the target's number; authored link text stays unchanged.
+An empty link displays the target's number or custom tag; authored link text
+stays unchanged.
 Heine checks the target and reports errors at the reference. Use prefixes or
 descriptive link text when numbers from different pages would otherwise be
 ambiguous.
@@ -265,10 +266,10 @@ accessible name so readers can identify the link.
 
 Heine outputs a `.heine-equation` container with the target ID
 `__heine-equation-<label>`. Its `.heine-equation-math` child holds the formula,
-and `.heine-equation-number` holds the number. The number is readable without
-CSS. A site can style the container and make the math child scroll when it is
-too wide. Templates and trusted raw HTML must avoid IDs with the reserved ID
-prefix.
+and `.heine-equation-number` holds the number or custom tag. That value is
+readable without CSS. A site can style the container and make the math child
+scroll when it is too wide. Templates and trusted raw HTML must avoid IDs with
+the reserved ID prefix.
 
 For example, the starter kit places the number at the inline end. To move it
 to the inline start and align it with the top of the equation row, override

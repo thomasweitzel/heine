@@ -77,12 +77,15 @@ See [](eq:energy).
 
 A label-shaped string on the following line remains ordinary Markdown text.
 
-For the selected input, Heine numbers labeled display blocks in source order.
+For the selected input, Heine numbers untagged labeled display blocks in source
+order.
 An optional prefix and a dot precede the input-local number, so prefix `"2"`
 produces `(2.1)`, `(2.2)`, and so on. The author maintains the prefix; Heine
 does not derive it from page order or check it across pages.
 An empty link displays the resolved number in parentheses. A nonempty link
 keeps its authored text, for example `[the energy equation](eq:energy)`.
+An author can instead supply a custom tag, as described in the
+[equation reference extensions](equation-reference-extensions.md) design.
 Forward and backward references work; missing and duplicate labels are errors.
 The label supplies a stable target when inserted equations change the number.
 The identifier after `eq-` starts with an ASCII letter and continues with
