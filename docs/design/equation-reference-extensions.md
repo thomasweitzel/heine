@@ -2,8 +2,7 @@
 
 ## Status
 
-Proposed. Custom tags and localized accessible reference names are not yet
-implemented.
+Implemented for custom tags and localized accessible reference names.
 
 The [cross-page equation references](cross-page-equation-references.md) design
 describes the existing behavior.
@@ -11,8 +10,8 @@ describes the existing behavior.
 ## Custom tags
 
 An author may need an equation's displayed value to remain fixed when other
-equations are inserted, or may want a nonnumeric value. A separate extension
-could let the author supply a plain-text tag alongside the Markdown label:
+equations are inserted, or may want a nonnumeric value. The author can supply
+a plain-text tag alongside the Markdown label:
 
 ```markdown
 $$
@@ -20,14 +19,13 @@ E = mc^2
 $$ {#eq-energy tag="1.2a"}
 ```
 
-The target equation and its empty local and cross-page references would display
-`(1.2a)`; explicit reference text would remain unchanged. The label would
-continue to identify the equation. Heine would own the tag, escape it for HTML,
-and use it independently of the math renderer. This approach would not extract
-TeX `\tag` commands.
+The target equation and its empty local and cross-page references display
+`(1.2a)`; explicit reference text remains unchanged. The label identifies the
+equation. Heine owns the tag, escapes it for HTML, and uses it independently
+of the math renderer. This approach does not extract TeX `\tag` commands.
 
-A custom tag would not advance the automatic counter. For example, an
-automatic equation, a tagged equation, and another automatic equation could
+A custom tag does not advance the automatic counter. For example, an
+automatic equation, a tagged equation, and another automatic equation can
 display `(1)`, `(1a)`, and `(2)`. Inserting the tagged equation leaves the
 other numbers unchanged. Replacing an automatically numbered equation with a
 tagged equation changes subsequent automatic numbers. A tag supplies the
@@ -72,8 +70,7 @@ can otherwise produce an additional number. Heine cannot reliably detect every
 such conflict, including one introduced through a macro. Unlabeled equations
 retain their renderer-specific behavior.
 
-Custom tags are not a prerequisite for cross-page references. They may be
-designed independently when the need for stable or nonnumeric values is clear.
+Custom tags are independent of cross-page references.
 
 ## Accessible reference names
 
@@ -91,10 +88,10 @@ allowed. Check configured message identifiers and lookup through the usual
 locale fallback even when no reference uses them. Check formatting and nonempty
 output for the values actually used.
 
-Two optional Fluent messages could provide accessible names for empty equation
-references. The general message would receive `$value` as text, containing the
-resolved number or tag without parentheses. The cross-page message would also
-receive `$title`, the target page's literal `title` string from its `.page`
+Two optional Fluent messages provide accessible names for empty equation
+references. The general message receives `$value` as text, containing the
+resolved number or tag without parentheses. The cross-page message also
+receives `$title`, the target page's literal `title` string from its `.page`
 file in the current locale. Heine does not render this value as Markdown or
 HTML. For example:
 
@@ -141,8 +138,8 @@ existing math post exercises the general message; the cross-page message can
 remain configured until a natural example uses it. Keep the kit and sites in
 sync and check both locales.
 
-The Markdown link event does not carry an accessible-name attribute. One
-possible transformation emits escaped opening and closing `Event::Html` events
+The Markdown link event does not carry an accessible-name attribute. The
+equation transformation emits escaped opening and closing `Event::Html` events
 around the visible reference text, keeping ordinary link events for authored
 text and unconfigured references. A later pass that expects `Tag::Link` will
 not see these generated links. Keep the rewrite as late as practical while

@@ -122,7 +122,7 @@ ordinary Markdown behavior, including the new-looking qualified form. Other
 inputs and the text-valued Markdown filter do not acquire equation context.
 
 Custom tags and localized accessible names are discussed in the separate
-[equation reference extensions proposal](equation-reference-extensions.md).
+[equation reference extensions design](equation-reference-extensions.md).
 
 ## Build and diagnostics
 

@@ -862,6 +862,7 @@ pub(crate) struct MarkdownConfig {
     highlighting: Option<Arc<HighlightingConfig>>,
     tables: Option<Arc<TablesConfig>>,
     margin_footnotes: Option<Arc<MarginFootnotesConfig>>,
+    equations: Option<Arc<EquationMessagesConfig>>,
 }
 
 impl MarkdownConfig {
@@ -916,6 +917,54 @@ impl MarkdownConfig {
 
     pub(crate) fn margin_footnotes(&self) -> Option<&MarginFootnotesConfig> {
         self.margin_footnotes.as_deref()
+    }
+
+    pub(crate) fn equations(&self) -> Option<&EquationMessagesConfig> {
+        self.equations.as_deref()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct EquationMessagesConfig {
+    reference_message: Option<MarkdownMessageConfig>,
+    cross_page_reference_message: Option<MarkdownMessageConfig>,
+}
+
+impl EquationMessagesConfig {
+    pub(crate) fn reference_message(&self) -> Option<&str> {
+        self.reference_message
+            .as_ref()
+            .map(MarkdownMessageConfig::value)
+    }
+
+    pub(crate) fn cross_page_reference_message(&self) -> Option<&str> {
+        self.cross_page_reference_message
+            .as_ref()
+            .map(MarkdownMessageConfig::value)
+    }
+
+    pub(crate) fn messages(
+        &self,
+    ) -> impl Iterator<Item = (&str, Option<(&NamedSource<String>, SourceSpan)>)> {
+        [
+            self.reference_message.as_ref(),
+            self.cross_page_reference_message.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|message| (message.value(), message.origin()))
+    }
+
+    fn attach_source(&mut self, source: NamedSource<String>) {
+        for message in [
+            &mut self.reference_message,
+            &mut self.cross_page_reference_message,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            message.attach_source(source.clone());
+        }
     }
 }
 
@@ -1162,6 +1211,9 @@ impl SiteConfig {
         }
         if let Some(tables) = &mut self.markdown.tables {
             Arc::make_mut(tables).attach_source(diagnostics.named_source(path, source, "TOML"));
+        }
+        if let Some(equations) = &mut self.markdown.equations {
+            Arc::make_mut(equations).attach_source(diagnostics.named_source(path, source, "TOML"));
         }
         if let Some(highlighting) = &mut self.markdown.highlighting {
             Arc::make_mut(highlighting).stylesheet_source =

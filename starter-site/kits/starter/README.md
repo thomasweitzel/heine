@@ -25,4 +25,7 @@ other inputs, use a different mode in the Markdown filter, or add math in
 another way must include the resources those uses need.
 
 The reference site's math example uses shared macros and equation references.
-The kit requires Heine 0.16.0 or later within the 0.16 release series.
+Its `[markdown.equations]` settings select the kit's English and German Fluent
+messages for accessible equation link names. See the [math guide](https://heine.rs/docs/math/index.html)
+for configuration and reference syntax.
+The kit requires Heine 0.16.1 or later within the 0.16 release series.

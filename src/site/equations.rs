@@ -2,7 +2,12 @@
 
 use std::{collections::BTreeMap, time::SystemTime};
 
-use crate::{locale::Locale, markdown::equation::EquationDiagnostic};
+use crate::{
+    config::EquationMessagesConfig,
+    locale::Locale,
+    localization::{Arguments, Localization},
+    markdown::equation::EquationDiagnostic,
+};
 
 use super::{
     Error, PageId, PageLinks,
@@ -67,7 +72,7 @@ pub(super) fn resolve(
                         let label = reference.label();
                         let hint = label
                             .strip_prefix("eq-")
-                            .filter(|short| target_plan.number(short).is_some())
+                            .filter(|short| target_plan.contains_label(short))
                             .map(|short| format!("; use label {short:?} without the declaration's eq- prefix"))
                             .unwrap_or_default();
                         error(format!(
@@ -108,6 +113,111 @@ pub(super) fn resolve(
             .and_then(|pages| pages.get(&task.page_id))
         {
             task.latest_input = task.latest_input.max(*time);
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn localize(
+    pages: &mut BTreeMap<Locale, BTreeMap<PageId, Page>>,
+    links: &PageLinks,
+    config: &EquationMessagesConfig,
+    localization: &Localization,
+) -> Result<(), Error> {
+    let mut resolved = Vec::new();
+    for (locale, local_pages) in pages.iter() {
+        let links = links.with_locale(locale.clone());
+        for (page_id, page) in local_pages {
+            let Some(plan) = &page.equations else {
+                continue;
+            };
+            if plan.empty_references().is_empty() {
+                continue;
+            }
+            let input = &page.markdown_sources[plan.content()];
+            let authored = input.text(&page.content[plan.content()]);
+            let mut names = BTreeMap::new();
+            for (destination, span) in plan.empty_references() {
+                let target = if config.cross_page_reference_message().is_some()
+                    && let Some((id, _)) = destination.rsplit_once('#')
+                {
+                    Some(links.resolve(id, None).map_err(|error| {
+                        Error::Equations(Box::new(EquationDiagnostic::external(
+                            &input.display_path,
+                            authored,
+                            span.clone(),
+                            error.to_string(),
+                        )))
+                    })?)
+                } else {
+                    None
+                };
+                let title = target
+                    .as_ref()
+                    .filter(|target| target.id != *page_id)
+                    .and_then(|target| local_pages.get(&target.id))
+                    .and_then(|page| page.metadata.title.as_deref())
+                    .filter(|title| !title.trim().is_empty());
+                let selected = match (title, config.cross_page_reference_message()) {
+                    (Some(title), Some(message)) => Some((message, Some(title))),
+                    _ => config.reference_message().map(|message| (message, None)),
+                };
+                let Some((message, title)) = selected else {
+                    continue;
+                };
+                let Some(value) = plan.reference_value(destination) else {
+                    return Err(Error::Equations(Box::new(EquationDiagnostic::external(
+                        &input.display_path,
+                        authored,
+                        span.clone(),
+                        format!("equation reference {destination:?} is unresolved"),
+                    ))));
+                };
+                let mut arguments = Arguments::new();
+                arguments.set("value", value.to_string());
+                if let Some(title) = title {
+                    arguments.set("title", title);
+                }
+                let formatted = localization
+                    .format(locale, message, None, &arguments)
+                    .map_err(|error| {
+                        Error::Equations(Box::new(EquationDiagnostic::localized_name(
+                            &input.display_path,
+                            authored,
+                            span.clone(),
+                            format!(
+                                "equation reference message {message:?} in locale {locale}: {error}"
+                            ),
+                            localization.message_origin(locale, message),
+                        )))
+                    })?;
+                if formatted.chars().all(|character| {
+                    character.is_whitespace() || matches!(character, '\u{2066}'..='\u{2069}')
+                }) {
+                    return Err(Error::Equations(Box::new(
+                        EquationDiagnostic::localized_name(
+                            &input.display_path,
+                            authored,
+                            span.clone(),
+                            format!(
+                                "equation reference message {message:?} in locale {locale} is empty"
+                            ),
+                            localization.message_origin(locale, message),
+                        ),
+                    )));
+                }
+                names.insert(destination.clone(), formatted);
+            }
+            resolved.push((locale.clone(), page_id.clone(), names));
+        }
+    }
+    for (locale, page_id, names) in resolved {
+        if let Some(plan) = pages
+            .get_mut(&locale)
+            .and_then(|pages| pages.get_mut(&page_id))
+            .and_then(|page| page.equations.as_mut())
+        {
+            plan.set_accessible_names(names);
         }
     }
     Ok(())

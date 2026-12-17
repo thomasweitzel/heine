@@ -14,6 +14,7 @@ guides and the [reference](../reference.md) instead.
 - [Creating a new site](new-site.md)
 - [Draft publication](drafts.md)
 - [Equation numbering and references](equation-references.md)
+- [Equation reference extensions](equation-reference-extensions.md)
 - [Kits](kits.md)
 - [Localized value formatting](localized-value-formatting.md)
 - [Markdown block components](markdown-block-components.md)
@@ -31,8 +32,6 @@ guides and the [reference](../reference.md) instead.
 
 ## Deferred proposals
 
-- [Equation reference extensions](equation-reference-extensions.md): custom
-  tags and localized accessible names for equation references.
 - [Percentage and currency formatting](percentage-and-currency-formatting.md):
   extensions that await stable ICU4X formatter APIs.
 - [Renderer output dependencies](renderer-output-dependencies.md): a future

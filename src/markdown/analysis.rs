@@ -278,7 +278,7 @@ fn analyze_inner(
                 Event::Start(Tag::Link { dest_url, .. }) => {
                     equation_reference = dest_url
                         .strip_prefix("eq:")
-                        .and_then(|label| plan.reference_number(label))
+                        .and_then(|label| plan.reference_value(label))
                         .map(|number| (number, true));
                 }
                 Event::End(TagEnd::Link) => {
@@ -299,7 +299,7 @@ fn analyze_inner(
                     }
                 }
             }
-            if matches!(event, Event::Text(_)) && plan.is_label_text(&span) {
+            if plan.is_label_event(&span) {
                 continue;
             }
         }

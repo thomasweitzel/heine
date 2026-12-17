@@ -34,11 +34,20 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Added
 
+- **Custom equation tags.** Assign a checked display value to a labeled
+  equation. Tagged equations do not advance the automatic counter.
+- **Accessible equation reference names.** Configure localized Fluent messages
+  for empty local and cross-page equation links.
 - **Cross-page equation references.** Link to a labeled equation on another
   page and display its checked, automatically updated number. Reference-only
   inputs can use any math mode.
 - **Equation number prefixes.** Set an equation prefix per page or directory to
   produce chapter-style numbers and matching references, such as `(2.1)`.
+
+### Changed
+
+- **Starter kit compatibility.** Starter kit 0.4.1 requires Heine 0.16.1 or
+  later within the 0.16 series and provides localized equation reference names.
 
 ### Fixed
 

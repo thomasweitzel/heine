@@ -118,8 +118,9 @@ A label-shaped string on the following line is ordinary Markdown text.
 The declaration `{#eq-sum}` gives the equation the label `sum`; references
 use `eq:sum`, without the declaration's `eq-` prefix.
 
-Heine numbers each input's labeled equations in source order. The empty link
-displays the number in parentheses; `[the sum](eq:sum)` keeps its link text.
+Heine numbers each input's untagged labeled equations in source order. The
+empty link displays the number in parentheses; `[the sum](eq:sum)` keeps its
+link text.
 References can precede their targets. A label starts with an ASCII letter and
 continues with ASCII letters, digits, underscores, or hyphens. Labels are
 case-sensitive and must be unique within the selected input. Missing and
@@ -145,6 +146,30 @@ The equations and their empty references display `(2.1)`, `(2.2)`, and so on.
 The prefix starts and ends with an ASCII letter or digit and may also contain
 dots and hyphens. For example, `A` gives `(A.1)` and `2.3` gives `(2.3.1)`.
 Set the prefix to match the chapter; Heine does not check prefixes across pages.
+
+### Give an equation a custom tag
+
+To keep a displayed value when other equations are inserted, add a tag to its
+label:
+
+```markdown
+$$
+E = mc^2
+$$ {#eq-energy tag="1a"}
+```
+
+The equation and empty references to it display `(1a)`. The tag supplies the
+complete value, so the page prefix does not apply. A tagged equation does not
+advance the automatic counter: an automatic equation, a tagged equation, and
+another automatic equation can display `(1)`, `(1a)`, and `(2)`. Heine reports
+duplicate display values within the input, including a tag that matches a
+prefixed automatic number.
+
+Put the label first, followed by one or more spaces and `tag="value"`. The
+closing brace follows the closing quote. Tags contain ASCII letters, digits,
+spaces, and `.`, `_`, `+`, `-`, or `*`; they cannot start or end with a space
+or contain consecutive spaces. A tag-only construct such as `{tag="1a"}` is
+ordinary Markdown text.
 
 ### Select and render the input
 
@@ -193,9 +218,10 @@ the resolved output URL. A self-qualified reference uses the same local
 fragment URL as an unqualified reference. Moving an equation to another page
 requires updating references to its old page.
 
-After a target's Markdown changes, a quick build updates directly referring
-pages, including paginated outputs. Search indexes and indirect uses of
-derived page facts may remain stale; use a full build for complete consistency.
+After a target's page file or Markdown changes, a quick build updates directly
+referring pages, including paginated outputs. Search indexes and indirect uses
+of derived page facts may remain stale; use a full build for complete
+consistency.
 
 A labeled equation must be a top-level Markdown block. Equations inside lists,
 quotes, footnotes, and block components cannot carry labels. References may
@@ -206,6 +232,34 @@ Use an unnumbered TeX expression in a labeled block, for example `aligned`
 for multiple lines. A TeX `\tag` or a numbered environment can add another
 number; Heine does not check for this conflict. Unlabeled equations retain
 their ordinary TeX rendering.
+
+### Name equation links for assistive technology
+
+Sites can add localized accessible names to empty equation references while
+keeping their visible numbers. Configure either or both Fluent messages in
+`heine.toml`:
+
+```toml
+[markdown.equations]
+reference_message = "equation-reference"
+cross_page_reference_message = "equation-reference-on-page"
+```
+
+Define the messages in the site's Fluent resources:
+
+```ftl
+equation-reference = Equation ({ $value })
+equation-reference-on-page = Equation ({ $value }) in { $title }
+```
+
+`$value` is the complete number or tag as text, without parentheses. `$title`
+is the target page's `title` from its `.page` file. For a cross-page reference
+without a nonblank target title or without a configured cross-page message,
+Heine uses the general message when available. Without an applicable message,
+the link keeps its visible text as its accessible name. Authored link text is
+unchanged. Heine checks configured messages using the normal locale fallback.
+Keep the visible reference, including its parentheses, recognizable in the
+accessible name so readers can identify the link.
 
 ### Style numbered equations
 

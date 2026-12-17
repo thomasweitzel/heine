@@ -44,6 +44,8 @@ starter-reading-facts = { $words ->
 starter-toc-label = Table of contents
 starter-footnote-marker = Footnote { $number }
 starter-table-scroll = Scrollable table
+starter-equation-reference = Equation ({ $value })
+starter-equation-reference-on-page = Equation ({ $value }) in { $title }
 starter-pagination-label = Pagination
 starter-page-navigation = Page navigation
 

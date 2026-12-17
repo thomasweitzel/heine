@@ -452,6 +452,10 @@ impl Site {
             let equation_links = validation_pages.with_base_path(site_settings.base_path().clone());
             equations::resolve(&mut pages, &equation_links, &mut tasks)?;
         }
+        if let Some(config) = markdown_renderer.config().equations() {
+            let equation_links = validation_pages.with_base_path(site_settings.base_path().clone());
+            equations::localize(&mut pages, &equation_links, config, &localization)?;
+        }
         let collections = collection::resolve(&pages, collection_config)?;
         let search_selections = search::Selections::resolve(&collections, search_config);
         let collection_neighbors = std::sync::Arc::new(collection::resolve_neighbors(&collections));

@@ -571,6 +571,10 @@ fn assert_authored_pages_and_legal_output(output: &Path) {
 
     let post = fs::read_to_string(output.join("blog/mathml-audio/index.html")).expect("post page");
     assert!(post.contains("assets/katex/katex.css"), "{post}");
+    assert!(
+        post.contains("aria-label=\"Equation (\u{2068}1\u{2069})\""),
+        "{post}"
+    );
     assert!(!index.contains("assets/katex/katex.css"), "{index}");
     assert!(
         post.contains("href=\"../../blog/explicit-composition/index.html\""),
