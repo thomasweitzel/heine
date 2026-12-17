@@ -64,9 +64,14 @@ pub(super) fn resolve(
                 };
                 let target_reference =
                     target_plan.target(reference.label(), href).ok_or_else(|| {
+                        let label = reference.label();
+                        let hint = label
+                            .strip_prefix("eq-")
+                            .filter(|short| target_plan.number(short).is_some())
+                            .map(|short| format!("; use label {short:?} without the declaration's eq- prefix"))
+                            .unwrap_or_default();
                         error(format!(
-                            "equation label {:?} is not declared on page {:?}",
-                            reference.label(),
+                            "equation label {label:?} is not declared on page {:?} in locale {locale}{hint}",
                             reference.page()
                         ))
                     })?;

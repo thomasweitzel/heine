@@ -256,12 +256,23 @@ impl EquationDiagnostic {
                     span: first.into(),
                 }],
             ),
-            Problem::Missing { label, span } => (
+            Problem::Missing {
+                label,
                 span,
-                format!("equation label {label:?} is not declared"),
-                "add a matching label to a top-level display equation, or correct the reference",
-                Vec::new(),
-            ),
+                unprefixed_exists,
+            } => {
+                let hint = if unprefixed_exists {
+                    "; omit the declaration's eq- prefix from the reference"
+                } else {
+                    ""
+                };
+                (
+                    span,
+                    format!("equation label {label:?} is not declared{hint}"),
+                    "add a matching label to a top-level display equation, or correct the reference",
+                    Vec::new(),
+                )
+            }
             Problem::InvalidLabel { label, span } => (
                 span,
                 format!("invalid equation label {label:?}"),
@@ -322,6 +333,7 @@ enum Problem {
     Missing {
         label: String,
         span: Range<usize>,
+        unprefixed_exists: bool,
     },
     InvalidLabel {
         label: String,
@@ -534,7 +546,14 @@ fn plan_inner(
     }
     for (label, span) in references {
         if !labels.contains_key(&label) {
-            return Err(Problem::Missing { label, span });
+            let unprefixed_exists = label
+                .strip_prefix("eq-")
+                .is_some_and(|short| labels.contains_key(short));
+            return Err(Problem::Missing {
+                label,
+                span,
+                unprefixed_exists,
+            });
         }
     }
     Ok((equations, pending_references))

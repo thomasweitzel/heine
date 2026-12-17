@@ -115,6 +115,8 @@ $$ {#eq-sum}
 ```
 
 A label-shaped string on the following line is ordinary Markdown text.
+The declaration `{#eq-sum}` gives the equation the label `sum`; references
+use `eq:sum`, without the declaration's `eq-` prefix.
 
 Heine numbers each input's labeled equations in source order. The empty link
 displays the number in parentheses; `[the sum](eq:sum)` keeps its link text.

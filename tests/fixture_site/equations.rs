@@ -255,7 +255,61 @@ fn cross_page_equation_references_resolve_in_the_current_locale_and_base_path() 
     let error = build_at(fixture.path(), BuildMode::Full).expect_err("missing localized label");
     let report = format!("{error:?}");
     assert!(
-        report.contains("content/de/index.md") && report.contains("energy"),
+        report.contains("content/de/index.md")
+            && report.contains("energy")
+            && report.contains("locale de"),
+        "{report}"
+    );
+}
+
+#[test]
+fn cross_page_missing_label_suggests_only_an_existing_unprefixed_label() {
+    let fixture = fixture_for(
+        "mathml",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        "See [](eq:chapter/index#eq-energy).\n",
+    );
+    fixture.write(
+        "content/en/chapter/index.page",
+        "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+    );
+    fixture.write("content/en/chapter/main.md", "$$x$$ {#eq-energy}\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("wrong label");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("without the declaration's eq- prefix"),
+        "{report}"
+    );
+    fixture.write("content/en/chapter/main.md", "$$x$$ {#eq-other}\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("missing label");
+    let report = format!("{error:?}");
+    assert!(
+        !report.contains("without the declaration's eq- prefix"),
+        "{report}"
+    );
+}
+
+#[test]
+fn local_missing_label_suggests_only_an_existing_unprefixed_label() {
+    let fixture = fixture_for(
+        "mathml",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        "See [](eq:eq-energy).\n\n$$x$$ {#eq-energy}\n",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("wrong label");
+    let report = format!("{error:?}");
+    assert!(
+        report.contains("omit the declaration's eq- prefix"),
+        "{report}"
+    );
+    fixture.write(
+        "content/en/index.md",
+        "See [](eq:eq-energy).\n\n$$x$$ {#eq-other}\n",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("missing label");
+    let report = format!("{error:?}");
+    assert!(
+        !report.contains("omit the declaration's eq- prefix"),
         "{report}"
     );
 }
@@ -524,6 +578,11 @@ fn labeled_equations_require_a_math_renderer() {
     );
     let error = build_at(fixture.path(), BuildMode::Full).expect_err("unsupported math mode");
     assert!(format!("{error:?}").contains("katex or mathml"));
+
+    fixture.write("content/en/index.md", "Unlabeled math:\n\n$$x$$\n");
+    build_at(fixture.path(), BuildMode::Full).expect("unlabeled TeX remains available");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("$$x$$"), "{output}");
 
     let fixture = fixture_for(
         "off",
