@@ -428,6 +428,14 @@ impl std::fmt::Debug for Localization {
 }
 
 impl Localization {
+    pub(crate) fn check_message(&self, locale: &Locale, id: &str) -> Result<(), String> {
+        let plan = self.formatting_plan(locale, id, None)?;
+        if plan.requirements.value.is_none() {
+            return Err(format!("message {id:?} has no value for locale {locale}"));
+        }
+        Ok(())
+    }
+
     pub(crate) fn load<'a>(
         root: &Path,
         selected_kit: Option<&crate::kit::Selected>,
@@ -614,15 +622,18 @@ impl Localization {
         }
     }
 
-    /// Returns the authored resource selected by the same current-locale then
-    /// default-locale lookup rule used for message formatting.
+    /// Returns the authored resource selected for the message value.
     pub(crate) fn message_origin(
         &self,
         locale: &Locale,
         id: &str,
     ) -> Option<(PathBuf, String, SourceSpan)> {
+        let owner = self
+            .formatting_plan(locale, id, None)
+            .map(|plan| &plan.owner)
+            .unwrap_or(locale);
         self.message_sources
-            .get(locale)
+            .get(owner)
             .and_then(|messages| messages.get(id))
             .or_else(|| {
                 self.message_sources

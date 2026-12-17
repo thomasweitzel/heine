@@ -775,21 +775,6 @@ pub(super) fn load_page(
             .get(&settings.content)
             .copied()
             .unwrap_or(context.markdown.math());
-        if !matches!(
-            mode,
-            crate::config::MathMode::Katex | crate::config::MathMode::Mathml
-        ) {
-            return Err(invalid(
-                config.path,
-                config.source,
-                settings.content_span,
-                format!(
-                    "equations require katex or mathml mode; input {:?} uses {:?}",
-                    settings.content,
-                    mode.as_str()
-                ),
-            ));
-        }
         Some((
             settings,
             source,

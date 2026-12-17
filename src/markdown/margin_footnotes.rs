@@ -788,7 +788,8 @@ fn render_events_into<Output: OutputSink>(
     let mut active_block = None::<usize>;
     let mut definition_depth = 0usize;
 
-    for (event, span) in events {
+    let mut events = events.into_iter();
+    while let Some((event, span)) = events.next() {
         match event {
             Event::Start(Tag::FootnoteDefinition(_)) => {
                 definition_depth += 1;
@@ -799,6 +800,23 @@ fn render_events_into<Output: OutputSink>(
                 continue;
             }
             _ if definition_depth > 0 => continue,
+            Event::Start(Tag::Image { .. }) => {
+                // The HTML writer needs the complete image to construct its alternative text.
+                let mut image = vec![event];
+                let mut depth = 1usize;
+                for (event, _) in events.by_ref() {
+                    match &event {
+                        Event::Start(Tag::Image { .. }) => depth += 1,
+                        Event::End(TagEnd::Image) => depth -= 1,
+                        _ => {}
+                    }
+                    image.push(event);
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                html::push_html(output.for_event(&span)?, image.into_iter());
+            }
             Event::Start(Tag::Paragraph) | Event::Start(Tag::Heading { .. })
                 if plan.blocks.contains_key(&span.start) =>
             {

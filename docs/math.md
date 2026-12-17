@@ -115,19 +115,24 @@ $$ {#eq-sum}
 ```
 
 A label-shaped string on the following line is ordinary Markdown text.
+The declaration `{#eq-sum}` gives the equation the label `sum`; references
+use `eq:sum`, without the declaration's `eq-` prefix.
 
-Heine numbers labeled equations in source order. The empty link displays the
-number in parentheses; `[the sum](eq:sum)` keeps its link text. References can
-precede their targets. A label starts with an ASCII letter and continues with
-ASCII letters, digits, underscores, or hyphens. Labels are case-sensitive and
-must be unique within the selected input. Missing and duplicate labels stop the
-build and identify the Markdown source.
+Heine numbers each input's untagged labeled equations in source order. The
+empty link displays the number in parentheses; `[the sum](eq:sum)` keeps its
+link text.
+References can precede their targets. A label starts with an ASCII letter and
+continues with ASCII letters, digits, underscores, or hyphens. Labels are
+case-sensitive and must be unique within the selected input. Missing and
+duplicate labels stop the build and identify the Markdown source.
 
-Heine supplies the text for an empty reference during rendering. Other Markdown
-renderers may leave that link empty; use descriptive link text when the source
-also needs to be readable in those renderers. Equation references use `eq:`
-links. When citations are enabled, `[@eq-sum]` refers to a bibliography key;
-it never resolves an equation label.
+Heine supplies the text for an empty reference during rendering. Descriptive
+link text helps readers understand the destination outside its surrounding
+prose and remains readable in Markdown renderers that leave an empty link
+without text. Equation references use `eq:` links. When citations are enabled,
+`[@eq-sum]` refers to a bibliography key; it never resolves an equation label.
+
+### Add a number prefix
 
 For chapter-style numbers, add a prefix to the equation selection:
 
@@ -140,32 +145,130 @@ prefix = "2"
 The equations and their empty references display `(2.1)`, `(2.2)`, and so on.
 The prefix starts and ends with an ASCII letter or digit and may also contain
 dots and hyphens. For example, `A` gives `(A.1)` and `2.3` gives `(2.3.1)`.
-Set the prefix to match the chapter; Heine numbers equations independently
-within each input and does not check prefixes across pages.
+Set the prefix to match the chapter; Heine does not check prefixes across pages.
 
-The input must use `katex` or `mathml` and the page must have a template. Render
-the input with `markdown(content="main")` and place its complete result on the
-page exactly once. A directory can select the default input with
-`[pages.equations]` and `content = "main"`. A nearer directory or page can
-replace that selection; `equations = false` suppresses an inherited selection.
-An override replaces the complete selection, including its prefix.
+### Give an equation a custom tag
+
+To keep a displayed value when other equations are inserted, add a tag to its
+label:
+
+```markdown
+$$
+E = mc^2
+$$ {#eq-energy tag="1a"}
+```
+
+The equation and empty references to it display `(1a)`. The tag supplies the
+complete value, so the page prefix does not apply. A tagged equation does not
+advance the automatic counter: an automatic equation, a tagged equation, and
+another automatic equation can display `(1)`, `(1a)`, and `(2)`. Heine reports
+duplicate display values within the input, including a tag that matches a
+prefixed automatic number.
+
+Put the label first, followed by one or more spaces and `tag="value"`. The
+closing brace follows the closing quote. Tags contain ASCII letters, digits,
+spaces, and `.`, `_`, `+`, `-`, or `*`; they cannot start or end with a space
+or contain consecutive spaces. A tag-only construct such as `{tag="1a"}` is
+ordinary Markdown text.
+
+### Select and render the input
+
+The page must have a template. Render the selected input with
+`markdown(content="main")` and place its complete result on the page exactly
+once. An input with labeled equations must use `katex` or `mathml`; an input
+that only references equations may also use `off` or `tex`. With `off`, math
+delimiters and label-shaped text remain ordinary Markdown. A directory can
+select the default input with `[pages.equations]` and `content = "main"`. A
+nearer directory or page can replace that selection; `equations = false`
+suppresses an inherited selection. An override replaces the complete selection,
+including its prefix.
+
+### Reference another page
+
+To reference an equation on another page, give its [page ID](glossary.md#page-id)
+and label:
+
+```markdown
+See [](eq:chapters/one/index#energy), or [the energy equation](eq:chapters/one/index#energy).
+```
+
+Select the referring page's input even when it contains only references:
+
+```toml
+[content]
+main = "article.md"
+
+[equations]
+content = "main"
+```
+
+Without an equation selection, the link remains an ordinary `eq:` link. The
+target must be a rendered page in the current locale with a selected equation
+input and the label `{#eq-energy}`. If that locale's target lacks the label,
+the build fails. Cross-locale equation references are not supported.
+
+An empty link displays the target's number; authored link text stays unchanged.
+Heine checks the target and reports errors at the reference. Use prefixes or
+descriptive link text when numbers from different pages would otherwise be
+ambiguous.
+
+The final `#` separates the page ID from the label, so page IDs can themselves
+contain `#`. Percent escapes in the authored ID remain literal; Heine encodes
+the resolved output URL. A self-qualified reference uses the same local
+fragment URL as an unqualified reference. Moving an equation to another page
+requires updating references to its old page.
+
+After a target's page file or Markdown changes, a quick build updates directly
+referring pages, including paginated outputs. Search indexes and indirect uses
+of derived page facts may remain stale; use a full build for complete
+consistency.
 
 A labeled equation must be a top-level Markdown block. Equations inside lists,
 quotes, footnotes, and block components cannot carry labels. References may
-occur elsewhere in the selected input. Without an equation selection, `eq:`
-links retain their ordinary Markdown behavior.
+occur elsewhere in the selected input; links in other inputs retain their
+ordinary Markdown behavior.
 
 Use an unnumbered TeX expression in a labeled block, for example `aligned`
 for multiple lines. A TeX `\tag` or a numbered environment can add another
 number; Heine does not check for this conflict. Unlabeled equations retain
 their ordinary TeX rendering.
 
+### Name equation links for assistive technology
+
+Sites can add localized accessible names to empty equation references while
+keeping their visible numbers. Configure either or both Fluent messages in
+`heine.toml`:
+
+```toml
+[markdown.equations]
+reference_message = "equation-reference"
+cross_page_reference_message = "equation-reference-on-page"
+```
+
+Define the messages in the site's Fluent resources:
+
+```ftl
+equation-reference = Equation ({ $value })
+equation-reference-on-page = Equation ({ $value }) in { $title }
+```
+
+`$value` is the complete number or tag as text, without parentheses. `$title`
+is the target page's `title` from its `.page` file. For a cross-page reference
+without a nonblank target title or without a configured cross-page message,
+Heine uses the general message when available. Without an applicable message,
+the link keeps its visible text as its accessible name. Authored link text is
+unchanged. Heine checks configured messages using the normal locale fallback.
+Keep the visible reference, including its parentheses, recognizable in the
+accessible name so readers can identify the link.
+
+### Style numbered equations
+
 Heine outputs a `.heine-equation` container with the target ID
 `__heine-equation-<label>`. Its `.heine-equation-math` child holds the formula,
 and `.heine-equation-number` holds the number. The number is readable without
 CSS. A site can style the container and make the math child scroll when it is
 too wide. Templates and trusted raw HTML must avoid IDs with the reserved ID
-prefix. References and numbering are local to the selected input.
+prefix.
 
 For example, the starter kit places the number at the inline end. To move it
 to the inline start and align it with the top of the equation row, override

@@ -209,7 +209,39 @@ fn validate_markdown_messages(
     draft_uses_margin_footnotes: bool,
 ) -> Result<(), Error> {
     validate_margin_footnote_messages(pages, markdown, localization, draft_uses_margin_footnotes)?;
-    validate_table_scroll_messages(markdown, localization, i18n)
+    validate_table_scroll_messages(markdown, localization, i18n)?;
+    validate_equation_messages(markdown, localization, i18n)
+}
+
+fn validate_equation_messages(
+    markdown: &MarkdownConfig,
+    localization: &Localization,
+    i18n: &I18nConfig,
+) -> Result<(), Error> {
+    let Some(config) = markdown.equations() else {
+        return Ok(());
+    };
+    for (id, origin) in config.messages() {
+        let Some((source, span)) = origin else {
+            continue;
+        };
+        for locale in i18n.locales() {
+            if let Err(message) = localization.check_message(locale, id) {
+                return Err(Error::MarkdownMessageConfiguration(Box::new(
+                    loader::MarkdownMessageConfigurationDiagnostic::localization(
+                        source.clone(),
+                        span,
+                        "equation reference message",
+                        locale,
+                        message,
+                        "define the configured Fluent message".into(),
+                        localization.message_origin(locale, id),
+                    ),
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_margin_footnote_messages(

@@ -10,6 +10,7 @@ pub(crate) use citation_inputs::PublicationCatalog;
 pub(crate) use citation_inputs::PublicationMappingError;
 mod collation;
 pub(crate) mod collection;
+mod equations;
 mod feed;
 mod index;
 mod links;
@@ -436,6 +437,25 @@ impl Site {
                 task.latest_input = task.latest_input.max(latest_input);
             }
         }
+        let validation_pages = PageCatalog::links_from_pages(
+            &pages,
+            i18n.default_locale().clone(),
+            BasePath::root(),
+            None,
+            excluded_drafts.clone(),
+        );
+        if pages.values().flat_map(BTreeMap::values).any(|page| {
+            page.equations
+                .as_ref()
+                .is_some_and(|plan| !plan.pending().is_empty())
+        }) {
+            let equation_links = validation_pages.with_base_path(site_settings.base_path().clone());
+            equations::resolve(&mut pages, &equation_links, &mut tasks)?;
+        }
+        if let Some(config) = markdown_renderer.config().equations() {
+            let equation_links = validation_pages.with_base_path(site_settings.base_path().clone());
+            equations::localize(&mut pages, &equation_links, config, &localization)?;
+        }
         let collections = collection::resolve(&pages, collection_config)?;
         let search_selections = search::Selections::resolve(&collections, search_config);
         let collection_neighbors = std::sync::Arc::new(collection::resolve_neighbors(&collections));
@@ -506,13 +526,6 @@ impl Site {
                 None,
                 BTreeMap::new(),
             );
-            let validation_pages = PageCatalog::links_from_pages(
-                &pages,
-                i18n.default_locale().clone(),
-                BasePath::root(),
-                None,
-                excluded_drafts.clone(),
-            );
             for (locale, locale_pages) in &mut pages {
                 let assets = validation_assets.with_locale(locale.clone());
                 let page_links = validation_pages.with_locale(locale.clone());
@@ -531,6 +544,7 @@ impl Site {
                 }
             }
         }
+        drop(validation_pages);
         if let Some(latest_asset_input) = assets.latest_input() {
             for task in &mut tasks {
                 task.latest_input = task.latest_input.max(latest_asset_input);

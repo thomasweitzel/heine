@@ -261,7 +261,7 @@ fn analyze_inner(
     let mut events = Parser::new_ext(input, options(config)).into_offset_iter();
     let mut request_index = 0;
     let mut math_present = false;
-    let mut equation_reference: Option<(usize, bool)> = None;
+    let mut equation_reference = None;
 
     while let Some((event, span)) = events.next() {
         while request_index < renderer_requests.len()
@@ -278,12 +278,12 @@ fn analyze_inner(
                 Event::Start(Tag::Link { dest_url, .. }) => {
                     equation_reference = dest_url
                         .strip_prefix("eq:")
-                        .and_then(|label| plan.number(label))
+                        .and_then(|label| plan.reference_value(label))
                         .map(|number| (number, true));
                 }
                 Event::End(TagEnd::Link) => {
                     if let Some((number, true)) = equation_reference.take() {
-                        let number = format!("({})", plan.format_number(number));
+                        let number = format!("({number})");
                         text.push(&number);
                         if collect_search_sections {
                             section.text.push_str(&number);
@@ -299,7 +299,7 @@ fn analyze_inner(
                     }
                 }
             }
-            if matches!(event, Event::Text(_)) && plan.is_label_text(&span) {
+            if plan.is_label_event(&span) {
                 continue;
             }
         }

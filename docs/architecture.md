@@ -92,8 +92,9 @@ access.
 
 Heine checks relationships that need knowledge of the complete site. These
 include a `page:` Markdown link naming a rendered page, an `asset:` URL or
-`asset()` call naming a copied asset, locale counterparts, collection
-membership, and generated routes that must not collide with other output.
+`asset()` call naming a copied asset, cross-page equation references, locale
+counterparts, collection membership, and generated routes that must not
+collide with other output.
 
 For example, when Markdown contains `[Install](page:guide/install)`, Heine
 resolves `guide/install` against the current locale's page catalog during

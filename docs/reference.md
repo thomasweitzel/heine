@@ -101,6 +101,8 @@ fields use the following defaults.
 | `markdown.extensions`                             | array of strings     | `[]`                                  | Unique subset of `"tables"`, `"strikethrough"`, `"task_lists"`, `"footnotes"`                                                                                              | Enables Markdown extensions                                                                            |
 | `markdown.tables.scroll_message`                  | string               | absent                                | Non-empty Fluent message identifier; enables responsive Markdown-table regions and requires `markdown.extensions` to include `"tables"`                                    | Localized accessible name for scrollable Markdown-table regions                                        |
 | `markdown.math`                                   | string               | `"off"`                               | `"off"`, `"katex"`, `"mathml"`, `"tex"`                                                                                                                                    | Selects ordinary Markdown, KaTeX HTML and MathML, native MathML, or escaped TeX passthrough            |
+| `markdown.equations.reference_message`            | string               | absent                                | Nonempty Fluent message identifier; receives `$value` as text | Accessible name for an empty local equation reference and cross-page fallback |
+| `markdown.equations.cross_page_reference_message` | string               | absent                                | Nonempty Fluent message identifier; receives `$value` and `$title` as text | Accessible name for an empty cross-page equation reference with a nonblank target title |
 | `markdown.math_macros`                            | array of strings     | absent                                | Nonempty ordered list of paths below `math/`; site-level files contain string definitions | Defines site-wide math macros; see [math](math.md#share-macro-definitions) |
 | `markdown.margin_footnotes.marker_message`        | string               | absent                                | Non-empty Fluent message identifier; Heine supplies `$number` when formatting it; requires at least one effective page or directory footnote setting                       | Localized accessible name for margin-footnote controls                                                 |
 | `markdown.highlighting.stylesheet`                | string               | absent                                | Safe site-output-relative path ending in `.css`; cannot use [`__heine/`](glossary.md#heine-reserved-namespace)                                                             | Generated class-based syntax stylesheet                                                                |
@@ -281,7 +283,7 @@ required = ["title", "published", "extra.author"]
 | `pages.toc`               | boolean           | absent      | Only `false`; requires an otherwise effective inherited table of contents                                                                   | Suppresses that inherited default for this descriptor subtree                                      |
 | `pages.footnotes.content` | string            | absent      | Simple declared-content name for one unsegmented `.md` file; each effective descendant must render                                          | Recursive default margin-footnote source                                                           |
 | `pages.footnotes`         | boolean           | absent      | Only `false`; requires an otherwise effective inherited margin-footnote setting                                                             | Suppresses that inherited default for this descriptor subtree                                      |
-| `pages.equations.content` | string | absent | Simple declared-content name for one unsegmented `.md` input in `katex` or `mathml` mode | Recursive default equation source |
+| `pages.equations.content` | string | absent | Simple declared-content name for one unsegmented `.md` input; labeled equations require `katex` or `mathml` | Recursive default equation source |
 | `pages.equations.prefix` | string | absent | Starts and ends with an ASCII letter or digit; contains only ASCII letters, digits, dots, and hyphens | Prefix and dot before equation numbers |
 | `pages.equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that default for this subtree |
 | `pages.metadata.required` | array of strings  | `[]`        | `title`, `description`, `summary`, `authors`, `published`, `updated`, or `extra.<name>`                                                     | Adds requirements for descendant pages                                                             |
@@ -310,7 +312,7 @@ Each `.page` defines a page. Its ID is its path below its `content/<locale>/` tr
 | `toc`                          | boolean                    | absent                   | Only `false`; requires an otherwise effective inherited table of contents                                                                | Suppresses that inherited directory default for this page                    |
 | `footnotes.content`            | string                     | absent                   | Rendered page; simple declared-content name for one unsegmented `.md` file; requires the `footnotes` extension and global marker message | Selects the page's margin-footnote source                                    |
 | `footnotes`                    | boolean                    | absent                   | Only `false`; requires an otherwise effective inherited margin-footnote setting                                                          | Suppresses that inherited directory default for this page                    |
-| `equations.content` | string | absent | Rendered page; one declared unsegmented Markdown input in `katex` or `mathml` mode | Selects the page-local equation source |
+| `equations.content` | string | absent | Rendered page; one declared unsegmented Markdown input; labeled equations require `katex` or `mathml` | Selects the page-local equation source |
 | `equations.prefix` | string | absent | Starts and ends with an ASCII letter or digit; contains only ASCII letters, digits, dots, and hyphens | Prefix and dot before equation numbers |
 | `equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that directory default for this page |
 | `taxonomies.<name>`            | non-empty array of strings | absent                   | `<name>` must be configured, the page must belong to its source collection, and terms are literal portable filename components           | `page.taxonomies.<name>` term links                                          |
@@ -525,19 +527,42 @@ The function reads from the current page. Content obtained from another page
 must not contain renderer directives when passed to the filter.
 
 For [equation references](math.md#number-and-reference-equations), the selected
-input contains top-level display math followed by `{#eq-label}` on the same
-line as its closing `$$`, and links with `eq:label` destinations. A
-label-shaped string on the following line remains ordinary Markdown text.
+input may contain top-level display math followed by `{#eq-label}` on the same
+line as its closing `$$`, as well as links with `eq:label` or `eq:page-id#label`
+destinations. Labeled equations require `katex` or `mathml`; reference-only
+inputs may also use `off` or `tex`. The last `#` separates a qualified
+reference's page ID from its label. Heine resolves the page in the current
+locale, requiring a rendered page with the labeled equation. Percent escapes
+in the authored page ID remain literal. A self-qualified reference uses a
+local fragment URL. A label-shaped string on the following line remains
+ordinary Markdown text.
 Labels begin with an ASCII letter and continue with
 ASCII letters, digits, `_`, or `-`; they are case-sensitive and unique per
-input. Heine numbers labels in source order, resolves forward references, and
-reports missing or duplicate labels. Empty links show the number in parentheses;
+input. Heine assigns automatic numbers in source order to untagged equations,
+resolves forward references, and reports missing or duplicate labels. An
+optional `tag="value"` follows the
+label after one or more ASCII spaces, with no spaces around `=` or after the
+closing quote. The nonempty value permits ASCII letters, digits, spaces, and
+`.`, `_`, `+`, `-`, or `*`; it cannot start or end with a space or contain
+consecutive spaces. Tags do not advance the automatic counter or inherit the
+page prefix. Heine rejects duplicate displayed values within the input,
+including collisions between tags and prefixed numbers. A tag without an
+equation label remains ordinary Markdown text. Empty links show the number or tag in parentheses;
 other links retain their text. Generated targets use `__heine-equation-` plus
 the label. An optional prefix is followed by a dot and the input-local number
 in equations and automatic references. A nearer equation selection replaces
 the complete inherited selection, including its prefix. A labeled expression
 must omit its own TeX tag or automatic numbering; Heine does not check for a
 conflict. Templates and trusted raw HTML must avoid the reserved target prefix.
+
+Optional equation reference messages supply an accessible name only for an
+empty reference. The cross-page message is used when configured and the target
+has a nonblank title; otherwise the general message is used when configured.
+`$value` is the displayed value without parentheses. `$title` is the target's
+literal page title. Configured messages must exist for every locale through
+normal fallback. A message used for a reference must format to a nonempty name;
+whitespace and Unicode isolation characters U+2066 through U+2069 do not count
+toward that check. Explicit link text is unchanged.
 
 The following boundaries are part of the current contract:
 

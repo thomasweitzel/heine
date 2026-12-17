@@ -25,12 +25,13 @@ use crate::{
 use super::licensing::{self, RawLicensingConfig};
 use super::{
     AssetConfig, BuildConfig, CollectionDefinition, CollectionName, CollectionOrder,
-    CollectionsConfig, EditorialTimeZone, FeedDefinition, FeedName, FeedsConfig,
-    HighlightingConfig, I18nConfig, IntegrityAlgorithm, LocaleSettings, MarginFootnotesConfig,
-    MarkdownConfig, MarkdownExtension, MarkdownMessageConfig, MathMode, MissingLanguage,
-    OutputDirectory, ReadingTimeConfig, SearchConfig, SearchDefinition, SearchName, SeriesConfig,
-    SeriesDefinition, SeriesName, SiteConfig, SiteSettings, SitemapConfig, TablesConfig,
-    TaxonomiesConfig, TaxonomyDefinition, TaxonomyName, TermCounterpart, TermCounterpartGroup,
+    CollectionsConfig, EditorialTimeZone, EquationMessagesConfig, FeedDefinition, FeedName,
+    FeedsConfig, HighlightingConfig, I18nConfig, IntegrityAlgorithm, LocaleSettings,
+    MarginFootnotesConfig, MarkdownConfig, MarkdownExtension, MarkdownMessageConfig, MathMode,
+    MissingLanguage, OutputDirectory, ReadingTimeConfig, SearchConfig, SearchDefinition,
+    SearchName, SeriesConfig, SeriesDefinition, SeriesName, SiteConfig, SiteSettings,
+    SitemapConfig, TablesConfig, TaxonomiesConfig, TaxonomyDefinition, TaxonomyName,
+    TermCounterpart, TermCounterpartGroup,
 };
 
 #[derive(Debug, Deserialize)]
@@ -228,6 +229,7 @@ struct RawMarkdownConfig {
     highlighting: Option<RawHighlightingConfig>,
     tables: Option<RawTablesConfig>,
     margin_footnotes: Option<RawMarginFootnotesConfig>,
+    equations: Option<RawEquationMessagesConfig>,
 }
 
 impl Default for RawMarkdownConfig {
@@ -239,8 +241,16 @@ impl Default for RawMarkdownConfig {
             highlighting: None,
             tables: None,
             margin_footnotes: None,
+            equations: None,
         }
     }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawEquationMessagesConfig {
+    reference_message: Option<toml::Spanned<String>>,
+    cross_page_reference_message: Option<toml::Spanned<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -576,6 +586,32 @@ impl TryFrom<RawSiteConfig> for SiteConfig {
                     "markdown.margin_footnotes.marker_message",
                 )
                 .map(|marker_message| MarginFootnotesConfig { marker_message })
+            })
+            .transpose()?;
+        let equations = raw
+            .markdown
+            .equations
+            .map(|raw| {
+                Ok::<_, ConfigValueError>(EquationMessagesConfig {
+                    reference_message: raw
+                        .reference_message
+                        .map(|value| {
+                            MarkdownMessageConfig::parse(
+                                value,
+                                "markdown.equations.reference_message",
+                            )
+                        })
+                        .transpose()?,
+                    cross_page_reference_message: raw
+                        .cross_page_reference_message
+                        .map(|value| {
+                            MarkdownMessageConfig::parse(
+                                value,
+                                "markdown.equations.cross_page_reference_message",
+                            )
+                        })
+                        .transpose()?,
+                })
             })
             .transpose()?;
         let mut collections = BTreeMap::new();
@@ -948,6 +984,7 @@ impl TryFrom<RawSiteConfig> for SiteConfig {
                 highlighting: highlighting.map(std::sync::Arc::new),
                 tables: tables.map(std::sync::Arc::new),
                 margin_footnotes: margin_footnotes.map(std::sync::Arc::new),
+                equations: equations.map(std::sync::Arc::new),
             },
             reading_time,
             i18n: I18nConfig {
