@@ -268,9 +268,8 @@ end note
 The block form is the only form that may contain line breaks. Nested renderer
 requests are not part of the first version. Code spans and fenced code blocks
 always suppress renderer-request recognition. In ordinary prose, `\:render`
-begins literal text. A block request must be its own
-top-level Markdown block, not content in a list, block quote, or paragraph
-continuation.
+begins literal text. A block request must be its own top-level Markdown block.
+List items, block quotes, and paragraph continuations cannot contain it.
 
 The syntactic form determines placement:
 

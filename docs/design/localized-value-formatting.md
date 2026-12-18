@@ -297,7 +297,7 @@ updated = Updated { DATETIME($updated, dateStyle: "medium", timeStyle: "short") 
 Fluent-resource loading rejects a `DATETIME()` call that supplies neither
 `dateStyle` nor `timeStyle`, as well as an unknown, duplicate, or incompatible
 style option. A site therefore discovers a malformed message while the build
-loads its resources, not only when a page happens to render the message.
+loads its resources, even when no page renders the message.
 
 It does not parse natural-language dates, locale-formatted dates, or arbitrary
 strings that happen to resemble a date. A calendar-date input permits only a

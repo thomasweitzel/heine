@@ -29,8 +29,8 @@ costs:
 - A page template can decide which components add CSS or JavaScript to the
   page head before it renders the body. A fragment runs later, so a component
   called from it cannot make that declaration. Solving that asymmetry would
-  need a separate checked component-resource contract, not a render-time side
-  effect.
+  need a separate checked component-resource contract established before body
+  rendering.
 
 The proposal therefore does not meet Heine's feature bar. A feature must
 express a concrete checked relationship that existing typed primitives and

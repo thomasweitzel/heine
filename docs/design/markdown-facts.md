@@ -84,8 +84,8 @@ code blocks. Code can be important content, but its comprehension time is not
 a words-per-minute estimate. Inline code remains ordinary inline readable text
 and contributes according to the same Unicode word rule as surrounding prose.
 
-Trusted raw HTML contributes its parsed textual content, not its markup,
-attributes, comments, URLs, or the contents of `script`, `style`, and
+Trusted raw HTML contributes its parsed textual content. The count excludes
+markup, attributes, comments, URLs, and the contents of `script`, `style`, and
 `template` elements. This uses the same conservative source-level boundary as
 search extraction. A `:::picture` caption and its image alternative contribute
 as authored text when present; generated image markup does not.

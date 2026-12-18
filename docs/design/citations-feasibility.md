@@ -147,9 +147,8 @@ Adding locator-free requests to the same driver is not an independent check.
 The `diagnostic_citation_requests_change_document_disambiguation` test shows
 that extra requests change the authored citation output, even when the added
 items are hidden. A dependable general guard needs further investigation.
-Tests recording the processor's
-current problematic output should be revisited when Hayagriva changes, not
-used to require the problem to persist.
+Tests recording the processor's current problematic output should be revisited
+when Hayagriva changes, so they can accept a fix.
 
 A structural scan of 80 independent bundled styles found reachable `ibid` or
 `ibid-with-locator` conditions in four of 75 in-text styles and all five note

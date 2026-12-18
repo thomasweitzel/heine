@@ -105,9 +105,10 @@ should deduplicate equal dependency *uses* at the scope where they would
 otherwise produce duplicate markup. The first contributing request retains the
 output position; every contributing request remains available for diagnostics.
 
-Equality must use checked resource identity and complete loading semantics, not
-an untrusted filename or bytes alone. The same digest used as a stylesheet and
-a preload is two distinct uses. A future operation may add checked attributes, such
+Equality must use checked resource identity and complete loading semantics.
+An untrusted filename or bytes alone cannot establish equality. The same digest
+used as a stylesheet and a preload is two distinct uses. A future operation may
+add checked attributes, such
 as stylesheet media or preload destination; those attributes also belong to
 the identity. The future design must specify whether an incompatible repeated
 use is an error or two ordered uses.
