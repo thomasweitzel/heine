@@ -375,12 +375,11 @@ file selections or other configuration.
 
 Each declared Markdown input exposes its effective mode and whether it
 contains recognized math as `page.markdown.<name>.math.mode` and
-`page.markdown.<name>.math.present`. The facts describe the input, not all
-content the template may render. In `off` mode, math parsing is disabled and
-`present` is false. For segmented inputs, `present` covers all segments.
-It records parsed math, not TeX validity: `tex` preserves recognized expressions
-without validating them. In `katex` and `mathml` modes, errors returned by the
-renderer fail the build.
+`page.markdown.<name>.math.present`. These facts cover the declared input. A
+template may also render other content. In `off` mode, math parsing is disabled
+and `present` is false. For segmented inputs, `present` covers all segments.
+In `tex` mode, Heine preserves recognized expressions without validating their
+TeX; in `katex` and `mathml` modes, renderer errors fail the build.
 Math in image alternative text stays as TeX with its delimiters, because an
 HTML `alt` attribute cannot contain rendered math. Write a plain-language
 alternative when readers need the mathematical meaning described.
@@ -396,10 +395,9 @@ A template that renders `main` can use its facts to link KaTeX CSS:
 {% endif %}
 ```
 
-When a template renders other inputs, uses a different mode in the Markdown
-filter, or adds math through raw HTML or an external renderer, include the
-resources those uses need as well.
-Heine does not infer a complete resource list for the rendered page.
+Choose resources for the complete rendered page. A template may render other
+inputs, use a different mode in the Markdown filter, or add math through raw
+HTML or an external renderer, each of which can require additional resources.
 For example, a page combining `katex` and `tex` inputs needs the KaTeX
 stylesheet for the former and any resources required by the site's chosen TeX
 renderer for the latter.

@@ -40,7 +40,7 @@ taxonomy and Series views, configured feeds, search indexes, attribution
 assets, and license texts. See the [reference](reference.md#template-contract)
 for the complete render-facing contract.
 
-An authored page is not always the current output. A paginated listing, for
+An authored page can produce several outputs. A paginated listing, for
 example, has an authored index page and several generated output pages. Use
 the generated view that owns the current output when emitting its canonical
 link:
@@ -58,10 +58,11 @@ Generated taxonomy and Series templates follow the same rule through
 
 ## Keep the origin out of templates
 
-Templates cannot read raw `site.origin`. It is not a site-root URL when a site
-is published beneath a subdirectory, and concatenating strings would bypass
-Heine's checked output relationships. There is no general `absolute_url()`
-function for the same reason.
+`site.origin` is configuration-only. Templates receive `site.url`, which
+combines the configured origin and base path. For pages, assets, and generated
+resources, use their `absolute_url` fields; those values follow Heine's checked
+output relationships. Heine provides no general `absolute_url()` function:
+constructing arbitrary URLs would bypass those checked relationships.
 
 `site.origin` is optional for sites that do not need canonical public URLs.
 Directly rendering `site.url` or `absolute_url` requires it. If it is absent,
@@ -75,9 +76,9 @@ as can literal template text, but neither establishes a canonical URL.
 
 Keep `site.origin` set to the intended public origin while developing locally.
 `heine serve` does not infer or replace it with its local address. Use
-`absolute_url` for canonical and metadata markup, not ordinary navigation: an
-anchor using it deliberately points to the public host. Use `url` or
-`relative_url` for links that a reader follows within the locally served site.
+`absolute_url` for canonical and metadata markup: an anchor using it points
+to the public host. Use `url` or `relative_url` for navigation within the
+locally served site.
 
 Atom feeds and sitemaps use the same configured origin and output-path
 construction. See [sitemaps](sitemap.md) and [Atom feeds](atom-feeds.md) for

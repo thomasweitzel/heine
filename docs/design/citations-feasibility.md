@@ -1,8 +1,8 @@
 # Citation investigation findings
 
 The citation investigation used Hayagriva 0.10.1, `biblatex` 0.12.0, and
-`pulldown-cmark` 0.13.5. The findings below describe sampled inputs, not full
-CSL conformance. Heine's production tests cover the behaviors on which the
+`pulldown-cmark` 0.13.5. The findings below describe the sampled inputs. A full
+CSL conformance assessment would require broader testing. Heine's production tests cover the behaviors on which the
 current implementation relies. See the [citation design](citations.md) for
 the feature's scope and remaining decisions.
 

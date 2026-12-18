@@ -24,8 +24,7 @@ not change.
    `analyze_markdown` for each page. [`Page::analyze_markdown`](../../src/site/page.rs)
    derives word counts and selected search sections and checks source-aware
    features. Depending on the page, the same pass also handles components,
-   citations, and renderer requests and resources. It is not currently a
-   standalone pure "count words" computation.
+   citations, and renderer requests and resources.
 3. Search builds its JSON from selected pages and their sections. If the index
    is versioned, changed JSON changes its output path and the search view
    exposed to templates. [`search::Catalog`](../../src/site/search.rs) creates
@@ -121,8 +120,7 @@ third page with no citations. An author edits an entry in the bibliography.
    inputs within one build when their ordered file selections and root match.
    Citation settings also identify the style, optional parent style, selected
    Markdown source, and optional CSL locale. Directory defaults can change a
-   page's effective setting; they are part of the input, not a property of the
-   bibliography file alone.
+   page's effective setting and form part of the input.
 2. [`Page::analyze_markdown`](../../src/site/page.rs) collects each selected
    source's citation groups, checks their keys against the resolved
    bibliography, and formats the page's citations and bibliography. A changed
@@ -204,8 +202,9 @@ is safe only when the facts they could observe are unchanged.
 as part of building the site model. Heine already caches successful results by
 profile, invocation, request and other declared inputs; the site owner supplies
 `cache_identity` for external changes Heine cannot observe. The existing
-[`renderer_cache_key`](../../src/renderer/cache.rs) hashes argument strings,
-not the contents of arbitrary files named by those arguments. An incremental
+[`renderer_cache_key`](../../src/renderer/cache.rs) hashes each argument as
+text. The site owner accounts for changes to external files named by those
+arguments through `cache_identity`. An incremental
 layer must preserve this documented boundary and must not let reused page HTML
 defeat `--refresh-renderers`, which asks Heine to rerun permitted requests.
 After a refresh, a reuse decision must reflect the resulting bytes and resource
@@ -213,8 +212,8 @@ facts, not just the previous request key.
 
 **Full publication.** A render cache cannot replace the current output plan.
 Heine still needs every current claim and a complete staged tree, including
-copied assets and generated renderer resources. An old output file is not
-necessarily an unmodified copy of the previous result. Reuse therefore needs
+copied assets and generated renderer resources. An old output file may have
+changed since the previous build. Reuse therefore needs
 verified bytes or a separate trusted artifact, and must preserve the existing
 publication and recovery behavior described in the [design record](incremental-builds.md#publication-and-failure).
 
@@ -338,7 +337,7 @@ the current files. Equality must include the root, ordered selection, complete
 file contents, and the applicable Heine and dependency behavior. File order
 matters because abbreviation definitions can depend on it. A changed,
 unreadable, missing, or newly symlinked input must follow the normal error or
-recomputation path rather than use the old result. Current page and directory
+recomputation path. Current page and directory
 settings must still be resolved, and errors must point to the current authored
 locations.
 
@@ -380,8 +379,8 @@ build costs. A serialization layer for CLI reuse needs its own justification.
 
 Markdown analysis applies to more sites than bibliography reuse. The current
 [`analyze_source_with_links`](../../src/markdown.rs) walk combines source
-facts with checks against current catalogs and settings; it is not a pure
-function of source bytes. The following candidates deserve comparison:
+facts with checks against current catalogs and settings. The following
+candidates deserve comparison:
 
 - Retain a complete successful analysis result and reuse it only when its
   source and a conservative identity for every relevant input remain equal.
@@ -435,8 +434,8 @@ A conservative comparison for the narrow unit needs to cover at least:
   and the TOC anchors supplied to section collection.
 - Locale-aware page targets and excluded drafts, including target identities,
   routes, locale selection, and lookup behavior. The current validation
-  [`PageLinks`](../../src/site/links.rs) is built from targets rather than
-  full page content, so another page's body edit need not change this input.
+  [`PageLinks`](../../src/site/links.rs) is built from targets, so another page's
+  body edit need not change this input.
 - Locale-aware asset lookup facts, including available IDs, selected versions,
   paths and image dimensions needed to check links and pictures. Presence and
   absence both matter.
@@ -445,8 +444,8 @@ A conservative comparison for the narrow unit needs to cover at least:
   heading collection are enabled. The separate collector result must also be
   retained or recomputed; `MarkdownAnalysis` alone does not contain it.
 
-A successful return from the narrow walk is not necessarily a successful
-page analysis. The citation collector can retain problems that
+A successful return from the narrow walk still requires the caller to check
+the citation collector for problems that
 [`Page::analyze_markdown`](../../src/site/page.rs) reports after the walk
 returns. A reusable result must retain those problems with their authored
 spans and let the caller process them in the same stage; it must not discard
@@ -498,9 +497,9 @@ An observed-lookup identity offers a middle alternative: after a catalog
 change, compare the outcomes of the lookups the previous walk actually made.
 If one differs or cannot be verified, rerun the existing walk. Such a hit is
 sound only if every lookup relevant to that result was recorded, including
-selection and absence, and every other input still matches. This is not Tera
-field tracking, nor is it evidence that instrumenting the Markdown boundary is
-trivial or cheaper than broad invalidation.
+selection and absence, and every other input still matches. This approach
+observes Markdown lookups; its implementation cost and performance compared
+with broad invalidation remain open questions.
 
 For all approaches, every source still needs a trustworthy identity and the
 current catalogs must be built or checked. Whole-result reuse retains facts,
@@ -595,10 +594,11 @@ build. It describes a possible boundary, not fields of an existing type.
 | Replacement and generated output  | Enough original relationships to reconstruct how source spans relate to requests and component or source-aware plans.                      | Rebase plans against actual current replacements; check overlaps, collect resource bytes and claims, and preserve output ownership and licensing.                                            |
 
 The current [`MarkdownAnalysis`](../../src/markdown/analysis.rs) contains
-facts, search sections, and *resolved* renderer requests. It is not this
-source plan: link and picture checks have already happened, and the citation
-collector and several surrounding plans are separate. Retaining that result
-alone would not supply the observations needed to recheck a changed site.
+facts, search sections, and *resolved* renderer requests. By that point, link
+and picture checks have already happened, and the citation collector and
+several surrounding plans are separate. Retaining `MarkdownAnalysis` alone
+therefore leaves too little information to recheck a changed site. A reusable
+source plan needs those observations.
 
 The inventory suggests a coherent responsibility: describe what one authored
 Markdown source contains, with spans, while leaving site resolution and
@@ -607,8 +607,7 @@ a compact representation may be costly. Some information, such as text across
 event boundaries or component-normalized offsets, may require retained text or
 structural state. TOC and margin footnotes are also planned earlier in the
 loader, so the ownership and lifetime
-of a shared plan would need an explicit design rather than a second independent
-cache.
+of a shared plan would need an explicit design for shared ownership.
 
 The most important unknown is whether one parser walk can produce this plan
 without materially complicating the ordinary full-build path or keeping large
@@ -694,10 +693,10 @@ those features see normalized Markdown with authored offsets. Later,
 constructed locale-aware link catalogs. It then calls
 [`Page::analyze_markdown`](../../src/site/page.rs), which performs the separate
 facts and checked-analysis walk and handles renderer results and rebasing.
-This is not currently one parser walk across both stages.
+These stages currently use separate parser walks.
 
 A candidate design gives a source-derived plan to the loaded page that owns
-the declared Markdown, rather than to a global cache or a template. Its
+the declared Markdown. Its
 identity includes the page locale, declared content name, source identity and
 bytes, segmentation, and the Markdown options that affect parsing. Relevant
 feature selections and settings must also be compared for any retained result
@@ -798,7 +797,7 @@ current-model checks does not require parsing again or negate the saving.
 
 One possible source-plan implementation is an optional dispatcher that feeds
 only the collectors required by the page and records typed observations for
-checks that must wait for the current model. It would retain facts and spans,
-not all parser events, and preserve the stages at which errors become visible.
+checks that must wait for the current model. It would retain the needed facts
+and spans and preserve the stages at which errors become visible.
 Compare its diagnostic ordering, added work, and memory with whole
 successful-analysis reuse before pursuing either approach.

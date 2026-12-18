@@ -34,12 +34,12 @@ effective template.
 Removing a final active member also removes its derived taxonomy term or Series
 listing. Configured empty outputs keep their usual behavior.
 
-A future `published` value records chronology. It does not withhold a page from
-a build; use `draft = true` until the page should
-participate in publication.
+A future `published` value records chronology; the page remains eligible for
+ordinary builds. Use `draft = true` to keep it out of publication until it is
+ready.
 
-`heine serve --drafts` writes the configured output directory, not a separate
-preview tree. Before deployment, run a normal complete `heine` build. Its
+`heine serve --drafts` writes to the configured output directory. Before
+deployment, run a normal complete `heine` build. Its
 staged publication replaces preview output and removes draft files.
 
 `heine --quick` remains an incomplete local update. After changing `draft`,
@@ -60,7 +60,7 @@ preview.
 
 `draft` accepts only one authored value: `true`. Omit it to publish the
 page. `draft = false` and a `draft` key in `_directory.toml` are checked errors
-because draft state is page-local, not inherited.
+because draft state belongs to each page.
 
 The starter site includes an unpublished English blog post dated 17 August
 2026. It is absent from the ordinary generated site and is available when you

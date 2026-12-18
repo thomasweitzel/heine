@@ -80,8 +80,7 @@ draft = "yes" # draft must be a boolean
 
 The diagnostic for `false` explains that the field accepts only `true` and
 that omission selects ordinary publication. A `draft` key in
-`_directory.toml` explains that draft state is page-local rather than
-inheritable.
+`_directory.toml` explains that draft state belongs to each page.
 
 ## Build modes
 
@@ -93,8 +92,8 @@ inheritable.
 | `heine serve --drafts` | Published and draft pages | Local preview of unfinished work      |
 
 `heine serve --drafts` uses the configured output directory, just as ordinary
-serving does. Its output is local development output, not a second publication
-format. After previewing, run a normal complete `heine` build before deploying
+serving does. Its output is for local development. After previewing, run a
+normal complete `heine` build before deploying
 from that directory. The normal full build replaces the preview
 tree and removes draft output.
 
@@ -183,7 +182,7 @@ larger active catalog before they are checked.
 
 Copied assets remain independent of draft membership. Declared draft content
 is reserved from that asset inventory, but every other regular file below
-`content/` is a published input, not a child owned by one page. A site may use
+`content/` is a published input shared by the site. A site may use
 an asset from a later published page. Heine copies and license-checks those
 assets according to the existing asset contract in every build mode. A draft
 must not be used to conceal an asset that is not yet suitable for public
@@ -222,9 +221,8 @@ Draft diagnostics follow the ordinary authored-source rules:
   call site and names the target's draft source path. Its diagnostic explains
   that a local preview can include the target only when it has an effective
   template; and
-- preview-only failures name the draft's actual authored template, content,
-  metadata, Markdown, or relationship source rather than a generic preview
-  wrapper.
+- preview-only failures name the draft's authored template, content, metadata,
+  Markdown, or relationship source.
 
 Heine does not issue a warning merely because a draft exists. Drafts are an
 authored state. A preview that exposes an incomplete draft fails
@@ -249,7 +247,7 @@ normally and keeps the previous successful development-server output in place.
 
 The starter site should not add an unfinished article merely to
 show an invisible ordinary-build feature. Its published content remains a
-site rather than a catalog of flags. Fixture-site tests will
+site with a coherent example. Fixture-site tests will
 exercise both ordinary and preview catalogs.
 
 The public documentation needs:
@@ -270,7 +268,7 @@ The public documentation needs:
   relationship facts.
 - A draft's declared safe content inputs remain excluded from copied assets in
   an ordinary build, while their missing files remain permissible. Malformed
-  draft content declarations report their authored fields rather than risking
+  draft content declarations report their authored fields and prevent
   accidental asset publication.
 - A draft-only effective margin-footnote setting keeps its global marker
   configuration active in an ordinary build without loading the draft

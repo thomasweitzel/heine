@@ -17,7 +17,7 @@ extension boundary is a renderer adapter: one explicit authored construct or
 declared local input produces one checked rendered replacement and, where
 requested, one primary generated resource. A site may configure any number of
 named renderer profiles. PlantUML, Mermaid, Graphviz DOT, Typst, KaTeX, and
-Pandoc are representative uses, not a closed built-in list.
+Pandoc are representative uses; authors configure the programs they need.
 
 The host retains source discovery, input checking, ordering, output-path
 allocation, collision detection, publication, caching, watching, and
@@ -50,8 +50,7 @@ checked request and one checked result.
   API today. If justified, it must receive project-owned serializable views and
   return typed, checked results without direct Tera, output, filesystem, or
   process authority. Its implementation language or runtime remains undecided;
-  Rhai is one possible future choice, not a current dependency or
-  contract.
+  Rhai is one possible future choice.
 - **Renderer adapter**: a content-transformation capability that accepts one
   explicit renderer request and returns one typed replacement and, when it
   publishes a resource, the bytes for one primary generated resource. The
@@ -71,7 +70,7 @@ checked request and one checked result.
   return: an embedded HTML, SVG, or MathML fragment; a generated image; or a
   generated linked resource.
 - **Named renderer source**: a page-owned checked file or source bundle that
-  an adapter may consume instead of an inline directive body.
+  an adapter may consume as the request's input.
 
 ## Ownership and conflicts
 
@@ -81,7 +80,7 @@ separate enable or disable state. A request for a missing profile is a checked
 error. Generated resources are normal output claims with existing collision
 diagnostics. When identical renderer bytes share one digest-addressed resource,
 that claim retains every Markdown request that produced it. A later collision
-therefore identifies every relevant request, not an arbitrary representative.
+therefore identifies every relevant request.
 Profiles have no incidental ordering relationship.
 
 No generic conflict or ordering policy is accepted for unimplemented plugin
@@ -219,10 +218,9 @@ Renderer requests use one `render` concept with forms appropriate to Markdown's
 two structural contexts. They do not reuse Tera syntax and do not change the
 meaning of ordinary fenced code blocks.
 
-`render` is a distinct adapter request role, not a catch-all directive
-registry. A built-in Markdown construct with its own checked contract, such as
-the native `:::picture` color-scheme image block, remains owned by Heine and
-does not select an adapter.
+`render` is a distinct adapter request role. A built-in Markdown construct with
+its own checked contract, such as the native `:::picture` color-scheme image
+block, remains owned by Heine and does not select an adapter.
 
 ### Inline role
 
@@ -270,7 +268,7 @@ end note
 The block form is the only form that may contain line breaks. Nested renderer
 requests are not part of the first version. Code spans and fenced code blocks
 always suppress renderer-request recognition. In ordinary prose, `\:render`
-begins literal text rather than a request. A block request must be its own
+begins literal text. A block request must be its own
 top-level Markdown block, not content in a list, block quote, or paragraph
 continuation.
 
@@ -386,7 +384,7 @@ does not apply `.gitignore`, VCS, or other implicit ignore rules: omitting a
 file that can affect a renderer would make its result stale. An author who has
 large unrelated inputs therefore chooses a narrower bundle root.
 
-A request names its source instead of supplying a body:
+A request can name its source with an empty body:
 
 ```markdown
 :::render[typst-report source="report" output="resource"]
@@ -425,8 +423,8 @@ wrong result category or malformed bridge configuration; they do not sanitize
 trusted HTML or inspect arbitrary resource formats.
 
 For embedded SVG and MathML, Heine parses the XML and emits only its document
-element. It drops an XML declaration and doctype rather than inserting a whole
-XML document into HTML. For output that becomes a resource, Heine writes the
+element. The XML declaration and doctype are dropped before the element enters
+the HTML page. For output that becomes a resource, Heine writes the
 validated bytes unchanged. Heine does not rewrite element IDs, URL references,
 CSS, scripts, or HTML markup. An embedded profile must therefore produce a
 fragment that is safe for its declared placement and does not conflict with
@@ -467,8 +465,8 @@ base-path-aware path of this form:
 heine-renderers/sha256-<full-output-digest>.<declared-extension>
 ```
 
-The full SHA-256 digest identifies the returned bytes, not the renderer cache
-key. A refreshed renderer that returns different bytes therefore receives a
+The full SHA-256 digest identifies the returned bytes. A refreshed renderer
+that returns different bytes therefore receives a
 new public URL even when its declared input and cache key did not change.
 Requests with the same returned bytes and extension share one generated output
 file.
@@ -516,14 +514,13 @@ The opt-in applies to `heine` and `heine serve` separately.
 
 When a selected renderer request needs an external profile and that permission
 is absent, the build fails at the request before it reads a renderer cache or
-starts a process. A cached result is an optimization after permission has been
-granted, not an alternate way to build a site that requires an external
-renderer. This makes a fresh checkout and a workspace with old cached output
+starts a process. A cached result can be used after permission has been granted.
+This makes a fresh checkout and a workspace with old cached output
 follow the same permission rule. Configured profiles that no request selects
 remain harmless and need neither permission nor an installed program.
 
-An external bridge is not a generic hook. It may run only for a checked
-renderer request and returns only the typed result described above. Uploading,
+An external bridge runs for a checked renderer request and returns the typed
+result described above. Uploading,
 deployment, remote fetching, generic task orchestration, and arbitrary
 pre-build or post-build commands remain outside Heine.
 
@@ -588,8 +585,8 @@ implicit shell layer.
 
 The host clears the slot before staging an input, captures bounded standard
 error, checks the exit status, and reads and checks the primary output file
-before it cleans the workspace again. Extra files
-below `output/` are a checked error, not incidental publication. A cleanup
+before it cleans the workspace again. Extra files below `output/` cause a
+checked error. A cleanup
 failure after successful result capture does not invalidate that complete
 result. Heine reports the retained workspace path for recovery, which
 accommodates temporary file locks on Windows without turning them into a false
@@ -616,10 +613,10 @@ system temporary directory. Each serialized renderer profile uses one reusable
 workspace slot below that parent. A successfully cleaned slot is reused. A
 slot that remains locked is unavailable until cleanup succeeds. Heine retries
 that cleanup before the next request. If it still cannot clean the slot, Heine
-fails the request with the affected path instead of creating unbounded
-temporary directories. `TempDir` removes a session parent when its owning
-process exits normally. Heine does not sweep prefix-matched session parents at
-startup because a name cannot prove that another Heine process has stopped.
+fails the request with the affected path. Reusing the slot bounds the number
+of temporary directories. `TempDir` removes a session parent when its owning
+process exits normally. Heine does not sweep prefix-matched session parents
+at startup because a name cannot prove that another Heine process has stopped.
 Crash leftovers are safer than deleting a live renderer's inputs or outputs.
 
 ## Caching, watching, and failure behavior
@@ -708,8 +705,7 @@ diagnostics before it publishes several files.
 Rewriting SVG IDs, URL references, CSS, scripts, or arbitrary HTML would make
 Heine responsible for tool-specific markup semantics and can silently change a
 renderer result. Parsing XML only to remove the document wrapper has a narrow,
-defined purpose. A profile that needs stronger isolation publishes a resource
-instead of embedded markup.
+defined purpose. A profile that needs stronger isolation publishes a resource.
 
 ### Reusing ordinary language fences
 
@@ -755,7 +751,7 @@ An implementation must include focused and fixture-site coverage for:
 - header, standard options, placement, output-mode, required `alt` and
   `label`, body, nesting, and profile-capability diagnostics with source spans;
 - single-adapter selection and generated-resource claims rejecting output
-  collisions rather than applying last-write-wins behavior;
+  collisions;
 - ordinary code-fence highlighting remaining unchanged;
 - checked named file and source-bundle discovery, path containment, symbolic
   links, overlapping declarations, and non-publication;

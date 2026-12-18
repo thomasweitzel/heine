@@ -119,8 +119,7 @@ decimal. Heine never rescales a template float, for example by computing
 
 The implicit maximum remains three when an author supplies only a larger
 minimum. Heine rejects that incompatible request and names the explicit maximum
-that would make it valid, rather than silently raising the maximum or producing
-an unexpected number of padded digits.
+that would make it valid.
 
 Half-even rounding is deliberate. JavaScript's `Intl.NumberFormat` commonly
 uses half-expand rounding, so a translator familiar with that API might expect
@@ -150,8 +149,8 @@ make a deliberate change visible.
 
 Heine accepts configured locales without BCP-47 extension sequences. A locale
 such as `ar` is supported when configured, but `ar-u-nu-arab`, a transformed
-extension such as `de-t-en`, and private use such as `en-x-site` are rejected
-rather than silently ignored. Numbering-system selection remains Heine-owned
+extension such as `de-t-en`, and private use such as `en-x-site` are rejected.
+Numbering-system selection remains Heine-owned
 until a concrete site establishes a need for per-locale overrides.
 
 Digit grouping is enabled by default. It inserts locale-appropriate separators
@@ -190,7 +189,7 @@ preserves the publication-day guarantee for `page.published` and
 
 `format_time()` and `format_datetime()` accept an RFC 3339 instant only. They
 use `site.time_zone`, because the site owns its editorial presentation policy.
-They reject calendar dates rather than inventing a midnight time.
+They require an instant with a time and reject calendar dates.
 `format_time()` accepts `style`; `format_datetime()` accepts `date_style` and
 `time_style`, each with `short`, `medium`, or `long`. A combined value always
 receives both a date and a time length. These styles do not implicitly add a
@@ -328,7 +327,7 @@ selects a category from that canonical rounded decimal before it converts the
 value to Fluent's checked `f64` subset. For example, `2.0004` selects as `2`
 under the default policy. Exact-number variant keys follow the same
 normalization and round-trip rule as selector values. An unsafe key is a
-resource-load error rather than an accidental match for a neighboring number.
+resource-load error, preserving the distinction between neighboring numbers.
 
 When a message or attribute selects on `$count`, every `NUMBER($count, ...)`
 occurrence must use the selector's effective digit policy. This rule also
@@ -456,8 +455,7 @@ example fits, changelog, and fixture sites.
   varied `TZ` and `TZDIR` settings.
 - Required CI and release checks reject a Jiff feature graph that permits
   system time-zone lookup.
-- Locale configuration rejects every BCP-47 extension sequence rather than
-  accepting one that Heine cannot honor.
+- Locale configuration rejects every BCP-47 extension sequence.
 - Unknown, incompatible, or malformed formatter input produces a useful,
   source-spanned diagnostic at every authored boundary involved.
 - Fluent-resource loading rejects a `DATETIME()` call without a date or time

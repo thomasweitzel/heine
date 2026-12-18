@@ -231,8 +231,9 @@ label = "Start"
 page = "index"
 ```
 
-Data is not published. Templates receive it through `data`. In `base.tera`,
-replace the one Home link inside `<header>` with this navigation. The
+Heine reads files from `data/` and makes their values available to templates
+through `data`. Data files are not published. In
+`base.tera`, replace the one Home link inside `<header>` with this navigation. The
 `{% for %}` loop renders one link for each entry:
 
 ```tera
@@ -405,8 +406,8 @@ Collections can order by publication times, titles, weights, or page IDs. A titl
 uses locale-aware collation and requires every member to have a title. The
 [collection guide](collections.md) explains the complete ordering contract.
 
-The following is an optional, separate manual-ordering example; it is not part
-of the blog built by this tutorial. Give every member a numeric
+The following optional manual-ordering example applies to a separate collection.
+Give every member a numeric
 [weight](glossary.md#weight) and select `weight-asc` or `weight-desc`:
 
 ```toml
@@ -420,9 +421,9 @@ order = "weight-asc"
 weight = 10
 ```
 
-`weight = false` lets a non-index page opt out of sibling navigation. It is
-not a numeric weight, so that page cannot participate in a weight-ordered
-collection. An `index.page` likewise needs an explicit numeric weight to join
+`weight = false` lets a non-index page opt out of sibling navigation. A
+weight-ordered collection requires a numeric weight on each member. An
+`index.page` likewise needs an explicit numeric weight to join
 sibling navigation. A directory descriptor can also set metadata and
 requirements. See the complete `_directory.toml` table in the
 [reference](reference.md#_directorytoml).
@@ -510,7 +511,7 @@ preceding `templates/blog-index.tera` file. Tera2 components keep repeated
 template markup in one place. Heine loads every template below `templates/`.
 Tera2 makes component definitions available by name across that set, so no
 import or include is needed. `components.tera` is
-therefore a convention, not a special filename. Put this in
+therefore a conventional filename. Put this in
 `templates/components.tera`:
 
 ```tera
@@ -681,7 +682,7 @@ table-scroll = Scrollable table
 
 With this optional table setting, Heine keeps each parsed Markdown table as a
 native `<table>` and wraps it in a labeled, focusable `.heine-table-scroll`
-region. Let the container, rather than the table, own narrow-screen scrolling:
+region. Give the container narrow-screen scrolling:
 
 ```css
 .prose .heine-table-scroll[role="region"][aria-label][tabindex="0"] {
@@ -708,7 +709,7 @@ The [publication catalogs guide](publications.md) shows how templates can
 also present works from those BibTeX files, including uncited works.
 
 When one image needs light and dark visual variants, use a native Markdown
-`picture` block rather than template markup. The
+`picture` block. The
 [color-scheme picture guide](markdown-pictures.md) shows the checked copied
 asset relationship and native browser selection.
 

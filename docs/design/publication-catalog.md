@@ -399,12 +399,12 @@ The catalog treats repeated selected IDs as ordinary repeated template
 input. The initial catalog has one bibliography namespace; independent
 namespaces remain a separate future question.
 
-Templates should receive plain, escaped-as-usual values rather than trusted
-HTML from authored metadata. A DOI is an identifier; turning it into a link
+Templates should receive plain, escaped-as-usual values from authored metadata.
+A DOI is an identifier; turning it into a link
 requires an explicit contract. A remote URL and a local copied asset are
 different relationships. If a field selects a local asset, use Heine's checked
-asset boundary rather than silently treating an arbitrary filesystem path as a
-published URL. External links require no network access.
+asset boundary to resolve it to a published URL. External links require no
+network access.
 
 ## Implementation checks
 
@@ -459,7 +459,7 @@ A third option is to declare that a named field contains asset IDs and check
 that field for every work. This avoids per-work link configuration but needs a
 rule for shared assets, locale overlays, and fallback before the check can be
 defined. The catalog leaves this stronger relationship to a later
-design rather than guessing which locales must have an asset.
+design, with explicit rules for the locales that must have an asset.
 
 ### Worked comparison
 
@@ -549,8 +549,7 @@ in the statistics file. The statistics bibliography contains fields listing
 article, PDF, and code addresses together. These counts are a rough indication
 of input shape, not a parse or a link-validity check. In particular, silently
 splitting every semicolon would be an unproven interpretation of a URL field.
-The catalog uses the existing single-URL check rather than inventing a new
-URL parser to accommodate this corpus.
+The catalog uses the existing single-URL check for this corpus.
 
 For reproducibility, the downloaded files had these SHA-256 hashes:
 

@@ -116,8 +116,8 @@ locale and then the shared asset. It never searches other locales.
 
 The default locale does not overlay `content/assets/`: its desired variant is
 the shared file itself. Defining the same asset below
-`content/<default-locale>/assets/` is a build error, rather than an implicit
-precedence rule. Locale-specific assets without a shared counterpart belong
+`content/<default-locale>/assets/` is a build error. Locale-specific assets
+without a shared counterpart belong
 below their locale's source tree. Article assets may remain beside their
 locale-specific article content.
 
@@ -186,7 +186,7 @@ convention for localized labels; Heine does not prescribe label text.
 
 When a site enables sitemap `hreflang` annotations, these same explicit groups
 also identify localized sitemap counterparts. Sitemap membership remains
-separate: a page excluded with `sitemap = false` is not named as an alternate.
+separate: alternates include only pages eligible for the sitemap.
 See [sitemaps](sitemap.md#localized-counterparts) for that output contract.
 
 `page(id="...")` addresses an exact page ID in the locale currently being
@@ -243,9 +243,8 @@ text:
 </time>
 ```
 
-Put long-form prose in locale-specific content files. A template may safely
-place `t()` output inside its HTML structure; messages themselves are not
-trusted HTML.
+Put long-form prose in locale-specific content files. A template may place
+`t()` output inside its HTML structure; Heine escapes the message text.
 
 Message lookup first uses the current locale, then the configured default
 locale, but only when the requested message or attribute is absent. A malformed

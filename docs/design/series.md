@@ -91,8 +91,7 @@ authored-page `[pagination]` settings do not apply. A template may use
 description counterpart supplies descriptive text for the generated index.
 Every definition ID is a literal portable URL component without percent
 escapes. `title_key` is required; `description_key` is optional. These keys
-are references to localized resources, not interface text stored in generator
-configuration. Index keys are resolved in every locale because every locale
+refer to localized resources. Index keys are resolved in every locale because every locale
 receives an index. Definition keys are resolved only for locales where that
 Series has members and therefore receives a listing.
 
@@ -102,8 +101,8 @@ IDs, empty keys, invalid paths, non-positive `per_page`, and missing templates
 are checked at their authored settings. Fluent lookup follows Heine's normal
 locale fallback and error rules.
 
-Series definitions are a checked catalog, not names discovered implicitly
-from pages. A misspelled membership ID must therefore fail at the page that
+Series definitions form a checked catalog in site configuration. A misspelled
+membership ID must therefore fail at the page that
 declared it.
 
 ## Membership
@@ -146,7 +145,7 @@ warning: partial locale structures are valid by design.
 
 ## Position maintenance
 
-Positions are authored integers, not an inferred order. Use gaps
+Positions are authored integers. Use gaps
 appropriate to the expected editing frequency. For example, `100`, `200`, and
 `300` leave substantially more room for insertion than `1`, `2`, and `3`.
 Eventually a densely edited Series may need renumbering; Heine does not
@@ -158,8 +157,8 @@ justified by real use, but it must remain a visible author-controlled change.
 
 Series resolve after pages and their rendered output facts are known. Heine
 groups memberships by locale and Series ID, then orders every group by
-ascending membership position. Duplicate positions are errors rather than an
-implicit page-ID tie-breaker, because an authored sequence has one intended
+ascending membership position. Duplicate positions are errors because an
+authored sequence has one intended
 member at each position.
 
 The generated index orders its non-empty local Series by localized title using
@@ -184,8 +183,9 @@ series/heinrich-heine/page/2.html
 
 For a non-default locale, the normal locale prefix precedes the same paths.
 The listing's first page uses `index.html`; later pages use the existing
-pagination segment and page number. Heine emits literal output-file URLs, not
-directory URLs. Standard output ownership, portable-path checks, collision
+pagination segment and page number. Heine emits literal output-file URLs;
+directory URLs are unsupported here. Standard output ownership, portable-path
+checks, collision
 detection, staged full publication, quick-build constraints, and sitemap
 inventory rules apply unchanged.
 
@@ -296,8 +296,8 @@ requested locale is a checked template error at the call site. Calling
 the call site. The index is available even when empty because it always has a
 generated output claim.
 
-Generated templates receive views for generated output rather than an authored
-`page`:
+Generated templates receive views for their generated output. Their `page`
+value is null:
 
 - `series-index.tera` receives the index view and no page identity;
 - `series.tera` receives the current Series listing view plus the usual

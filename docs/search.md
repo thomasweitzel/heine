@@ -71,9 +71,9 @@ assets, or an inferred `content.main` body. See the
 [reference](reference.md#search-indexes) for the full JSON shape and extraction
 rules.
 
-Renderer requests are analyzed as authored Markdown, not as their generated
-output. A block request's directive text and body can therefore appear in the
-index; the renderer's returned content does not.
+Search analysis reads authored renderer requests. A block request's directive
+text and body can therefore appear in the index; the renderer's returned
+content stays outside it.
 
 Each structural Markdown block and image alternative remains separate in the
 extracted text, including a nested list below a labeled list item. Inline
@@ -97,8 +97,8 @@ preferred value when it is larger. When a preferred edge falls inside a word in
 a script with ordinary word boundaries, the client includes the whole word if
 its boundary lies within that maximum. Otherwise it cuts at the maximum. Scripts
 without ordinary word boundaries use the preferred edge directly. These limits
-bound context rather than matching text itself, so an unusually long query can
-make an excerpt exceed its context values.
+bound the surrounding context. An unusually long query can make an excerpt
+exceed its context values because the complete match is retained.
 
 The example matches each query term at the start of a word in the title,
 description, summary, or Markdown. Terms can match different fields. It gives
@@ -106,8 +106,8 @@ title matches priority and chooses a text source that matches the most query
 terms not already shown in the title. When coverage is equal, a Markdown
 section takes precedence over a description or summary. When the title matches
 every term, the result shows the description, summary, or the beginning of the
-Markdown text, in that order. Its exact ranking and excerpt choices are site
-policy, not part of Heine's search-index contract.
+Markdown text, in that order. The site owns these ranking and excerpt choices;
+Heine supplies the search documents.
 
 Search indexes are rebuilt by full builds and `heine serve`. `--quick` leaves
 the previously published index unchanged, because it cannot safely establish

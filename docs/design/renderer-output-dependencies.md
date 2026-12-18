@@ -63,8 +63,8 @@ Each dependency would describe a host-understood loading operation, a checked
 generated resource, and its scope. Likely operations include a stylesheet, a
 module script, a module preload, or a typed preload. The exact enum remains
 deliberately undecided until a concrete renderer shows which operations have
-distinct host behavior. A font or image is a resource category, not by itself
-a request for head markup: CSS normally loads fonts, and an image normally
+distinct host behavior. A font or image identifies a resource category; its
+use determines whether head markup is needed. CSS normally loads fonts, and an image normally
 belongs in the primary HTML result.
 
 A dependency never carries raw HTML or an arbitrary `link` or `script` string.
@@ -114,7 +114,8 @@ use is an error or two ordered uses.
 
 ### Deliberate template boundary
 
-Templates, not renderer results and not Markdown, own document-head structure.
+Templates own document-head structure. Renderer results and Markdown cannot
+write directly to the document head.
 Required dependencies cannot, however, be an optional page list that a
 template can silently omit. That would let a build publish an embedded result
 without the stylesheet or module that makes it work.
@@ -144,8 +145,8 @@ limitations.
 
 Output ownership and collision reports remain with Heine. Renderer diagnostics
 must retain the originating Markdown span, profile, dependency operation, and
-scope. A failed dependency rejects its entire primary result rather than
-leaving a page with a broken implicit requirement.
+scope. A failed dependency rejects its entire primary result, keeping the page
+from publishing with a broken implicit requirement.
 
 ### Security and resource policy
 
@@ -174,7 +175,7 @@ would bypass the template boundary that owns document structure.
 
 A raw head fragment that Heine cannot inspect would make ordering, escaping,
 integrity, CSP policy, and output ownership impossible to check. It is a
-broader hook system, not a renderer-adapter result.
+broader hook system.
 
 ### Implementing this for MathJax alone
 

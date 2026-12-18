@@ -39,10 +39,10 @@ resolution, `base_path`, versioned URLs, dimensions, and copied-asset licensing
 all remain coherent.
 
 Use `caption` for a short visible description, credit, or context that belongs
-to the image. It is plain text, not nested Markdown, so links and longer
-source discussion remain ordinary prose following the figure. Alternative text
-describes the image for nonvisual use; a caption supplies surrounding visible
-context and should not merely repeat it.
+to the image. The caption is plain text; Markdown formatting and links stay
+literal. Put linked credits and longer source discussion in ordinary prose
+following the figure. Alternative text describes the image for nonvisual use;
+a caption supplies surrounding visible context and should not merely repeat it.
 
 Use ordinary Markdown images when there is one source:
 
@@ -109,8 +109,8 @@ literal `:::` line, use a longer opening fence and an otherwise empty closing
 fence of the same length or longer. Fenced code remains literal,
 so documentation can show the syntax without escaping it. A malformed or
 unterminated block is a checked Markdown error. Pictures must be ordinary
-top-level Markdown blocks, not list-item or block-quote content or paragraph
-continuations.
+top-level Markdown blocks. List items, block quotes, and paragraph continuations
+cannot contain them.
 
 Its `alt` text and optional caption each contribute once to a source-level
 [search index](search.md). The source IDs and other directive fields do not. A

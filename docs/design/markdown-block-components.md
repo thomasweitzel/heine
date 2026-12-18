@@ -46,13 +46,14 @@ and footnote[^migration] remain part of the page.
 ```
 
 The directive names one existing Tera2 component. Its arguments are literal
-values, not Tera expressions. Its header uses
+values; Heine does not evaluate Tera expressions in them. Dynamic expressions
+belong in the component template. Its header uses
 `:::component[name key = "value"]`. The component name comes first inside the
-brackets. Arrays and maps remain out of scope. A string argument is
-plain text, not inline Markdown, so a title argument cannot contain emphasis
-or a checked link. Tera continues to validate the component's declared
-parameter names and types. A component with a declared rest parameter may
-intentionally accept additional named arguments under Tera's existing contract.
+brackets. Arrays and maps remain out of scope. String arguments are plain text;
+write emphasis and checked links in the Markdown body. Tera continues to
+validate the component's declared parameter names and types. A component with a
+declared rest parameter may intentionally accept additional named arguments
+under Tera's existing contract.
 
 A directive argument remains literal, but the named component may declare the
 deliberate implicit context it needs, such as `@page`, `@data`, or
@@ -76,7 +77,7 @@ The feature preserves these boundaries:
 - Markdown remains literal outside an explicit block directive. A code example
   containing `{{ ... }}` or `{% ... %}` remains ordinary text.
 - The directive has no inline form. Its non-whitespace body is authored
-  Markdown, not Tera source. An empty or whitespace-only body is a build
+  Markdown. An empty or whitespace-only body is a build
   error. The explicit opening and closing block distinguish the directive from
   ordinary Markdown.
 - It normally uses the three-colon opening and closing fences shown above. An
@@ -105,9 +106,9 @@ The feature preserves these boundaries:
   the defining template's filename. This does not sanitize raw HTML authored
   in the body, because trusted Markdown already permits raw HTML.
 
-The directive must be a structural Markdown construct rather than a string
-replacement. Heine needs a source-aware document plan that records the
-component call and keeps the body as a normal Markdown child. Rendering then
+The directive is a structural Markdown construct. Heine needs a source-aware
+document plan that records the component call and keeps the body as a normal
+Markdown child. Rendering then
 follows this order:
 
 ```text
@@ -137,9 +138,8 @@ whole-document parsing or copying is not.
 Before Heine accepts a public contract, benchmarks must compare a
 no-component baseline with pages that contain one small component and several
 large component bodies. The benchmark should use a representative multi-page
-site and report both elapsed build time and peak memory. This establishes the
-cost of the structural integration rather than assuming that the feature is
-free.
+site and report both elapsed build time and peak memory. This measures the cost
+of the structural integration.
 
 ## What prior art teaches
 
@@ -159,12 +159,12 @@ Markdown before its surrounding component renders.
 
 [Markdoc](https://markdoc.dev/docs/overview) takes a closer approach. It
 parses declared tags into a document structure with typed attributes and
-validated children rather than mixing arbitrary code into content.
+validated children.
 [MyST](https://mystmd.org/spec/overview) likewise parses directives as
 structural nodes whose bodies can become parsed document children before later
 transforms render them. These systems support much larger extension models,
 but they establish the useful principle here: a block component is a document
-node, not a template expansion.
+node with its own source structure.
 
 ## Component contract
 
@@ -191,9 +191,8 @@ metadata on a component definition to its host. The declaration is a trusted
 statement of the component's intended presentation. Site CSS can still change
 the result.
 
-Heine keeps that declaration with the component rather than adding a
-separate manifest or naming convention. The existing kit declaration answers
-which components content may name; it does not describe their presentation.
+Heine keeps that declaration with the component. The existing kit declaration
+answers which components content may name; it does not describe their presentation.
 Reusing it for a second responsibility would make both contracts less clear.
 Tera metadata provides the required stable host-visible declaration.
 
@@ -210,13 +209,13 @@ unchanged.
 The template also places the complete source-aware Markdown result intact
 once. Heine checks its final placement separately from each component body.
 
-The production document plan, not a textual search and replacement, identifies
-where the component result belongs. The marker pair protects only the body
-value while Tera renders the component. Heine chooses a deterministic reserved
+The production document plan identifies where the component result belongs.
+The marker pair protects only the body value while Tera renders the component.
+Heine chooses a deterministic reserved
 pair after rendering the body and verifies that the pair is absent from those
 bytes. If a trusted component template emits the same pair itself, the count
-check fails. This is an integrity check for Heine's own integration, not a
-security boundary against a malicious template.
+check fails. The check protects Heine's integration; component templates
+retain the authority of trusted site code.
 
 That check verifies the preserved body serialization. A trusted component
 template and site CSS still determine whether the body is visible, accessible,
@@ -230,9 +229,8 @@ duplicating, or rewriting authored headings, links, footnotes, and their
 generated IDs.
 
 Each directive runs once for its owning page and source-aware Markdown render.
-Its `@page` value names that rendered page, not a transient template that later
-embeds its output. Rendering the same Markdown source for another page creates
-another owning context and another component call.
+Its `@page` value names that rendered page. Rendering the same Markdown source
+for another page creates another owning context and another component call.
 
 ## Resources and page head
 
@@ -249,8 +247,7 @@ deduplication, kit visibility, and output relationships.
 Tera component metadata already provides a host-visible literal map. This
 feature reserves the flat `heine.body_may_hide` key for its own checked
 contract. A future resource contract could use the same component-owned
-channel rather than a second manifest, but it needs separate keys and
-semantics.
+channel, with separate keys and semantics.
 
 ## Limits and interactions
 
@@ -270,11 +267,11 @@ The public contract has these limits:
 - **Source identity:** Component directives occur only in unsegmented declared
   Markdown rendered through `markdown(content="…")`. A page cannot initially
   combine segments and block components. Arbitrary template strings, data
-  values, summaries, and segmented inputs do not recognize directives. They
-  must diagnose a directive-looking block rather than silently render it as
-  ordinary text. A directive whose opening and closing fences fall in different
-  segments must identify both fences and explain that a component cannot cross
-  a segment boundary. Supporting components in segments is an open source-order
+  values, summaries, and segmented inputs do not recognize directives. Heine
+  must diagnose a directive-looking block. When the opening and closing fences
+  fall in different segments, the diagnostic must identify both and explain
+  that a component cannot cross a segment boundary. Supporting components in
+  segments is an open source-order
   and source-aware-rendering question for a later proposal. The rejected
   Tera-fragment record recommends segments for other composition needs, so it
   must also link to this limit.
@@ -312,7 +309,7 @@ The public contract has these limits:
 - **Pre-publication execution:** Heine must execute every recognized component
   in its owning page and locale context, even when no current page template
   renders that source. This is how Tera argument and component-rendering
-  failures remain build errors rather than hidden content defects.
+  failures remain build errors.
 - **Incremental builds:** A full build accounts for every component template
   and implicit context dependency before it publishes output. `--quick` stays
   intentionally incomplete: it does not promise to discover component-template
@@ -444,9 +441,8 @@ in the facts, while the component only presents its final HTML.
 
 ### Built-in presentation directives
 
-Heine could add built-in directives for notes, disclosures, or captions
-instead of exposing components. That would make Heine own their presentation,
-styling, arguments, and future variations. These concerns belong to a site or
+Built-in directives for notes, disclosures, or captions would make Heine own
+their presentation, styling, arguments, and future variations. These concerns belong to a site or
 kit, which already owns Tera components and their public visibility boundary.
 Heine therefore reuses that boundary while keeping the Markdown
 directive structural and checked. Built-in directives would give Heine tighter

@@ -161,8 +161,7 @@ its own metadata and content.
 
 Every configured collection is present for every locale, including when it has
 no members. After `{% set posts = collection(name="posts") %}`, a template can
-therefore rely on `posts.count` being zero rather than needing to distinguish
-an empty collection from a missing definition.
+therefore rely on `posts.count` being zero for an empty collection.
 
 Pass an exact configured locale when a template needs another locale's
 collection. Heine does not infer a translation relationship from collection
@@ -191,7 +190,7 @@ returns an empty array when the site configures no collections.
 
 Use [`collection_neighbors()`](glossary.md#collection-neighbors) from a member
 page when its previous and next links should follow the collection's configured
-order rather than directory weight order:
+order:
 
 ```tera
 {% set neighbors = collection_neighbors(name="posts") %}

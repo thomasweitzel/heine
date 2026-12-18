@@ -122,8 +122,9 @@ the resulting UTC timestamps do not depend on the build machine.
 ### Asset sidecar
 
 A file named `<asset filename>.license` beside a copied asset. It declares
-REUSE-style SPDX copyright and licensing facts for that asset; it is not itself
-published as an asset.
+REUSE-style SPDX copyright and licensing facts for that asset. Heine reads the
+sidecar during the build and makes its facts available to templates. The file
+itself is not published.
 
 ### Citation
 
@@ -144,8 +145,9 @@ copyable reference site that shows the root structure it expects. See
 
 One explicit `[[licensing.groups]]` declaration in `heine.toml`. It assigns
 one named licensing record to an exact non-empty list of copied-asset output paths.
-It is an alternative to individual sidecars for an upstream or
-first-party asset set, not a directory rule, glob, or template-facing object.
+Use it in place of individual sidecars for an upstream or first-party asset set;
+its paths identify the assets individually. Templates access the resulting
+asset licensing facts through `attributions()`.
 
 ### Licensing record
 
@@ -214,7 +216,8 @@ image resources.
 
 A regular file below optional `deploy/`. Heine copies it unchanged to the
 matching output-root path. Deployment files are for host configuration and
-verification, not for files a page links through `asset()`.
+verification. Files a page links through `asset()` come from `content/` or a
+kit's public assets.
 
 ### Directory descriptor
 
@@ -311,8 +314,8 @@ such as `post.tera`.
 
 A copied asset with `.v<positive integer>` before its extension, such as
 `styles.v2.css`. `asset(id="assets/styles.css")` and the `latest` filter select
-the highest available version. This is a naming convention for asset selection,
-not a separate directory or build step.
+the highest available version. The convention works within the existing asset
+directory and build.
 
 ## Identity and links
 
@@ -331,7 +334,7 @@ and resolves an exact rendered page.
 ### URL
 
 The absolute-path form Heine exposes as `url`. It begins with the configured
-base path, such as `/guide/blog/first-post.html`; it is not a full site origin.
+base path, such as `/guide/blog/first-post.html`.
 
 ### Absolute URL
 

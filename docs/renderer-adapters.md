@@ -35,10 +35,10 @@ SVG profile uses `materializations` to choose whether it embeds SVG or
 publishes it as a resource.
 
 External renderers are a trust boundary. A permitted program and any wrapper
-script run with the operating-system authority of the account that starts
-Heine. A workspace restricts the files that Heine supplies and receives; it is
-not a sandbox against a malicious executable. Embedded HTML, SVG, and MathML
-also have the browser-output authority of trusted project templates. Review the
+script run with the full operating-system authority of the account that starts
+Heine. The workspace controls the files Heine supplies and receives. Embedded
+HTML, SVG, and MathML also have the browser-output authority of trusted project
+templates. Review the
 program, every fixed argument, and every declared file or bundle input before
 you grant permission.
 
@@ -113,8 +113,7 @@ Heine verifies that the returned document has an SVG root element, publishes
 the original bytes as `heine-renderers/sha256-<digest>.svg`, and replaces the
 request with an `img` element. The URL includes the configured `site.base_path`.
 
-To use a checked page-owned file instead of an inline diagram, declare it in
-the adjacent `.page` file:
+To use a checked page-owned file, declare it in the adjacent `.page` file:
 
 ```toml
 [render.architecture]
@@ -128,7 +127,8 @@ Then select it from a block request with an empty body:
 :::
 ```
 
-The declared file is renderer input, not a copied asset.
+The declared file supplies input to the renderer and is not copied as an asset.
+The renderer's result can appear on the site.
 
 ## Typst PDF download
 
@@ -156,8 +156,8 @@ arguments = ["compile", "{input_file}", "{output_file}"]
 Heine keeps one reusable workspace slot for each workspace profile during a
 build session. It clears that slot before and after each request. If a platform
 lock prevents cleanup, Heine keeps a successful result but reports the retained
-path; later requests retry cleanup instead of allocating unbounded temporary
-directories.
+path; later requests retry cleanup before using the workspace again. Reusing
+the slot bounds the number of temporary workspace directories.
 
 ```markdown
 :::render[typst-report label="Download the one-page report (PDF)"]
@@ -179,8 +179,8 @@ root = "reports/quarterly"
 entry = "main.typ"
 ```
 
-The profile can use `{input_dir}` instead of `{input_file}` when its fixed
-arguments need the staged bundle directory. Heine copies only the declared
+The profile can use `{input_dir}` when its fixed arguments need the staged
+bundle directory. Heine copies only the declared
 bundle files, hashes every checked file into the cache key, and rejects an
 extra renderer output file.
 

@@ -107,7 +107,7 @@ During development, the external builder may use a disk-backed watch build and
 write its current assets and manifest before Heine reads them. Heine does not
 coordinate an external development server, proxy Hot Module Replacement, or
 substitute development-only URLs. Those behaviors would make a Heine build
-depend on another server and a browser runtime rather than the files it checks.
+depend on another server and a browser runtime for its output.
 
 ### Ordinary copied assets
 

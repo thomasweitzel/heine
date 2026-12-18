@@ -26,12 +26,12 @@ leave a partial site.
 | `heine`       | `--quick`                    | off                        | flag               | Updates managed output for changed page, declared content, inherited descriptor, data, Fluent resources, present copied assets and sidecars, deployment files, and license texts; it remains incomplete |
 | `heine`       | `--clean-output`             | off                        | flag               | Adopts unmanaged output; conflicts with `--quick`                                                                                                                                                       |
 | `heine`       | `--allow-external-renderers` | off                        | flag               | Permits selected checked renderer requests to start their configured program                                                                                                                            |
-| `heine`       | `--refresh-renderers`        | off                        | flag               | Re-runs permitted renderer requests instead of reusing their cached results                                                                                                                             |
+| `heine`       | `--refresh-renderers`        | off                        | flag               | Re-runs permitted renderer requests, bypassing their cached results                                                                                                                                    |
 | `heine serve` | `--root <path>`              | nearest ancestor site root | existing site root | Selects the site root                                                                                                                                                                                   |
 | `heine serve` | `--clean-output`             | off                        | flag               | Adopts unmanaged output before its initial build                                                                                                                                                        |
 | `heine serve` | `--drafts`                   | off                        | flag               | Includes otherwise unpublished `draft = true` pages in this local preview                                                                                                                               |
 | `heine serve` | `--allow-external-renderers` | off                        | flag               | Permits selected checked renderer requests to start their configured program                                                                                                                            |
-| `heine serve` | `--refresh-renderers`        | off                        | flag               | Re-runs permitted renderer requests instead of reusing their cached results                                                                                                                             |
+| `heine serve` | `--refresh-renderers`        | off                        | flag               | Re-runs permitted renderer requests, bypassing their cached results                                                                                                                                    |
 | `heine serve` | `--host <address>`           | `127.0.0.1`                | IP address         | Interface on which to listen                                                                                                                                                                            |
 | `heine serve` | `--port <number>`            | `1111`                     | `1024`-`65535`     | First port to try; then the next free port                                                                                                                                                              |
 
@@ -222,16 +222,17 @@ do not appear in `page.markdown`. Each input also exposes `math.mode`, its
 effective math mode, and `math.present`, whether its parsed source contains
 inline or display math. `math.macros` is the complete resolved map of macro
 names to string definitions, ordered by name. `present` is false when math is
-off and combines all segments. These facts describe the source, not the final page or external
-renderer output. The count uses Unicode default word segmentation over
+off and combines all segments. These facts derive solely from the declared
+source. A template may render additional content, and external renderers
+produce their own output. The count uses Unicode default word segmentation over
 readable source-level Markdown text. See [word counts and
 reading time](markdown-facts.md) for its inclusion rules and limitations.
 
 `math.present` is a boolean derived from the Markdown parser's math events,
 including events in headings, lists, quotations, links, tables, footnotes,
-and image alternatives. It is not a TeX-validity result. In `tex` mode,
-recognized expressions are preserved without TeX validation. In `katex` and
-`mathml` modes, errors returned by the renderer fail the build. See the
+and image alternatives. In `tex` mode, recognized expressions are preserved
+without TeX validation. In `katex` and `mathml` modes, errors returned by the
+renderer fail the build. See the
 [math guide](math.md#share-macro-definitions) for a macro-expansion limitation.
 An unclosed delimiter that the parser treats as text does not count as math.
 Code and renderer directive bodies are not Markdown math. An image alternative
@@ -468,7 +469,7 @@ control characters. Heine rejects output paths that differ only by case, so a
 published tree does not depend on the deployment filesystem's case-sensitivity
 policy. It also rejects NFC-equivalent Unicode spellings, such as composed and
 decomposed forms of `café`. Use one NFC-normalized spelling; Heine preserves
-that literal spelling rather than silently rewriting it. A page with `template
+that literal spelling. A page with `template
 = false` has no output path and is not subject to this output rule.
 
 Within each content tree, template tree, and locale-resource tree, filenames
@@ -492,7 +493,7 @@ Segmented Markdown cannot contain block components or renderer directives, or
 be selected for a table of contents, margin footnotes, citations, or equations.
 
 For example, this declared text file begins with a segment marker, so it
-becomes structured content rather than one text value:
+becomes structured content:
 
 ```html
 <!-- segment: introduction -->
@@ -739,8 +740,8 @@ interrupted write, while complete entries remain disposable working state.
 the matching output-root path; it is neither an asset nor template input. For
 example, `deploy/.htaccess` is published as `public/.htaccess`, and
 `deploy/google123.html` becomes `public/google123.html`. Use it for
-host-specific configuration or external verification files, not for files a
-template needs to link with `asset()`.
+host-specific configuration or external verification files. Put files linked
+through `asset()` in `content/` or a kit's public assets.
 
 Deployment paths use the same UTF-8, symbolic-link, portable-filename,
 case-collision, Unicode-normalization, reserved-output, and output-collision
@@ -874,17 +875,17 @@ namespace. See [Kits](kits.md).
 
 `asset()` IDs and `page()` IDs are relative to the current locale tree and never begin with `/`. Assign a function result with `{% set guide = page(id="guide") %}` before reading a field such as `guide.url`; Tera does not support a field access directly on a function call. `asset()` can resolve a shared asset such as `assets/logo.svg`; a non-default locale can override it below its own `assets/` directory. `page()` resolves only rendered pages.
 
-IDs are literal source filenames, not URL fragments: do not pre-encode spaces,
-`#`, `%`, or non-ASCII characters. Heine percent-encodes a resolved output
+IDs use literal source filenames. Leave spaces,
+`#`, `%`, and non-ASCII characters unencoded. Heine percent-encodes a resolved output
 path exactly once when it exposes `url`, `relative_url`, or `absolute_url`. For non-ASCII names,
 use the same NFC-normalized spelling as the filename on disk; Heine preserves
-that literal spelling rather than normalizing lookup IDs.
+that literal spelling for lookup IDs.
 
 `highlight_css()` returns the base-path-aware URL for a stylesheet that Heine
 generates at `markdown.highlighting.stylesheet`. Its content comes from the
 configured light and dark Giallo themes and includes the corresponding
-`prefers-color-scheme: dark` rule; it is not a copied or user-authored asset.
-It is available only when `[markdown.highlighting]` is configured.
+`prefers-color-scheme: dark` rule. It is available only when
+`[markdown.highlighting]` is configured.
 
 | Filter       | Input           | Result                                                                                                                                                                                                                        |
 |--------------|-----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

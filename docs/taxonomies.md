@@ -242,7 +242,7 @@ A term template receives the current term and the existing pagination view:
 ```
 
 Term templates are generated-resource templates. They receive `taxonomy` and
-`pagination`, not a fabricated authored `page` identity. The render context
+`pagination`; their `page` value is null. The render context
 still carries the generated output directory, so `asset()`, `page()`, and all
 relative links remain correct.
 

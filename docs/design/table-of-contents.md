@@ -27,9 +27,8 @@ document. Treating `content.main` as a universal body would make one common
 convention into an implicit framework rule.
 
 The selected declared content name makes the relationship explicit. The
-Markdown domain can then derive the headings and their anchors from one source
-of truth, and the template receives data rather than a prescribed navigation
-layout.
+Markdown domain can then derive the headings and their anchors from one source.
+The template receives that data and chooses the navigation layout.
 
 `main` remains a conventional name for a page's primary document, but
 it has no privileged meaning to Heine.
@@ -58,10 +57,9 @@ render taxonomy navigation from taxonomy data, but that is a distinct feature.
 ## Template contract
 
 `page.toc` is a flat, source-order view. Its numeric depth describes
-indentation relative to the configured minimum heading level, not a
-parent-child relationship. This leaves list markup, labels, styling, and
-disclosure behavior with the template instead of making heading skips an
-engine concern.
+indentation relative to the configured minimum heading level. A template can
+derive a hierarchy from those depths and controls list markup, labels, styling,
+and disclosure behavior, including the presentation of skipped heading levels.
 
 The `markdown(content="…")` function reads named declared Markdown from the
 current authored page. An effective ToC renders its selected source exactly
@@ -71,7 +69,7 @@ render-facing fields and function behavior are in the
 [reference](../reference.md#template-contract); the
 [guide](../table-of-contents.md) shows the complete template pattern.
 
-Tera passes a string to the filter rather than its source identity. Heine can
+Tera passes only the string's contents to the filter. Heine can
 therefore reject only an exact selected-source match passed through the filter.
 A transformed selected source has changed the input from which the ToC was
 derived and must not use that ToC.
@@ -119,8 +117,7 @@ the complete candidate against every identifier already assigned. Thus two
 earlier literal `Introduction 2` cannot cause a duplicate identifier.
 
 Identifiers preserve Unicode. For example, `Überblick` becomes `überblick`.
-`fragment` contains the identifier itself, not a percent-encoded URL fragment;
-templates use it after `#` as in
+`fragment` contains the unencoded identifier. Templates use it after `#` as in
 the example above. Heine's own generated identifiers are unique within the
 selected document. It does not inspect trusted raw HTML or template markup
 for manually authored `id` attributes.
@@ -143,8 +140,8 @@ path for templates or inspect rendered output after the fact.
 
 Ordinary Markdown rendering and the existing Markdown link, math, and syntax
 highlighting behavior remain unchanged. The ToC representation retains heading
-metadata, not pre-rendered HTML; it adds memory proportional only to headings
-on opted-in pages.
+metadata. Rendering produces the HTML; the retained data adds memory
+proportional only to headings on opted-in pages.
 
 ## Diagnostics
 

@@ -49,9 +49,8 @@ Taxonomy term listings use the same `pagination` view and
 term route, and later pages use `path/<term>/page/<number>.html`; their compact
 navigation window is `1`.
 
-[Series](series.md) listings also use this view. Their route segment and
-navigation window are fixed by the Series contract rather than an authored
-`[pagination]` table.
+[Series](series.md) listings also use this view. The Series contract fixes
+their route segment and navigation window.
 
 ## Routes
 
@@ -71,8 +70,8 @@ segment = "older"
 
 `segment` must use ASCII letters or digits, or `-._~!$&'()*+,;=@`; it cannot
 be `.` or `..`, end in `.`, or contain percent escapes. Generated paths are
-both URLs and filesystem names, so use `older-posts` rather than
-`older%20posts`.
+both URLs and filesystem names. For example, `older%20posts` contains a percent
+escape and fails the check; `older-posts` is a valid segment.
 Generated routes use
 the listing's configured suffix, locale prefix, and site `base_path`, and they
 participate in normal output-collision checks before anything is written.
@@ -162,9 +161,8 @@ it outside a paginated listing is a template call-site error.
 ## Build behavior
 
 Heine resolves paginated listings after collections and before template
-rendering. Every generated pager is an output task, not an authored page: it
-has no page ID and does not appear in `page()`, collections, siblings, or
-translations.
+rendering. Every generated pager is an output task with no page ID. It stays
+outside `page()`, collections, siblings, and translations.
 
 Full builds check every generated route and render every pager before
 publishing. Quick builds re-render all pagers of a listing when a present

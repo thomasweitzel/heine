@@ -43,8 +43,8 @@ guarantees. The current code gives this proposal the following boundaries:
    pages and collections, expands pagination, resolves taxonomies and Series,
    discovers assets, and analyzes declared Markdown against current page and
    asset catalogs. It then resolves feeds and search, renderer resources, and
-   output claims. These are domain-specific structures, not one complete
-   output-dependency graph.
+   output claims. Each domain resolves its own structures; a complete
+   output-dependency graph remains to be designed.
 3. [`Site::render`](../../src/site/render.rs) validates template references
    and renders tasks and generated resources. [`TemplateResources` and
    `RenderContext`](../../src/template.rs) expose resolved views and checked
@@ -177,7 +177,7 @@ sites. None is ready for implementation or established to improve performance.
 - **Observed-lookup analysis reuse** is a variant of whole successful-walk
   reuse. It records page and asset lookups made by the walk, including
   relevant absent lookups, and rechecks their outcomes against the current
-  model. A mismatch reruns the existing walk rather than replaying its checks.
+  model. A mismatch reruns the existing walk.
   This could avoid invalidation for unrelated catalog changes, but completeness,
   lookup cost, and all other inputs still need to be established.
 - **Markdown source-plan reuse** could apply to more sites. A focused plan of
@@ -185,14 +185,14 @@ sites. None is ready for implementation or established to improve performance.
   without repeating the source-analysis walk. It must preserve the current
   interaction of early TOC and margin-footnote planning with later link,
   citation, renderer, and `:::component` analysis. A shared walk and compact
-  representation are plausible, not proven.
+  representation are plausible and need evidence of correctness and cost.
 
 Compare whole-catalog and observed-lookup identities for successful-analysis
 reuse with a focused source plan before choosing a boundary. Keep full
 discovery, current-model checks, output planning, and publication authoritative.
 A candidate can reuse a proven successful result, rerun existing checks, or
 replay equivalent checks from a source plan;
-it must establish equivalence rather than assume one mechanism is sufficient.
+it must establish equivalence between the checks.
 When an input or cached result cannot be verified, run the existing path to
 produce the result or diagnostic. This fallback is safe only if the reuse key
 accounts for every relevant input: an omitted dependency can create a false
@@ -208,7 +208,7 @@ provides the needed evidence.
 The next useful question is whether Heine can reuse a **complete successful
 source-walk result** after an ordinary edit using a conservative identity,
 without duplicating the existing checks or weakening their diagnostics. This
-would test one candidate, not implement an incremental build. The source-plan
+would test one candidate. A complete incremental build needs further work. The source-plan
 alternative remains open if whole-walk invalidation proves too broad.
 The observed-lookup variant is another option to compare; this test does not
 establish that its observations are complete.
@@ -241,8 +241,7 @@ The initial test should cover these cases at the relevant analysis boundary:
    link. Confirm its authored span and surrounding checks remain correct on
    a hit and after a target change forces fallback.
 4. Change whether an unchanged page is selected for search. Analysis must
-   produce the current search sections without an error, rather than reuse a
-   result produced with the old selection.
+   produce the current search sections without an error.
 
 A walk can return `Ok` while its citation collector contains problems that
 the page reports later. The candidate must either exclude such a result from
@@ -306,7 +305,7 @@ invalidation when that view changes. Only narrow that scope when the code can
 establish which values a render depends on, including conditional calls,
 template inheritance, and includes. If dynamic dependencies are recorded,
 recomputing a result must replace its old dependencies with the new ones.
-Missing or uncertain dependencies require broader work, not assumed reuse.
+Missing or uncertain dependencies require broader work before reuse.
 
 Fingerprints are a candidate for comparing persisted inputs and results. They
 need canonical identity and unambiguous inputs, including build options,
@@ -449,8 +448,8 @@ cleanup when deciding which state can be reused.
   a prerequisite for Heine's first correct implementation.
 - [Detecting Incorrect Build Rules](https://www.cl.cam.ac.uk/~acr31/pubs/licker-buildrules.pdf)
   motivates exercising dependency behavior through changes and rebuilds.
-  Heine should compare incremental results with clean full builds rather than
-  test only its internal invalidation decisions.
+  Heine should compare incremental results with clean full builds as well as
+  testing its internal invalidation decisions.
 
 ## Evidence and decisions needed before implementation
 
@@ -474,7 +473,7 @@ cleanup when deciding which state can be reused.
    milestone need not implement persistent CLI state.
 5. Specify publication and cache recovery, including concurrent invocations,
    interrupted builds, and cleanup failures. Preserve the existing two-rename
-   publication limitations rather than claiming stronger atomicity.
+   publication limitations, including its two-rename replacement.
 6. Decide the user-facing relationship to `--quick` and `serve` only after the
    guarantees and costs are known. An incomplete quick update must not be
    relabeled as a complete incremental build.
@@ -500,4 +499,4 @@ Assess complexity, extra filesystem work, memory, cache size, and the cost of
 complete staged publication on representative small and large sites. For both
 candidates, include a long-running server session that repeatedly adds,
 renames, and removes pages, as well as the existing 50,000-page fixture. Record
-retained state and its reclamation rather than only the size of one rebuild.
+retained state and its reclamation alongside the size of a rebuild.
