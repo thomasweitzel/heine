@@ -208,7 +208,7 @@ arguments through `cache_identity`. An incremental
 layer must preserve this documented boundary and must not let reused page HTML
 defeat `--refresh-renderers`, which asks Heine to rerun permitted requests.
 After a refresh, a reuse decision must reflect the resulting bytes and resource
-facts, not just the previous request key.
+facts.
 
 **Full publication.** A render cache cannot replace the current output plan.
 Heine still needs every current claim and a complete staged tree, including
@@ -302,8 +302,8 @@ that observing only public function calls is complete, because direct context,
 Markdown rendering, component preparation, and generated resources also matter.
 Before choosing it, compare the implementation and memory cost of recording
 and rechecking the complete boundary against the renders it could avoid. Keep
-field-level tracking and any Tera changes as separate options, not prerequisites
-assumed by this design.
+field-level tracking and any Tera changes as separate options. This design does
+not require them.
 
 ### Consequences of whole-result observations
 
@@ -364,8 +364,8 @@ and a way to restore the same checked facts and source diagnostics; the
 existing in-memory types do not establish that contract. Persisting only the
 authored bytes saves neither reading the current inputs nor parsing them. A CLI
 could initially use the same identity and invalidation semantics while doing
-the parse again, but that would be a performance difference, not persistent
-reuse. In either lifetime, incompatible or uncertain state must fall back to
+the parse again. That changes performance while leaving persistent reuse for
+later work. In either lifetime, incompatible or uncertain state must fall back to
 normal loading.
 
 Compared with rendered-output reuse, bibliography reuse has a smaller,
@@ -458,8 +458,8 @@ A per-segment hit does not replace those outer checks and combination. A
 candidate that reuses the combined result must account for the same checks and
 inputs instead.
 
-Resolved renderer requests can also retain provenance, not just effective
-settings. A profile-selected licensing record carries its configuration source
+Resolved renderer requests can retain provenance alongside effective settings.
+A profile-selected licensing record carries its configuration source
 and span. If configuration text moves while the selected record stays the
 same, retaining the old request could later report a stale authored location.
 The reuse identity must include the relevant provenance, or Heine must rebuild
@@ -473,8 +473,8 @@ path; and licensing coverage. A successful result must account for transformed
 content, facts and search sections, citation and TOC updates, rebased
 footnote and component plans, renderer replacements, and generated resources
 and their origins. Current source paths and declarations remain necessary for
-diagnostics and resource provenance. This list is an inventory to verify, not
-a claim that a complete reusable Rust value or canonical key exists today.
+diagnostics and resource provenance. This inventory needs verification; a
+complete reusable Rust value or canonical key remains to be established.
 
 Renderer effects need special treatment. A previously successful result does
 not authorize skipping `--refresh-renderers` or bypassing permission and
@@ -570,14 +570,14 @@ ordinary body edits but invalidates broadly when a shared catalog changes. A
 source plan could narrow structural invalidation at the cost of replay logic,
 recorded observations, and more complex correctness reasoning. Neither saving
 nor added cost has been measured, and neither candidate has a proven complete
-representation. The examples therefore support comparing them, not selecting
-one yet.
+representation. The examples support a comparison; selecting one needs further
+evidence.
 
 ### Inventory a reusable Markdown source plan
 
 The following inventory separates information the current pipeline derives
 from source from the checks and work that must remain valid for the current
-build. It describes a possible boundary, not fields of an existing type.
+build. It describes a possible boundary for a future type.
 
 | Area                              | Source information a plan could retain                                                                                                     | Current-build work or inputs that still matter                                                                                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -633,7 +633,7 @@ links.
 
 For this design trace, add `[Setup](page:guide/setup)` inside that component
 body and create the target page. This link is an illustrative addition to the
-fixture, not behavior the existing test itself establishes. A first full build
+fixture; the existing test does not establish that behavior. A first full build
 succeeds. The author then removes only the target's `.page` declaration and
 leaves the combined Markdown and its settings unchanged.
 
@@ -668,7 +668,7 @@ observations and authored spans, and keeps current-model checks and renderer
 work outside it. Source order alone is insufficient for replay: renderer
 requests are parsed and checked before the Markdown event walk, and some
 loader checks run earlier still. The candidate must preserve the applicable
-check stages and their error precedence, not just event order. The example also
+check stages, their error precedence, and event order. The example also
 exposes the main design risk:
 TOC and margin-footnote planning already occur earlier, while citations and
 renderer replacements interact with the later walk and its offsets. The plan's
@@ -753,8 +753,8 @@ retains headings and anchors. The margin-footnote collector consumes events
 and spans to build a checked definition and reference graph; its existing
 `plan_with_toc` already feeds both collectors from one offset-aware walk.
 The citation collector observes borrowed events and spans, retaining groups and
-heading information. These are focused consumers, not consumers that require
-an entire event stream to remain in memory. Their current interfaces would
+heading information. These focused consumers work without retaining an entire
+event stream in memory. Their current interfaces would
 still need adaptation to share ownership of events and preserve their
 individual error handling.
 

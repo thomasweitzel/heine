@@ -135,8 +135,8 @@ Integrity separately.
 ## Candidate future boundary
 
 If a concrete site needs this integration, the future contract should model a
-logical entry-point asset ID and its checked external-builder output, not a
-generic URL transformation:
+logical entry-point asset ID and its checked external-builder output. A
+generic URL transformation would need a separate contract:
 
 ```text
 logical entry-point asset ID
@@ -233,7 +233,8 @@ The implementation must begin only when those answers serve a real site. It
 must include focused tests for stable document URLs, base paths, relative and
 absolute asset views, manifest failures, output collisions, and the external
 tool ordering boundary. When integrity metadata is enabled, tests must show
-that Heine derives it from the final bytes it reads, not a manifest claim. They
+that Heine derives it from the final bytes it reads; a manifest claim alone
+cannot supply it. They
 must not claim that Heine can verify an external builder's filename fingerprint
 or detect an existing but outdated manifest target. They must also show that an
 entry-point ID cannot collide with a plain asset ID, an unreferenced stale file

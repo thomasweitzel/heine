@@ -121,7 +121,7 @@ must trust its source or check it with an external tool.
 | `journal`, `book_title` | Separate plain-text venue facts, each null when absent. The journal uses the library's journal-field aliases.                                                                                                                                          |
 | `publisher`             | An ordered list of plain-text publishers, empty when absent, using the library's publisher parsing.                                                                                                                                                    |
 | `doi`, `url`            | Authored identifier and resolved URL values when present. Heine does not fetch either; turning a DOI into a link requires an explicit policy.                                                                                                          |
-| `extra`                 | A map containing only fields explicitly named by `extra_fields` and present on the entry. Keys are lowercase field names and values are resolved plain strings, not trusted HTML.                                                                      |
+| `extra`                 | A map containing only fields explicitly named by `extra_fields` and present on the entry. Keys are lowercase field names and values are resolved plain strings that require HTML escaping.                                                                      |
 
 The library displays a person as given name, prefix, family name, then suffix,
 omitting absent parts. The tested examples are `Johannes Diderik van der Waals`,
@@ -190,9 +190,9 @@ as a URL or asset. The list can include standard fields such as `abstract`,
 every field, including local attachment paths, into each template view. A test
 shows that the library's verbatim text
 formatter retains case-protected text and dollar-delimited math in a sample,
-but the result is ordinary text, not rendered mathematics or a lossless
-BibTeX representation. Configuration rejects invalid or duplicate extra field
-names. Inherited fields with synthetic source spans follow the
+and returns ordinary text. Mathematical expressions remain unrendered, and the
+result does not preserve BibTeX losslessly. Configuration rejects invalid or
+duplicate extra field names. Inherited fields with synthetic source spans follow the
 diagnostic rule above.
 
 Quick builds do not promise to track changed bibliography files or catalog
@@ -360,7 +360,7 @@ The work view above uses these findings. Its display names follow
 preserve the resolved date or year text, including ranges and unparsed values.
 Legacy separate month and day fields do not become part of that display text in
 the first version. Local asset relationships remain explicit template calls.
-Mathematical chunks remain plain text, not rendered mathematics.
+Mathematical chunks remain unrendered plain text.
 
 Direct access to the resolved `biblatex` view avoids constructing a Hayagriva
 library when CSL output is not requested. The work view specifies unknown
@@ -525,7 +525,8 @@ For the sampled text, `biblatex` converts the accent macros to `ü` and `é`,
 second name, `others`. The work view follows these results; it does not
 turn retained commands into HTML or infer an author-list abbreviation. Authors
 who need different presentation can adjust their bibliography or template.
-These observations cover the sample, not every LaTeX command or export.
+These observations cover the sample. Other LaTeX commands and exports need
+separate evaluation.
 
 On November 3, 2026, three [TUG archive](https://ftp.math.utah.edu/pub/tex/bib/index.html)
 bibliographies were downloaded to a temporary directory: [British Journal for
@@ -535,7 +536,7 @@ and [Journal of Statistical Software](https://ftp.math.utah.edu/pub/tex/bib/jsta
 Their headers identify them as public domain. Line-based scans counted 1,583,
 3,410, and 1,400 work entries respectively, with books and articles in the
 first two and predominantly articles in the third. These are file-specific
-counts, not estimates of research disciplines as a whole.
+counts; estimates for research disciplines as a whole would need broader data.
 
 Each file failed Heine's existing bibliography resolver at a concatenated
 `@Preamble`, before the entries were resolved. The
@@ -547,8 +548,9 @@ A line-oriented scan found semicolons in 40 of 430 quoted URL fields in the
 history-of-science file, 40 of 3,312 in Historia Mathematica, and 609 of 1,396
 in the statistics file. The statistics bibliography contains fields listing
 article, PDF, and code addresses together. These counts are a rough indication
-of input shape, not a parse or a link-validity check. In particular, silently
-splitting every semicolon would be an unproven interpretation of a URL field.
+of input shape. The line-oriented scan neither fully parses the bibliography
+nor checks link validity. In particular, silently splitting every semicolon
+would be an unproven interpretation of a URL field.
 The catalog uses the existing single-URL check for this corpus.
 
 For reproducibility, the downloaded files had these SHA-256 hashes:

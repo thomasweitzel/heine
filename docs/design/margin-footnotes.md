@@ -453,8 +453,8 @@ Ordinary footnote syntax already models the necessary source relationship.
 ### Raw HTML, content segments, or Tera2 components
 
 These can produce a visual note but leave its relationship to prose implicit or
-force prose into template-shaped fragments. They are presentation
-workarounds, not an authored Markdown contract.
+force prose into template-shaped fragments. These presentation workarounds leave
+the authored Markdown relationship unchecked.
 
 ### URL fragments and `:target` CSS
 

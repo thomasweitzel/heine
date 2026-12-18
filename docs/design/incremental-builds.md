@@ -59,7 +59,7 @@ guarantees. The current code gives this proposal the following boundaries:
    publishes a new server generation after a rebuild installs output, including
    when subsequent backup cleanup fails. An error during the initial build
    prevents the server from starting. The server keeps the renderer runtime
-   for subsequent builds, not a reusable resolved Site.
+   for subsequent builds. Each build resolves a fresh Site.
 
 Quick-build tasks carry `latest_input` timestamps, with some wider inputs and
 collection members propagated into those timestamps. The timestamp does not
@@ -396,8 +396,9 @@ including repeated page additions, deletions, and renames during a long server
 session.
 
 [`petgraph`](https://docs.rs/petgraph/latest/petgraph/) provides graph types
-and algorithms, not incremental build correctness. Consider it only if the
-chosen model needs graph operations that are clearer than Heine's typed maps.
+and algorithms. Heine must still establish incremental build correctness.
+Consider it only if the chosen model needs graph operations that are clearer
+than Heine's typed maps.
 Other small incremental or invalidation libraries need the same assessment of
 maintenance, compatibility, persistence, and total integration cost. Do not
 add a dependency just to avoid a short traversal.
@@ -437,15 +438,15 @@ cleanup when deciding which state can be reused.
 - [Eleventy's incremental-build documentation](https://www.11ty.dev/docs/usage/incremental/)
   describes tracked template relationships and situations that require a full
   rebuild. Its details are version-dependent; it illustrates conservative
-  fallback, not a ready-made Heine contract.
+  fallback. Heine would need to define its own contract.
 - [Hugo's build configuration](https://gohugo.io/configuration/build/) notes
   that partial server builds can retain old build-statistics values until a
   full build or restart. Heine should not silently carry stale derived state
   under a complete-build guarantee.
 - [Rust's incremental compilation guide](https://rustc-dev-guide.rust-lang.org/queries/incremental-compilation.html)
   explains rechecking dependencies and retaining a result when its computed
-  value has not changed. Such early cutoff is a possible later refinement, not
-  a prerequisite for Heine's first correct implementation.
+  value has not changed. Such early cutoff is a possible later refinement;
+  Heine's first correct implementation can proceed without it.
 - [Detecting Incorrect Build Rules](https://www.cl.cam.ac.uk/~acr31/pubs/licker-buildrules.pdf)
   motivates exercising dependency behavior through changes and rebuilds.
   Heine should compare incremental results with clean full builds as well as

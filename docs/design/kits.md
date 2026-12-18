@@ -496,8 +496,8 @@ entry point into a checked error at its authored selection.
 ### Components and site-owned adapters as the whole feature
 
 Components can be used inside kits, but they do not communicate a complete
-design's required content shape. They would provide a visual toolkit, not a
-site structure.
+design's required content shape. They provide a visual toolkit; a complete kit
+also needs to describe its site structure.
 
 ### Multiple kits or kit components
 
