@@ -39,16 +39,16 @@ An absolute URL always comes from the validated origin, canonical base path,
 and the resource's literal output path. It does not use the development-server
 address, a request host, a template string, or a guessed translation path.
 
-`site.origin` is configuration-only. Templates receive `site.url`, not the raw
-origin, because a raw origin omits the deployment path and invites incorrect
-URL construction below a subpath.
+`site.origin` is configuration-only. Templates receive `site.url`, which
+includes the deployment path and supports correct URL construction below a
+subpath.
 
 ## Missing origin
 
 `site.origin` is optional because an ordinary static site need not publish
-canonical URLs, a sitemap, or an Atom feed. It is not optional once a template
-directly renders `site.url` or `absolute_url`: Heine reports a checked template
-error that names the missing setting and the template location.
+canonical URLs, a sitemap, or an Atom feed. A template that directly renders
+`site.url` or `absolute_url` requires an origin. Otherwise, Heine reports a
+checked template error naming the missing setting and the template location.
 
 Neither value is nullable. Heine never substitutes an empty string, localhost,
 the current request host, or a relative URL. A template that uses one of these

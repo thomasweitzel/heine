@@ -68,7 +68,7 @@ page. A dependent style needs `parent_style`, a path to its local independent
 parent. A `locale` value overrides the page locale for CSL formatting.
 
 Heine uses terms defined by the CSL style and its bundled CSL locale data. The
-bundled data covers a finite set of locales, not every locale Heine accepts.
+bundled data covers only some of the locales Heine accepts.
 Heine looks for the selected locale and an applicable language fallback; a
 term it cannot find can fall back to US English. These terms do not come from
 the site's Fluent messages. The style decides which terms to display and
@@ -79,7 +79,7 @@ whether to use their short or long forms.
 Citation groups use semicolons. Locators accept `p.`, `pp.`, `chap.`, and
 `chapter` in every locale. These identify the kind of locator; the CSL style
 and locale determine its displayed label. A numeric group with a locator
-expands instead of collapsing.
+expands.
 Other collapsed groups with locators are rejected. Prefixes, suffixes, and
 note styles are not supported. Citation rules that can reach `ibid`,
 `ibid-with-locator`, or `near-note` are rejected. A locator containing periods
@@ -106,7 +106,7 @@ be unique across the selected bibliography files; Heine reports both
 declarations if they conflict.
 
 Bibliography URLs must be absolute HTTP or HTTPS URLs without credentials.
-Write URL characters literally, for example `&` rather than `\&`; use URL
+Write URL characters literally, for example `&` in place of `\&`; use URL
 percent encoding where the URL requires it.
 The bibliography parser changes consecutive hyphens within a single BibTeX
 value fragment. Heine reports them in URLs so an author can use a verified

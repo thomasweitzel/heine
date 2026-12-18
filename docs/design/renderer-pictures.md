@@ -22,8 +22,7 @@ to `:::picture`, whose inputs are deliberately copied assets.
 
 The browser selects image candidates after Heine has built the page. Heine
 therefore needs a checked representation of a pair of generated image
-resources, rather than a Markdown mechanism for passing generated URLs between
-unrelated constructs.
+resources. The picture request supplies that relationship directly.
 
 ## Decision
 
@@ -108,11 +107,11 @@ profile-owned fixed representations of the one request.
 `class` is one non-empty TOML string containing one or more HTML class tokens.
 Heine splits tokens at ASCII whitespace, normalizes every separator to one
 space, preserves authored token order, and rejects a repeated token after that
-normalization. It follows the HTML class-attribute model, not CSS selector
-grammar: a token may require CSS escaping when a site selects it, and authors
+normalization. It follows the HTML class-attribute model: a token may require
+CSS escaping when a site selects it, and authors
 remain responsible for choosing selector-friendly names. Heine HTML-escapes
-every accepted token. The field provides a site-owned presentation hook, not an
-arbitrary HTML-attribute mechanism. The same field is added to copied-asset
+every accepted token. The field provides a site-owned presentation hook for
+classes. The same field is added to copied-asset
 `:::picture` blocks, so a site can use one CSS rule for copied and generated
 picture results:
 
@@ -232,7 +231,7 @@ directory of theme-specific output files.
 
 ### Paired HTML or MathML
 
-HTML and MathML are embedded document fragments, not image candidates. A
+HTML and MathML are embedded document fragments. A
 light and dark pair would duplicate IDs, links, interactive elements, and
 accessibility content in the page. There is no native HTML equivalent of
 `picture` that selects one fragment before it enters the document.
@@ -240,8 +239,8 @@ accessibility content in the page. There is no native HTML equivalent of
 An embedded renderer that needs theme-aware presentation must return one
 semantic fragment with stable classes. The site stylesheet owns its colors
 through its normal tokens, custom properties, and appearance rules. An SVG
-that can contain its own responsive CSS should likewise remain one SVG result
-rather than become a generated picture pair. Prefer that self-theming SVG form
+that can contain its own responsive CSS can remain one SVG result. Prefer that
+self-theming SVG form
 when the renderer can deliberately produce it. Use a generated picture pair
 when the renderer produces fixed-color SVG or raster output.
 
@@ -299,7 +298,7 @@ browser's color-scheme media feature. A contrast preference, reduced-motion
 alternative, pixel-density representation, locale-specific image, or another
 variant axis may have a different number of alternatives, fallback behavior,
 accessibility meaning, or native HTML mapping. It requires a separate concrete
-design record rather than a new value added to this profile contract.
+design before extending the profile contract.
 
 ## Alternatives considered
 
@@ -312,7 +311,7 @@ pair preserves the actual relationship.
 
 ### Let `:::picture` name renderer URLs
 
-Digest URLs are host-derived results, not authored identifiers. Exposing them
+Digest URLs are host-derived results. Exposing them
 to Markdown would couple authored text to execution order and blur the
 boundary between copied assets and generated resources. The host should
 compose the checked pair before Markdown rendering completes.

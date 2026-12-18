@@ -61,8 +61,7 @@ exposes bibliography facts for lists that can include uncited works.
 
 Hayagriva 0.10.1 processes CSL. Heine checks input and converts its structured
 output into renderer events, escaping authored text and link attributes. It
-rejects unsupported output instead of relying on Hayagriva's HTML writer to
-sanitize it. The selected style controls locator presentation.
+rejects unsupported output. The selected style controls locator presentation.
 
 Note styles and reachable `ibid`, `ibid-with-locator`, and `near-note`
 conditions and duplicate macro names are rejected. A numeric group with a

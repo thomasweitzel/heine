@@ -68,14 +68,16 @@ Heine keeps the main authored roles separate because they have different
 validation and output behavior:
 
 - **Content** holds pages, declared Markdown inputs, and copied assets. A page
-  declaration chooses its inputs. Declared inputs are not copied.
+  declaration chooses its inputs. Templates can render their content; the
+  input files themselves are not published.
 - **Configuration, locale trees, and the selected kit** establish site-wide
   behavior, localized identity, and the available presentation boundary.
 - **Citation inputs** hold local bibliographies and CSL styles. Pages select
   them for citations, and a publication catalog can also select bibliographies.
-  These inputs are checked and are not published as source files.
-- **Data** supplies global structured values to templates. It is not published
-  and does not provide arbitrary filesystem access.
+  Heine checks these files and uses their contents during the build. Pages can
+  publish selected bibliographic facts; the source files are not published.
+- **Data** supplies global structured values to templates through a checked
+  namespace. The source files stay out of the published site.
 - **Templates and Fluent messages** describe presentation. Templates receive
   resolved views, and messages hold reader-facing text.
 - **Generated resources** consume resolved facts. Listings, feeds, sitemaps,

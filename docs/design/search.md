@@ -48,7 +48,7 @@ is the narrow source Heine can identify without guessing a page's visual body.
 - **Search document**: one rendered collection member's stable facts and
   source-derived Markdown text.
 - **Search text**: plain text extracted from every declared Markdown input of
-  one page. It is data for a browser engine, not rendered HTML or an excerpt.
+  one page. A browser engine uses it to find matches and construct excerpts.
 - **Search section**: one non-empty, source-ordered region of search text. It
   has a generated heading fragment only when that region begins at a heading
   the page already renders with an identifier.
@@ -78,7 +78,7 @@ the later duplicate entry. The array must not be empty.
 
 `path` is a portable relative output path ending in literal lowercase `.json`
 and outside `__heine/`, using the same path rules as other authored generated
-resources. It is a logical base path, not necessarily the final published
+resources. It is a logical base path; versioning can change the final published
 filename.
 
 Search indexes are versioned by default. Heine serializes the complete
@@ -176,7 +176,7 @@ The taxonomy object uses the same deterministic key order, so identical site
 facts always serialize to identical bytes and therefore to the same versioned
 filename.
 
-Heine preserves text rather than converting it into a lowercased word array.
+Heine preserves the extracted text and its case.
 There is no universal definition of a word, especially across writing systems,
 and clients need original text for excerpts and highlighting. Case folding,
 Unicode normalization, token boundaries, phrase matching, stemming, and fuzzy
@@ -202,17 +202,17 @@ Extraction contributes, in source order:
 
 Raw HTML source events are handled as a separate source-level case. Heine
 processes each authored event independently with an HTML5 tokenizer and
-contributes its semantic text. This is not a pass over rendered output:
+contributes its semantic text. The index is built before presentation, so
 templates, generated navigation, CSS visibility, and presentation-time
-transformations remain outside the index. Tokenization, rather than DOM
-fragment construction, avoids context-dependent tree repair for orphan table
-elements such as `<td>`.
+transformations remain outside it. Tokenization avoids the context-dependent
+tree repair that DOM fragment construction applies to orphan table elements
+such as `<td>`.
 
 For a raw HTML fragment, Heine contributes text nodes and an `img` element's
 `alt` value. It does not contribute element names, comments, attribute values,
 URLs, or the contents of `script`, `style`, and `template` elements. Text
 inside the other elements is included even if a site's CSS later hides it,
-because authored source, rather than presentation, defines this index. Parsed
+because the index reflects authored source. Parsed
 HTML block containers add the same two-line-feed boundary used for Markdown
 blocks. The fixed container set is `address`, `article`, `aside`, `blockquote`,
 `div`, `dl`, `dt`, `dd`, `fieldset`, `figcaption`, `figure`, `footer`, `form`,
@@ -255,8 +255,8 @@ page URL, never inventing an anchor.
 
 Segmented Markdown files are included by parsing their original source. Their
 segment-marker HTML comments contribute nothing, while all segment bodies do.
-This preserves the rule that search is about the page's declared Markdown
-source, not about guessing which segment a template presents.
+Search therefore covers the page's declared Markdown source, including every
+segment, regardless of which segments a template presents.
 
 The index does not inspect non-Markdown declared content, arbitrary template
 data, rendered HTML, copied files, or template source. Renderer requests are
@@ -368,8 +368,8 @@ These vectors are the shared behavioral examples for the Rust collection pager
 and the starter script. They keep the browser control consistent without
 pretending that the two implementations share code or public APIs.
 When either rule changes, its focused tests and these vectors must be reviewed
-together. The result-navigation behavior remains starter-site policy, not part
-of the JSON schema or Heine's generated-page pagination contract.
+together. The result-navigation behavior belongs to the starter site; the JSON
+schema and Heine's generated-page pagination have their own contracts.
 
 The script uses the resulting result-page number to slice the already ranked
 matches. It does not ask Heine to generate result pages and never writes a new
@@ -478,7 +478,7 @@ The first version does not provide:
 - cross-locale result counterparts or translation relationships in a search
   document. `id` is locale-local; a later cross-locale search
   use case must design its relationship view from explicit `translationid`
-  groups rather than infer it from page IDs or paths;
+  groups;
 - rendered-HTML scraping or an inferred page-body convention;
 - page-level search exclusion flags;
 - non-Markdown full-text extraction;
@@ -491,8 +491,7 @@ browser must fetch and parse that JSON document before a local engine can
 search it. Collection selection is the first size control. Heine does not add
 per-field omission or silent text truncation until
 a concrete use case defines their semantics. A chunked full-text search feature
-is a separate future design, not a reason to weaken this source-derived
-contract.
+needs a separate future design that preserves this source-derived contract.
 
 Pagefind-style chunked full-text search may later be justified for very large
 sites, but it needs a separate design for staging, publication, development

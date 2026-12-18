@@ -65,8 +65,8 @@ underscores, or hyphens. It is case-sensitive. For a destination containing
 text is the label. Both must be nonempty and pass their existing parsers.
 Splitting at the last separator permits a page ID that itself contains `#`.
 For example, `eq:chapters/part#one/index#energy` names page
-`chapters/part#one/index` and label `energy`; it is not a request for a
-fragment inside the label. Empty components and invalid labels or page IDs are
+`chapters/part#one/index` and label `energy`. The final `#` separates the two.
+Empty components and invalid labels or page IDs are
 errors. A destination without `#` is a local reference and must be a valid
 label. The final separator does not introduce query or cross-locale syntax.
 The qualified form names a page ID. Any future Series-scope qualifier must use
@@ -176,9 +176,8 @@ including its pagination tasks. This timestamp includes the target `.page`
 file, ancestor directory descriptors, declared content, and renderer source
 files. The page and descriptors can supply the equation selection, prefix, and
 math mode. Apply the dependency before pagination expands the tasks or
-propagate it to all resulting tasks. Use the original target
-inputs rather than recursively propagating render-task timestamps: target
-equation numbers do not depend on numbers in the target's references.
+propagate it to all resulting tasks. Use the original target inputs directly:
+target equation numbers are independent of the target's own references.
 These direct dependencies do not track every use of derived page facts. For
 example, a template may display another page's heading text containing a
 resolved reference. Such indirect output may remain stale in a quick build.

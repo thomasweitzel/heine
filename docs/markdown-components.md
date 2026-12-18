@@ -33,8 +33,8 @@ forms in a list, quote, or paragraph continuation until it can define their
 structural behavior without changing their meaning later.
 
 Arguments follow the component name and use TOML scalar values. They can be
-strings, finite numbers, or booleans. They are literal values, not Tera
-expressions. A component therefore reads page and site facts through its
+strings, finite numbers, or booleans. They are literal TOML values. A
+component reads page and site facts through its
 declared implicit arguments, just like a component called from a template.
 
 ## Body contract

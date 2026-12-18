@@ -41,8 +41,8 @@ id = "getting-started"
 position = 10
 ```
 
-Membership is not inherited from `_directory.toml`. Every membership needs a
-configured ID and a positive position. Only rendered pages with titles may be
+Declare each membership on its page with a configured ID and a positive
+position. Only rendered pages with titles may be
 members. Within one locale and Series, positions are unique. Use gaps such as
 `10`, `20`, and `30` so inserting a later member does not immediately require
 renumbering.

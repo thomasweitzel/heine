@@ -27,10 +27,10 @@ SPDX-FileCopyrightText: 2026 Example Font Authors
 SPDX-License-Identifier: OFL-1.1
 ```
 
-Heine copies the font and license text to the output. The sidecar is not
-copied; templates can use its information to build an attribution page. This
-follows a REUSE-compatible convention. For several files with the same facts,
-or for renderer resources, use the shared declarations described below.
+Heine copies the font and license text to the output. The sidecar itself is not
+published; templates can use its information to build an attribution
+page. This follows a REUSE-compatible convention. For several files with the
+same facts, or for renderer resources, use the shared declarations below.
 
 ## License texts and sidecars
 
@@ -98,15 +98,16 @@ policy.
 
 Each group lists literal published `output_path` values. They have no leading
 slash and do not include `site.base_path`. Use the output identity shown by
-`attributions()`, not an `asset()` ID, an `asset:` URL, or a public URL. For
-example, a shared asset may be `assets/fonts/example.woff2`, while a German
-locale overlay is `de/assets/fonts/example.woff2`.
+`attributions()`. Asset IDs, `asset:` URLs, and public URLs identify different
+values and cannot be used here. For example, a shared asset may be
+`assets/fonts/example.woff2`, while a German locale overlay is
+`de/assets/fonts/example.woff2`.
 
-Groups are exact lists, not directory rules or glob patterns. Adding a package
-member means adding its output path to the group. If one member has different
-facts, remove it from the group and give that asset its own sidecar. A group
-and sidecar may not both declare one asset, even when their current values
-match. Heine reports both locations rather than choosing a precedence rule.
+Groups list exact output paths; directory rules and glob patterns are not
+supported. Adding a package member means adding its path to the group. If one
+member has different facts, remove it from the group and give that asset its
+own sidecar. A group and sidecar may not both declare one asset, even when
+their current values match. Heine reports both locations as an error.
 
 Record fields use the same rules as sidecars. Copyright notices and SPDX
 expressions may be one string or an array of strings. An array contains
@@ -182,9 +183,9 @@ license text has its `id`, base-path-aware `url`, and current-page-relative
 For a complete deterministic inventory, use `attributions()`. Each item has
 `artifact` (`output_path`, `url`, `relative_url`, `absolute_url` when
 configured, `kind`, and `media_type`) and the same `licensing` view.
-`output_path` is the locale-qualified published path. For example,
-`de/images/logo.svg`, rather than the locale-relative ID passed to `asset()`.
-It is therefore unambiguous across the whole site and suitable as a key for
+`output_path` is the locale-qualified published path, for example
+`de/images/logo.svg`. The ID passed to `asset()` is locale-relative. The output
+path is unambiguous across the whole site and suitable as a key for
 localized presentation data. An attribution page is an ordinary authored page,
 so a site decides its route, language, and presentation:
 

@@ -22,7 +22,8 @@ Start with the files under `content/en/`. The home page is `home.md`, the
 About page is `about.md`, and the example posts are under `blog/`. Each
 `.page` file holds settings, including the template that renders it. A page
 can also declare Markdown files for its text. Put page metadata in the
-`.page` file, rather than Markdown front matter.
+`.page` file. Heine reads Markdown files as content and does not extract page
+metadata from front matter.
 
 Change the site name and navigation labels in `locales/en/site.ftl`. To add
 your first post, follow the instructions in the generated site's README. It

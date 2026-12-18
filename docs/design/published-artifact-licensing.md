@@ -4,8 +4,8 @@
 
 Implemented. This record extends copied-asset licensing to separate renderer
 resources and consolidates group declarations. Records are the one
-configuration-level place where SPDX facts are authored, and groups select a
-record rather than repeat those fields.
+configuration-level place where SPDX facts are authored. Groups select a
+shared record.
 
 ## Problem
 
@@ -45,8 +45,8 @@ through `attributions()`.
 It does not cover declared Markdown inputs, page output, templates, data,
 Fluent resources, deployment files, license texts, sidecars, generated pages,
 feeds, sitemaps, search indexes, or embedded renderer results. That distinction is
-intentional. A rendered page is a representation of the site's authored
-content, not an independently acquired file to which Heine can infer rights.
+intentional. A rendered page represents the site's authored content. The site
+owner identifies the rights that apply to that content.
 
 An embedded renderer result remains part of its page. A separate renderer
 resource, such as a PDF download or image file, is the additional artifact
@@ -205,9 +205,8 @@ This distinction matters only where Heine merges one output. Copied assets in
 different exact groups remain independent declarations even when their records
 currently have identical fields, matching the current group model.
 
-The resource does not need a fictitious adjacent sidecar. Its stable authored
-identity is the renderer request or profile field, not its changing digest
-path.
+The resource's stable authored identity is the renderer request or profile
+field. Its digest path changes with the returned bytes.
 
 ### Coverage and output inventory
 
@@ -250,8 +249,8 @@ is:
 
 `item.artifact.kind` initially has the values `copied_asset` and
 `renderer_resource`; templates must not assume that this remains a closed set.
-`output_path` is the exact public identity, not presentation text. It is
-stable for copied assets but changes when a renderer's returned bytes change.
+`output_path` is the exact public identity. It is stable for copied assets but
+changes when a renderer's returned bytes change.
 `media_type` is `null` for copied assets: Heine does not infer a media type
 from a filename extension. A renderer resource has an authored media type
 because its profile declares that result contract. `relative_url` has the same
@@ -274,9 +273,9 @@ source position.
 prose, while `sources` distinguish several resources that use the same record.
 Copied-asset items expose an empty `sources` list.
 
-`attributions()` is a site-wide inventory, not a locale-filtered view. A page
-in one locale may therefore list a renderer resource whose sources exist only
-in another locale. A template that needs a locale-specific presentation can
+`attributions()` is a site-wide inventory. A page in one locale may therefore
+list a renderer resource whose sources exist only in another locale. A template
+that needs a locale-specific presentation can
 filter the deterministic `sources` list by `source.page.locale`.
 
 The current build determines the source set. A draft preview can include a
@@ -312,9 +311,8 @@ This feature covers only output relationships Heine already owns.
 
 Today, Markdown `:::render` requests are the only renderer-resource producer.
 If a later feature can publish an independently usable generated resource, it
-must use this same artifact catalog and licensing-record selection path rather
-than add another attribution mechanism. It may define provenance fields that
-fit its own authored relationship rather than reuse renderer `sources`.
+must use this same artifact catalog and licensing-record selection path. It may
+define provenance fields suited to its own authored relationship.
 
 - A raw HTML `src`, literal CSS `url()`, JavaScript string, or third-party
   embed remains unchecked. Heine neither owns those bytes nor knows whether
@@ -324,7 +322,7 @@ fit its own authored relationship rather than reuse renderer `sources`.
   licensing already covers them. The exploratory
   [external asset-manifest design](external-asset-manifests.md) may later add
   another checked source-to-output relationship. If it does, it should select
-  these same licensing records rather than create a second attribution system.
+  these same licensing records.
 - Deployment files and ordinary generated documents remain outside this
   inventory. A project may license their source files through REUSE or state
   site-wide terms in an authored legal page.

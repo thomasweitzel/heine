@@ -10,10 +10,10 @@ Pronounced Hei·ne, [ˈhaɪ̯nə], “Heineken” without “ken.” Named after
 Heine, the German poet and prose writer known for his wit and irony. Heine is
 not affiliated with Heineken.
 
-For example, a missing internal page or copied asset fails where it is
-authored instead of becoming a browser 404. The same model lets multilingual
-content, collections, taxonomies, and generated routes use the pages that
-already exist instead of reconstructing them in templates.
+For example, a missing internal page or copied asset produces a build error at
+its authored location, catching the broken link before readers encounter it.
+The same model lets multilingual content, collections, taxonomies, and
+generated routes use the pages already established by Heine.
 
 ## How Heine is developed
 
@@ -132,8 +132,8 @@ shows how to present works from those files in templates.
 
 The [downloadable starter site](starter-site) is a complete, working
 multilingual example. Use it after the tutorial when you want to see several
-features composed in one site rather than introduced one at a time. Extract the
-archive, change into its top-level directory, and run:
+features working together in one site. Extract the archive, change into its
+top-level directory, and run:
 
 ```bash
 heine

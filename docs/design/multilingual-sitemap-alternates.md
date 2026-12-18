@@ -65,8 +65,8 @@ alternate relationship, so its entry has no `xhtml:link` children. A self-only
 annotation would add bytes without identifying an alternate page.
 
 An authored paginated listing may participate through its first, authored URL.
-Its later pager URLs are generated views rather than translated authored pages,
-so they never receive alternates. Taxonomy, Series, collection, search, feed,
+Its later pager URLs are generated views, so they never receive translation
+alternates. Taxonomy, Series, collection, search, feed,
 and other generated resources likewise do not participate.
 
 This feature does not add `x-default`. That value requires an authored policy
@@ -80,7 +80,7 @@ for any later HTML-head contract.
 After page relationships and pagination are resolved, sitemap generation builds
 one locale-sorted alternate catalog from sitemap-included authored task URLs.
 It retains only the first URL of an authored paginated listing. The sitemap
-module receives resolved output identities, not raw paths or template values.
+module receives resolved output identities.
 
 Each alternate URL is checked against the existing 2,048-character canonical
 URL limit. XML text and attributes use the existing XML escaping operation.

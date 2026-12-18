@@ -112,8 +112,8 @@ and templates already hold.
 
 ## When to reconsider
 
-This decision is evidence-based, not permanent. A new proposal needs concrete
-evidence that existing composition is not enough, for example:
+This decision follows the current evidence. A new proposal needs concrete
+evidence that existing composition is insufficient, for example:
 
 - several independent sites need page-specific templates only to place one
   dynamic final-HTML island among otherwise ordinary prose;
@@ -162,9 +162,9 @@ fragment would have had its own variable scope. The `markdown()` function,
 filesystem access, network access, clocks, randomness, shells, and processes
 would have remained unavailable.
 
-The design is technically safe enough to preserve as a reference. It is not a
-suitable fit for Heine now because existing composition covers its useful
-cases with stronger ownership and checks.
+The design is technically safe enough to preserve as a reference. Existing
+composition currently covers its useful cases with stronger ownership and
+checks, so Heine keeps the existing boundary.
 
 ## Prior art
 

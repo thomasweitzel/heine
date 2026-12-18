@@ -10,9 +10,8 @@ for the locale currently being rendered.
 ```
 
 For example, this renders as `1,234,567.89` in `en-US` and
-`1.234.567,89` in `de-DE`. Heine uses bundled locale data rather than the
-operating system locale, so the same checked build produces the same text on
-every machine.
+`1.234.567,89` in `de-DE`. Heine uses bundled locale data, so the same checked
+build produces the same text regardless of the operating system locale.
 
 ## Template numbers
 
@@ -87,7 +86,7 @@ download-size = Download size: { NUMBER($size, maximumFractionDigits: 1) }
 
 `NUMBER()` accepts the three checked decimal presentation options
 `useGrouping`, `minimumFractionDigits`, and `maximumFractionDigits`. It rejects
-other options instead of silently ignoring them. Heine formats both a bare
+other options. Heine formats both a bare
 placeable and `NUMBER()` with the same bundled locale data as `format_number()`.
 
 Fluent uses `f64` for its selector engine. Before `t()` passes a numeric value
@@ -125,7 +124,7 @@ This keeps a published page on its authored editorial day:
 ```
 
 `format_time()` and `format_datetime()` accept an RFC 3339 instant only. A
-calendar date has no time, so Heine rejects it rather than assuming midnight.
+calendar date has no time, so Heine rejects it. Supply an instant with a time.
 Both functions use the site's editorial time zone and the locale of the page:
 
 ```tera

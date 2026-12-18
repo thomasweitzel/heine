@@ -34,8 +34,7 @@ Raw HTML, split declared-content inputs, and template components can imitate a
 margin note, but none expresses the relationship in Markdown. They either make
 ordinary prose awkward to author or leave the connection between text and note
 unchecked. Standard Markdown footnotes already provide one familiar source
-concept. Margin presentation should reuse it rather than create a competing
-note syntax.
+concept. Margin presentation can reuse that syntax.
 
 ## Authored model and inheritance
 
@@ -64,8 +63,8 @@ marker_message = "footnote-marker"
 ```
 
 An effective `[footnotes]` table requires the `footnotes` extension. It
-selects a declared unsegmented Markdown document, not a filename or an
-implicit page body. When any page has an effective setting,
+selects a declared unsegmented Markdown document by its input name. When any
+page has an effective setting,
 `markdown.margin_footnotes.marker_message` is required. It names a Fluent
 message that receives the numeric `$number` argument and becomes the localized
 accessible name of every local footnote control. For example:
@@ -105,9 +104,8 @@ The nearest complete table wins. Tables do not merge. A page or nested
 descriptor may use `footnotes = false` only to suppress an otherwise effective
 inherited setting. This avoids inactive configuration accumulating after a
 directory default is removed. Using `footnotes = false` without an inherited
-effective setting is a checked error at that field, rather than an advisory
-warning: ineffective structural policy is an authored mistake that should be
-removed, not a dormant fallback to preserve.
+effective setting is a checked error at that field. Removing the inactive
+policy keeps the authored configuration aligned with the effective setting.
 
 No footnote reference is required in a selected source. This permits a
 directory default for pages that happen not to need notes.
@@ -181,8 +179,7 @@ from the parsed Markdown event stream. It checks that:
 
 A failure reports the relevant Markdown source span. Where a relationship has
 two authored locations, the diagnostic names both. Heine follows the parser's
-footnote-label comparison rules rather than inventing a second normalization
-rule.
+footnote-label comparison rules.
 
 Numbers follow the source order of first references. A repeated reference to
 the same definition retains its number. It nevertheless receives a distinct
@@ -191,8 +188,7 @@ an earlier paragraph or to an end-of-document section.
 
 The selected source does not receive pulldown-cmark's ordinary endnote section.
 Its definition body is rendered once for each local instance. This duplication
-keeps each note beside the prose it qualifies rather than at one shared
-destination elsewhere in the document. Definition
+keeps each note beside the prose it qualifies. Definition
 bodies retain the ordinary checked Markdown transformations, including internal
 links, asset references, math, and syntax highlighting.
 
@@ -263,11 +259,11 @@ discoverability step for non-visual readers. The checkbox's
 checked state truthfully describes whether its local note is shown.
 `aria-controls` additionally declares the control-to-note relationship for
 assistive technology that recognizes it; it does not imply a JavaScript
-runtime. The marker is a disclosure control, not a link: activating it changes
-nearby content and does not navigate the document. A site or kit may visually
+runtime. The marker is a disclosure control: activating it changes nearby
+content. A site or kit may visually
 hide the checkbox only with a visible focus treatment for the real native
 control. Styling its corresponding marker is an optional progressive
-enhancement, not a guarantee of the generated structure. The control must
+enhancement supplied by the site or kit. The control must
 remain available to keyboard and assistive-technology users. The `aside` uses
 the publishing-specific `doc-footnote` role for ancillary note content within
 a work. Heine HTML-escapes the formatted Fluent value before placing it in the
@@ -281,8 +277,8 @@ Heine does not inspect trusted template or raw HTML markup for manually
 authored `id` collisions. The stable class names above are the styling contract
 for sites and kits.
 
-An identifier represents the local reference instance, not the displayed
-footnote number. For example, two references to definition number `1` receive
+An identifier represents the local reference instance. For example, two
+references to definition number `1` receive
 different control and note IDs, while both visible markers remain `1` and both
 localized control labels receive `$number = 1`. The two controls have the same
 accessible name because they identify the same logical note,
@@ -357,8 +353,8 @@ CSS such as:
 }
 ```
 
-The example is illustrative, not generated or required Heine CSS. Its order
-matters: the note is hidden until its own marker selects it. At a wide
+The example illustrates one site-owned CSS approach. Its order matters: the
+note is hidden until its own marker selects it. At a wide
 breakpoint it appears in the second grid column; otherwise it expands below
 the relevant prose. Several notes in one block may remain expanded together.
 Grid layout prevents expanded notes from overlapping later prose, but a tall
@@ -387,7 +383,7 @@ motion, and leave notes visible for printing.
 Page loading resolves the effective setting after descriptor inheritance. The
 Markdown domain builds a compact footnote plan from the selected source:
 definition locations, first-reference numbering, and local-reference facts.
-It retains source ranges rather than pre-rendered HTML. Rendering parses the
+It retains source ranges. Rendering parses the
 selected source once with that plan, suppresses definition blocks from normal
 flow, and renders their bodies into each local instance. The render boundary
 records the selected-content invocation count before the completed output is

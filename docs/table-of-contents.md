@@ -6,8 +6,8 @@ the template decides where and how to show the navigation.
 
 ## Start with one page
 
-Choose the declared content name, not its filename, and render it with the
-source-aware `markdown()` function:
+Select the declared content by its name and render it with the source-aware
+`markdown()` function:
 
 ```toml
 # content/en/guide/install.page
@@ -113,9 +113,9 @@ example, two `## Introduction` headings receive `introduction` and
 `introduction-2`. A heading with no usable letter or number begins with
 `section` instead.
 
-Raw HTML headings are not Markdown headings, so they neither appear in the
-ToC nor receive generated IDs. Heine also does not inspect manually authored
-HTML IDs for collisions.
+The ToC and generated IDs cover Markdown headings. For raw HTML headings,
+author the IDs and navigation yourself. Heine does not inspect manually
+authored HTML IDs for collisions.
 
 Call `markdown(content="…")` once for the selected source and place its result
 intact once in the page. The familiar filter still renders arbitrary text:

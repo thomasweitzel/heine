@@ -19,7 +19,7 @@ Keep this form when the text belongs together. It is the clearest choice for a
 page body, and it is required when that Markdown source supplies a table of
 contents, margin footnotes, citations, or equation references, or contains
 block components or renderer directives. Render those inputs with
-`markdown(content="main")` instead of the filter shown above.
+`markdown(content="main")`.
 This function renders a declaration on the current page and uses its effective
 math mode. The filter uses the site default unless passed `math=...`; see
 [mathematics in Markdown](math.md#choose-a-mode-for-an-input). To use content from
@@ -97,10 +97,9 @@ ordered array, which is useful when one authored document contains several
 same-role text parts. The [reference](reference.md#declared-content-files)
 defines the marker syntax and value shape.
 
-Segments are not a Markdown syntax tree. A segmented Markdown input cannot be
-the source selected for a table of contents, margin footnotes, citations, or
-equation references. It also cannot contain block components or renderer
-directives. These features need an unsegmented source rendered with
+Segments divide the authored text into values before Markdown parsing. A table
+of contents, margin footnotes, citations, equation references, block components,
+and renderer directives need an unsegmented source rendered with
 `markdown(content="…")`. Place the result intact exactly once when the source
 is selected for a table of contents, margin footnotes, citations, or equations,
 or contains block components.

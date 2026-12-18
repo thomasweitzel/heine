@@ -157,8 +157,7 @@ two-column grid and put `.heine-footnote-toggle:checked + .heine-footnote` in
 the second column. The note stays in ordinary flow, so several open notes do
 not overlap later prose. A tall note can leave space before the next block;
 that is the CSS-only trade-off for local placement.
-For printing, keep every note visible after its annotated prose instead of
-trying to force a page-margin layout.
+For printing, keep every note visible after its annotated prose.
 
 The starter site contains a complete responsive and print-safe example.
 
@@ -200,8 +199,8 @@ content = "main"
 
 The nearest complete table wins. Tables do not merge. A page or nested
 descriptor may write `footnotes = false` only to suppress an inherited setting.
-Writing that value when nothing is inherited is a checked error, because it is
-inactive structural policy rather than a fallback.
+Writing that value when nothing is inherited is a checked error. It represents
+structural policy that has no inherited setting to suppress.
 
 Likewise, `[markdown.margin_footnotes]` is a checked error unless at least one
 rendered page has an effective setting. The named Fluent message is checked in

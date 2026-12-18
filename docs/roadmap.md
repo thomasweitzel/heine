@@ -1,9 +1,10 @@
 # Roadmap
 
-Heine grows through complete vertical features. A planned item is not a
-compatibility promise or a commitment to a particular interface. Before work
-starts, it needs a concrete use case, an issue, a design, tests, documentation,
-and a cohesive starter-site example where one fits naturally.
+Heine grows through complete vertical features. Planned items describe areas
+for investigation; their interfaces and compatibility are decided through
+design work. Before work starts, an item needs a concrete use case, an issue,
+a design, tests, documentation, and a cohesive starter-site example where one
+fits naturally.
 
 Sass compilation, image transformation, a generic query language,
 template-side page generation, and feature-parity work are not planned without

@@ -50,8 +50,8 @@ policy is enabled.
 A reading-time value is an estimate. Text difficulty, familiarity, age, and
 whether someone is reading for study or another purpose all affect it. The
 following non-normative starting points are mean silent-reading rates reported
-by a review of the available studies. They apply
-to the studies' word units and populations, not to every site or reader.
+by a review of the available studies. The estimates reflect the word units and
+populations in those studies; individual sites and readers may differ.
 
 | Locale | Words per minute |
 |--------|-----------------:|
@@ -83,8 +83,9 @@ The count comes from parsed Markdown before templates render it. It includes
 prose in headings, paragraphs, quotations, lists, tables, links, image
 alternatives, and footnote definitions. It excludes Markdown syntax, URLs,
 comments, recognized math expressions, and fenced or indented code blocks.
-Inline code is counted. Code blocks are excluded because comprehension time,
-rather than reading speed, normally determines how long they take to understand.
+Inline code is counted. Code blocks are excluded because understanding code
+depends on its meaning and complexity, so a prose reading-speed estimate would
+be unreliable.
 
 Trusted raw HTML contributes its textual content, but not markup, attributes,
 URLs, comments, or `script`, `style`, and `template` contents. A color-scheme

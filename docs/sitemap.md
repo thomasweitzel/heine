@@ -106,8 +106,10 @@ does not rewrite it to `localhost` or to the request host. The generated file
 therefore remains deployable and always describes the configured canonical
 origin.
 
-`base_path` changes URLs, not the output-directory layout. A site deployed at
-`/guide/` normally configures an output directory that the host mounts there:
+`base_path` changes URLs and leaves the output-directory layout unchanged;
+`build.output_dir` controls the output directory.
+A site deployed at `/guide/` normally configures an output directory that the
+host mounts there:
 
 ```toml
 [site]
@@ -181,8 +183,8 @@ ambiguous local time at the template boundary.
 Heine never uses the build machine's time zone. A named IANA zone makes the
 intended interpretation of source dates unambiguous and accounts for
 daylight-saving changes. Heine resolves it using a bundled, versioned IANA
-time-zone database, not the host's zoneinfo files, so the same Heine version
-produces the same instant on every supported platform.
+time-zone database, so the same Heine version produces the same instant on
+every supported platform.
 
 A local date-time that never occurred during a clock change is an error. A
 local date-time that occurred twice is also an error. In both cases, the
@@ -192,8 +194,8 @@ or another disambiguator, the source cannot name which of the two real
 instants it means. Heine does not accept offset-bearing timestamps as an
 escape hatch in this version.
 
-`published` and `updated` are page chronology, not general-purpose historical
-dates. A page needing another date-only fact may place it in `extra`. The
+`published` and `updated` describe page chronology. A page needing another
+date-only fact may place it in `extra`. The
 renamed collection orders are `published-asc` and `published-desc`.
 
 ## When chronology is required
@@ -221,10 +223,10 @@ Requiring both fields would merely duplicate that same fact.
 
 ## Included URLs
 
-Heine derives sitemap entries from its resolved rendered-output inventory, not
-by scanning files below `public/`. This includes every rendered authored page
-and every generated pagination, taxonomy-index, taxonomy-term, Series-index,
-and Series-listing page across all configured locales.
+Heine derives sitemap entries from its resolved rendered-output inventory.
+Files below `public/` are not scanned. The inventory includes every rendered
+authored page and every generated pagination, taxonomy-index, taxonomy-term,
+Series-index, and Series-listing page across all configured locales.
 
 It excludes copied assets, declared content files, deployment files, published
 license texts, non-rendered pages, `sitemap.xml` itself, and the reserved
@@ -269,9 +271,8 @@ feature. This prevents inactive settings from silently changing behavior if a
 sitemap is enabled later.
 
 The page field accepts only `false`; omit it to use ordinary membership.
-`sitemap = true` is rejected rather than accepted as an inert restatement of
-the default. Sitemap settings on a non-rendered page are rejected for the same
-reason.
+Heine rejects `sitemap = true` because omission already selects the default.
+Sitemap settings require a rendered page.
 
 ### Derived pagers
 
@@ -307,9 +308,8 @@ This boundary applies recursively to every descendant rendered page and to
 every pager derived from those pages. It is not a default: a nested descriptor
 or page cannot re-include a descendant. A page setting of `sitemap = true` is
 always invalid; below this boundary its diagnostic also points to the
-descriptor that established the exclusion. This makes a directory exclusion a
-policy for drafts and previews rather than a preference a nested page
-can silently undo.
+descriptor that established the exclusion. A directory exclusion therefore
+applies consistently to drafts and previews throughout the subtree.
 
 As with page opt-outs, `[pages] sitemap = false` requires global sitemap
 generation. A redundant page opt-out below a directory boundary is allowed: it

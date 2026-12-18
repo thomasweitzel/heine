@@ -33,9 +33,10 @@ Works expose `key`, `type`, `title`, `authors`, `editors`, `date`, `year`,
 `journal`, `book_title`, `publisher`, `doi`, `url`, and `extra`. See the
 [reference](reference.md#publication-catalog) for their shapes. The optional
 `extra_fields` list selects additional lowercase BibTeX fields. Their values
-are text, not checked URLs or asset IDs. A template can call `asset()` when a
-field deliberately contains an asset ID. Heine checks that asset when the call
-is rendered. The ordinary bibliography `url` field uses Heine's existing HTTP
+are plain text. Sites are responsible for checking URLs in these extra fields.
+A template can call `asset()` when a field deliberately contains an asset ID;
+Heine checks that asset when the call is rendered. The ordinary bibliography
+`url` field uses Heine's existing HTTP
 and HTTPS checks; template escaping alone does not check a URL scheme.
 
 Heine resolves all selected files together, including cross-references. An

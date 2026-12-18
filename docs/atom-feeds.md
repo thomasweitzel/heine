@@ -63,13 +63,13 @@ public/atom.xml
 public/de/atom.xml
 ```
 
-`site.base_path` changes each feed URL, not this output layout. As with pages,
-`build.output_dir` alone chooses where managed output is written.
+`site.base_path` changes each feed URL and leaves this output layout unchanged.
+As with pages, `build.output_dir` alone chooses where managed output is written.
 
 ## Configuration
 
 Each `[feeds.<name>]` table defines one feed family. `<name>` is a configured
-feed name used by templates; it is not a URL segment.
+feed name used by templates. Each feed configures its output path separately.
 
 The table is shared policy for every locale-local document in that family.
 For example, `limit` is the same for English and German feeds, while their
@@ -137,7 +137,7 @@ The resulting Atom entry contains:
 - `published` and effective `updated` timestamps;
 - one Atom author element for every page author.
 
-Heine emits summaries as text, not rendered Markdown or HTML. Full entry
+Heine emits summaries as plain text. Full entry
 content, enclosures, categories, and Atom extension elements are outside this
 first feature.
 
@@ -196,9 +196,8 @@ other managed files. Quick builds do not regenerate
 feeds, because they do not reconstruct complete collection and
 output relationships.
 
-Atom feeds are not rendered pages and are not added to the sitemap. The
-development server serves the generated file from managed output; it does not
-rewrite its origin or content for localhost.
+Atom feeds are generated files outside the sitemap. The development server
+serves each file from managed output with its configured origin and content.
 
 Heine writes the document but does not control production HTTP headers. Configure
 the production host to serve the chosen feed path as `application/atom+xml`

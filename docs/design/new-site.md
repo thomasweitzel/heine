@@ -109,8 +109,8 @@ separately declared resources retain their own licenses. This includes the
 supplied `profile.svg`, whose copyright notice must identify its creator
 truthfully. Preserve the applicable notices and license texts with the source
 and generated site, and update the repository's licensing documentation when
-the site is added. These terms cover the supplied material, not content an
-author adds later. Apply Heine's normal asset licensing rules to the
+the site is added. These terms cover the supplied material. Content added later
+may have its own licensing terms. Apply Heine's normal asset licensing rules to the
 illustration, CSS, and JavaScript. Do not alter the SVG merely to make it
 match the site's palette without a separate reason.
 Place the MIT text in `LICENSES/MIT.txt`, and explain which supplied files it
@@ -181,7 +181,6 @@ of the supplied material, and the independent-snapshot maintenance model.
 
 ## Boundaries
 
-This command creates one project-owned starting site. It is not a kit
-installer, a remote template catalog, an interactive site builder, or a general
-content-generation command. The existing starter site remains a separate,
-more comprehensive example.
+This command creates one project-owned starting site from bundled files. For a
+kit, follow that kit's installation instructions. The existing starter site
+remains a separate, more comprehensive example.

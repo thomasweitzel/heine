@@ -11,8 +11,8 @@ also extends coverage to separate renderer resources. The
 [reference](../reference.md#licenses-and-asset-sidecars) define the current
 user-facing contract.
 
-The following sections describe the original decision and its rationale. They
-are a historical record, not the current authoring or template contract.
+The following sections record the original decision and its rationale. Use the
+guide and reference for the current authoring and template contract.
 
 ## Decision
 
@@ -42,8 +42,9 @@ SPDX-FileComment = "https://github.com/edwardtufte/et-book"
 ```
 
 The group uses the same SPDX field names and rules as an adjacent sidecar. A
-group is a single declaration applied to several enumerated copied assets, not
-a new license-file format and not a recursive filesystem policy.
+group is a single declaration applied to several enumerated copied assets.
+Each group lists its assets by their output paths and does not apply
+recursively to directories.
 
 Without `required = true`, individual sidecars and groups remain optional.
 They attach the same licensing facts to their named assets, while an asset with
@@ -53,7 +54,7 @@ uncovered asset is a checked build error.
 `required` has one accepted authored value. Omitting it selects optional
 declarations; `required = false` is a checked error explaining that omission
 already selects that policy. The resolved configuration uses an explicit
-optional-or-required coverage enum rather than retaining a raw boolean.
+optional-or-required coverage enum.
 
 This design uses three related terms consistently:
 
@@ -136,8 +137,7 @@ percent encoding.
 Copied assets retain source-derived output filenames. Optional integrity
 digests describe bytes but do not rename assets. If Heine later gains
 content-addressed copied-asset filenames, that feature must first define a
-stable licensing identity rather than treating changing digest names as group
-members.
+stable licensing identity for group members.
 
 Every group path must pass ordinary portable output-path validation and resolve
 to one current copied asset. A valid-looking path that currently resolves to a
@@ -163,8 +163,8 @@ SPDX-FileComment = ["Adapted for this example site"]
 Each SPDX field accepts one non-empty string or a non-empty array of non-empty
 strings. Arrays preserve their authored order in the resolved per-asset facts.
 The comment field is optional. The copyright and license-expression fields are
-required. Repeated values are preserved rather than deduplicated, matching the
-existing sidecar declaration model.
+required. Repeated values are preserved, matching the existing sidecar
+declaration model.
 
 Each `SPDX-License-Identifier` value is one independently authored SPDX tag
 value. An array does not imply `AND` or `OR` between its values. An author who
@@ -227,7 +227,7 @@ different declaration.
 
 An optional site may use groups to avoid duplicated sidecars. A required site
 uses the same resolution pass, followed by one complete coverage check. The
-check considers resolved output assets, not source-file counts. If a shared
+check considers resolved output assets. If a shared
 source is published once for several locale lookups, it needs one declaration
 for that one output. If a locale overlay produces another output path, that
 output needs its own individual or grouped declaration.
@@ -238,8 +238,8 @@ a concrete claim and must resolve every listed member.
 
 After successful resolution, every declared asset has the existing
 `asset().licensing` view and appears in `attributions()`. The view has no
-`group` field: templates need the facts that apply to an asset, not the
-authoring mechanism that supplied them. An uncovered asset remains `null` only
+`group` field: templates receive the licensing facts that apply to each asset.
+An uncovered asset remains `null` only
 when coverage is optional. Required coverage guarantees non-null licensing for
 every copied asset before templates render.
 
@@ -247,9 +247,7 @@ every copied asset before templates render.
 
 Use an adjacent sidecar for one asset. A group is for copied assets that have
 one shared declaration, such as the files of one upstream font family or a
-maintained first-party asset set. It is not a shortcut for licensing a
-directory or every asset of
-one kind.
+maintained first-party asset set. List each asset by its exact output path.
 
 Groups trade some maintenance for reviewable coverage. Adding a
 same-licensed package member means adding its literal
@@ -294,7 +292,7 @@ covered. A source version suffix, such as `styles.v2.css`, remains part of the
 literal group path.
 
 When required coverage finds omissions, Heine reports the full deterministic
-set rather than failing at the first asset. Entries are ordered by their
+set. Entries are ordered by their
 published output paths and name each asset's source file and output path. The
 remedy is to add an adjacent sidecar or name the asset in one explicit group.
 The declaration must describe the rights that apply to the asset.

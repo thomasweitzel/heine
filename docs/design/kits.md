@@ -67,8 +67,9 @@ are package metadata. Heine ignores them.
 `site/` has the ordinary root shape. It may contain `heine.toml`, `content/`,
 `data/`, `templates/`, `locales/`, `deploy/`, `LICENSES/`, and any applicable
 subdirectories. Its templates are root-owned adapters or site-specific
-templates; every file below `site/` is reference-site input, not a kit runtime
-input.
+templates; every file below `site/` belongs to the reference site. Heine loads
+the kit's runtime templates, assets, messages, and license texts from their
+respective kit directories.
 
 A site without a kit has its existing ordinary layout unchanged:
 
@@ -160,8 +161,8 @@ and unrelated workspace files. Kit-owned runtime templates, assets, messages,
 and license texts already remain in their final kit locations, so their
 references do not need to change during packaging.
 
-`site/` is a release snapshot, not a live mirror of the authoring root. Kit
-tests copy its inputs into a temporary ordinary site root, install the
+`site/` is a release snapshot of the authoring root. Kit tests copy its inputs
+into a temporary ordinary site root, install the
 kit at that root's `kits/<name>/` path, and build the result. This checks that
 the copied reference site is complete without giving `site/` runtime-input
 status or introducing a special development mode. When a kit changes its
@@ -178,7 +179,7 @@ substitutes prior output.
 
 ## Manifest and kit settings
 
-`kit.toml` is a manifest, not another `heine.toml`. It contains:
+`kit.toml` is the kit manifest. It contains:
 
 ```toml
 name = "paper"
@@ -299,8 +300,8 @@ templates and Markdown cannot address that private ID through `asset()` or an
 elsewhere, an authored raw URL is not an asset lookup and is not checked. This
 keeps internal kit assets out of the root asset namespace while preserving
 relative URLs between private kit assets.
-“Private” describes the checked kit API, not browser access: the file is a
-published static resource, and its namespaced output path makes
+“Private” describes the checked kit API. The file is a published static
+resource, and its namespaced output path makes
 its kit ownership visible. Other regular files in `content/` remain ordinary
 site-only copied assets.
 
@@ -355,13 +356,13 @@ term must use the manifest's message prefix; Heine checks this when it loads
 the kit. The prefix prevents message collisions and keeps kit-internal term
 references visibly distinct from site terminology. A root entry using that
 prefix must correspond to an existing kit message or term, so a spelling error
-in an intended override is diagnosed instead of becoming a dormant root
-message. All existing prefixed kit messages and terms are replaceable: Fluent
-is reserved for human-facing interface text, not machine-readable state or
-hidden kit configuration. Root-owned interface text uses ordinary, non-kit
+in an intended override produces a diagnostic. All existing prefixed kit
+messages and terms are replaceable. Fluent is reserved for human-facing
+interface text; use configuration and structured data for machine-readable
+state. Root-owned interface text uses ordinary, non-kit
 IDs. Heine also checks that every component defined by a kit uses its kit-name
 namespace. These are build errors at the kit-authored or root-authored
-definition, not informal authoring conventions.
+definition, so the declared namespace is checked at build time.
 
 The lookup order for a message is:
 

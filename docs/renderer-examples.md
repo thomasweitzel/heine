@@ -21,8 +21,8 @@ body contains a literal `:::` line, use a longer opening fence and an otherwise
 empty closing fence of the same length or longer. An inline request has the
 form ``:render[profile]`body` `` and stays on one line. Heine replaces either
 request with the profile's checked result. Block requests must be ordinary
-top-level Markdown blocks, not list-item, block-quote, or paragraph-
-continuation content.
+top-level Markdown blocks. List items, block quotes, and paragraph
+continuations cannot contain block requests.
 
 ## Choose a recipe
 
@@ -33,7 +33,7 @@ accessibility information it can carry.
 | When you need                                                | Use                   | Result and trade-off                                                                                   |
 |--------------------------------------------------------------|-----------------------|--------------------------------------------------------------------------------------------------------|
 | Independently designed light and dark artwork                | Typst `picture`       | Two SVG resources. The browser selects one with `prefers-color-scheme`; a cold build runs Typst twice. |
-| Monochrome visual mathematics that follows surrounding prose | Embedded Typst SVG    | One SVG that CSS colors with `currentColor`; it is visual output, not semantic mathematics.            |
+| Monochrome visual mathematics that follows surrounding prose | Embedded Typst SVG    | One visual SVG that CSS colors with `currentColor`; it carries no semantic mathematics.               |
 | Mathematical structure for assistive technology              | KaTeX HTML and MathML | One embedded HTML result with MathML. It requires Node.js plus self-hosted CSS and fonts.              |
 
 ## Before you begin
@@ -193,18 +193,17 @@ If Typst exits with an error, Heine identifies the Markdown request and shows
 captured standard error separately. Output can be truncated or contain
 replacement characters; see the [renderer-adapter guide](renderer-adapters.md)
 for diagnostic and timeout behavior. A path in Typst's diagnostic names a
-temporary workspace file, not the Markdown page itself. The failure rejects
-the build; Heine does not publish an inline error replacement.
+temporary workspace file. The failure rejects the build; Heine does not publish
+an inline error replacement.
 
 ## Typst embedded SVG mathematics that follows prose color
 
 For deliberately monochrome SVG mathematics, one embedded result can follow
-the surrounding text color in both schemes. Each request runs Typst once,
-rather than once for each appearance as a `picture` result does. This is useful
-for a short visual formula, but not for a multicolor diagram or a formula
-that needs a semantic MathML representation. Do not use this visual result as
-the only representation of mathematics that readers must be able to interpret
-with assistive technology.
+the surrounding text color in both schemes. Each request runs Typst once; a
+`picture` result runs it once per appearance. This approach suits a short
+visual formula; multicolor diagrams need a profile that preserves their colors.
+Mathematics that readers must interpret with assistive technology also needs a
+semantic representation, such as MathML.
 
 Add a separate SVG profile. A `picture` profile cannot embed one SVG because
 its contract always produces two generated resources.
@@ -227,8 +226,8 @@ arguments = ["compile", "{input_file}", "{output_file}", "--format", "svg"]
 arguments = ["compile", "{input_file}", "{output_file}", "--format", "svg"]
 ```
 
-`materializations = ["embedded"]` permits this SVG profile to replace
-Markdown directly, rather than publish an SVG resource. The `inline` and
+`materializations = ["embedded"]` permits this SVG profile to embed its result
+directly in Markdown. The `inline` and
 `block` tables independently enable the two Markdown request forms. They use
 the same Typst invocation here, but remain separate because a profile declares
 each supported placement explicitly. Omit either table when the site needs
@@ -298,7 +297,7 @@ the generated SVG after upgrading Typst and keep the selector narrow. Do not
 use a broad `[fill]` or `[stroke]` selector: it can recolor intentional
 multicolor artwork or turn `fill="none"` into a visible fill. If a future
 formula leaves one glyph unrecolored, inspect whether Typst emitted that glyph
-as a raw `path` rather than a `use` element before changing the selector. The
+as a raw `path` or a `use` element before changing the selector. The
 class gives the site a styling hook; Heine does not recolor the SVG itself. Use
 an HTML-and-MathML renderer, such as KaTeX, when the equation needs semantic
 mathematical content for assistive technology.
@@ -361,8 +360,8 @@ that file directly avoids npm's platform-specific `.bin` shims.
 
 Use the reported version in the profile's `cache_identity`. The rest of this
 guide uses 0.19.1 as a concrete example. The final command verifies the
-`htmlAndMathml` value used by the profile, rather than assuming that the CLI
-and JavaScript API accept the same format names.
+`htmlAndMathml` value used by the profile because the CLI and JavaScript API
+may accept different format names.
 
 ### Copy the stylesheet and fonts into the site
 
@@ -505,8 +504,8 @@ Build with the required permission:
 heine --allow-external-renderers
 ```
 
-The page contains a `katex-display` element with MathML and visual KaTeX HTML,
-rather than a generated resource. Inspect the rendered page in a narrow
+The page contains an embedded `katex-display` element with MathML and visual
+KaTeX HTML. Inspect the rendered page in a narrow
 viewport and in both color schemes. Check that the page loads
 `katex.min.css` and only the needed local font files, with no third-party font
 requests.

@@ -45,7 +45,7 @@ rounding or padding. Heine uses half-even rounding unless the stable formatter
 makes a stronger currency-specific rule necessary.
 
 Tera values are JSON-like, so a future Fluent monetary argument uses one
-documented map rather than a Rust-only value:
+documented map:
 
 ```tera
 {{ t(id="price", price={"amount": data.product.price, "currency": "EUR"}) }}
