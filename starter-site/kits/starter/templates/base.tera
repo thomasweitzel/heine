@@ -96,7 +96,7 @@
             <a href="{{ target.url }}">{{ t(id=item.message) }}</a>
           {% endfor %}
         </nav>
-        <div>{{ t(id="starter-footer-description") }}</div>
+        <div>{{ t(id="starter-footer-description") | safe }}</div>
       {% endblock %}
     </footer>
   </body>

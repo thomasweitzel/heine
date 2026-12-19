@@ -1,6 +1,38 @@
 use super::*;
 
 #[test]
+fn escapes_template_values_and_keeps_rendered_markdown_as_html() {
+    for template in ["page.tera", "page.custom"] {
+        let fixture = Fixture::new();
+        fixture.write(
+            "content/en/index.page",
+            &format!("template = '{template}'\ntitle = 'A & <B>'\ncontent.main = 'main.md'\n"),
+        );
+        fixture.write("content/en/main.md", "**Hello**");
+        fixture.write(
+            format!("templates/{template}"),
+            "<h1>{{ page.title }}</h1>{{ markdown(content='main') }}",
+        );
+        build_at(fixture.path(), BuildMode::Full).expect("site builds");
+        let html = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+        assert!(html.contains("<h1>A &amp; &lt;B&gt;</h1>"), "{html}");
+        assert!(html.contains("<strong>Hello</strong>"), "{html}");
+    }
+}
+
+#[test]
+fn rejects_reserved_calls_after_literal_raw_content() {
+    let fixture = Fixture::new();
+    fixture.write("content/en/index.page", "template = 'page.tera'\n");
+    fixture.write(
+        "templates/page.tera",
+        "{% raw %}{# text {% endraw %}{{ __a__(id='missing') }}",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("reserved function");
+    assert!(format!("{error:?}").contains("reserved for kit-private"));
+}
+
+#[test]
 fn generated_resource_configuration_errors_follow_domain_order() {
     let fixture = Fixture::new();
     let feed =

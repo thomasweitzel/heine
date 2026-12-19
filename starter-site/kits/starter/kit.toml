@@ -1,5 +1,5 @@
 name = "starter"
-version = "0.4.1"
+version = "0.4.2"
 heine = ">=0.16.1, <0.17.0"
 message_prefix = "starter-"
 

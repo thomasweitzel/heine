@@ -172,22 +172,30 @@ fn visit_template_expressions<'source>(
     mut visit: impl FnMut(&'source str, usize),
 ) {
     let mut cursor = 0;
-    let mut raw_depth = 0;
+    let mut in_raw = false;
     while cursor < source.len() {
         let remaining = &source[cursor..];
-        let next = [
-            remaining.find("{%"),
-            remaining.find("{{"),
-            remaining.find("{#"),
-        ]
-        .into_iter()
-        .flatten()
-        .min();
+        let next = remaining.match_indices('{').find_map(|(offset, _)| {
+            let candidate = &remaining[offset..];
+            (candidate.starts_with("{%")
+                || (!in_raw && (candidate.starts_with("{{") || candidate.starts_with("{#"))))
+            .then_some(offset)
+        });
         let Some(next) = next else {
             break;
         };
         cursor += next;
         let remaining = &source[cursor..];
+        if in_raw {
+            let after_open = &remaining[2..];
+            if let Some(end) = raw_end(after_open) {
+                in_raw = false;
+                cursor += 2 + end;
+                continue;
+            }
+            cursor += 2;
+            continue;
+        }
         if remaining.starts_with("{#") {
             let Some(end) = remaining.find("#}") else {
                 break;
@@ -200,24 +208,52 @@ fn visit_template_expressions<'source>(
         } else {
             ("{{", "}}")
         };
-        let Some(end) = remaining.find(close) else {
+        let Some(end) = expression_end(remaining, close, open.len()) else {
             break;
         };
         let expression = &remaining[open.len()..end];
         let directive = trim_directive(expression).0;
         let name = directive_name(directive);
-        if raw_depth == 0 {
-            visit(expression, cursor + open.len());
-        }
-        if open == "{%" {
-            match name {
-                Some("raw") if raw_depth == 0 => raw_depth += 1,
-                Some("endraw") if raw_depth > 0 => raw_depth -= 1,
-                _ => {}
-            }
+        visit(expression, cursor + open.len());
+        if open == "{%" && name == Some("raw") {
+            in_raw = true;
         }
         cursor += end + close.len();
     }
+}
+
+fn raw_end(source: &str) -> Option<usize> {
+    let remaining = source.strip_prefix('-').unwrap_or(source);
+    let remaining = remaining.trim_start_matches(|character: char| character.is_ascii_whitespace());
+    let remaining = remaining.strip_prefix("endraw")?;
+    let remaining = remaining.trim_start_matches(|character: char| character.is_ascii_whitespace());
+    let remaining = remaining.strip_prefix('-').unwrap_or(remaining);
+    let remaining = remaining.strip_prefix("%}")?;
+    Some(source.len() - remaining.len())
+}
+
+fn expression_end(source: &str, close: &str, start: usize) -> Option<usize> {
+    let mut quote = None;
+    let mut escaped = false;
+    for (offset, character) in source
+        .char_indices()
+        .skip_while(|(offset, _)| *offset < start)
+    {
+        if let Some(delimiter) = quote {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == delimiter {
+                quote = None;
+            }
+        } else if matches!(character, '\'' | '"' | '`') {
+            quote = Some(character);
+        } else if source[offset..].starts_with(close) {
+            return Some(offset);
+        }
+    }
+    None
 }
 
 fn rewrite_function_calls(expression: &str, from: &str, to: &str) -> Option<String> {
@@ -242,13 +278,13 @@ fn rewrite_function_calls(expression: &str, from: &str, to: &str) -> Option<Stri
             }
             continue;
         }
-        if matches!(character, '\'' | '"') {
+        if matches!(character, '\'' | '"' | '`') {
             quote = Some(character);
             output.push(character);
             cursor += character.len_utf8();
             continue;
         }
-        if remaining.starts_with(from) && function_call_offset(remaining, from) == Some(0) {
+        if is_function_call_at(expression, cursor, from) {
             output.push_str(to);
             cursor += from.len();
             continue;
@@ -274,33 +310,30 @@ fn function_call_offset(expression: &str, name: &str) -> Option<usize> {
             }
             continue;
         }
-        if matches!(character, '\'' | '"') {
+        if matches!(character, '\'' | '"' | '`') {
             quote = Some(character);
             cursor += character.len_utf8();
             continue;
         }
-        if remaining.starts_with(name)
-            && !expression[..cursor]
-                .chars()
-                .next_back()
-                .is_some_and(is_identifier_character)
-        {
-            let after_name = cursor + name.len();
-            let after_whitespace = expression[after_name..]
-                .find(|character: char| !character.is_whitespace())
-                .map(|offset| after_name + offset)?;
-            if expression[after_whitespace..].starts_with('(')
-                && !expression[after_name..]
-                    .chars()
-                    .next()
-                    .is_some_and(is_identifier_character)
-            {
-                return Some(cursor);
-            }
+        if is_function_call_at(expression, cursor, name) {
+            return Some(cursor);
         }
         cursor += character.len_utf8();
     }
     None
+}
+
+fn is_function_call_at(expression: &str, offset: usize, name: &str) -> bool {
+    let Some(after_name) = expression[offset..].strip_prefix(name) else {
+        return false;
+    };
+    !expression[..offset]
+        .chars()
+        .next_back()
+        .is_some_and(is_identifier_character)
+        && after_name
+            .trim_start_matches(char::is_whitespace)
+            .starts_with('(')
 }
 
 fn is_identifier_character(character: char) -> bool {
@@ -377,10 +410,60 @@ mod tests {
     }
 
     #[test]
+    fn rewrites_calls_without_changing_similarly_named_identifiers() {
+        let source =
+            r#"{{ otherasset(id='a') ~ asset_extra(id='b') ~ asset(id='c') ~ "asset(id='d')" }}"#;
+        let rewritten = rewrite_kit_asset_calls(source).expect("asset call is rewritten");
+        assert_eq!(
+            rewritten,
+            r#"{{ otherasset(id='a') ~ asset_extra(id='b') ~ __a__(id='c') ~ "asset(id='d')" }}"#
+        );
+        assert_eq!(rewritten.len(), source.len());
+    }
+
+    #[test]
+    fn rewrites_a_call_after_many_similarly_named_identifiers() {
+        let source = ["{{ [", &"asset_extra,".repeat(16_384), "asset(id='x')] }}"].concat();
+        let rewritten = rewrite_kit_asset_calls(&source).expect("asset call is rewritten");
+        assert_eq!(rewritten.len(), source.len());
+        assert!(rewritten.ends_with("__a__(id='x')] }}"));
+        assert_eq!(rewritten.matches("asset_extra,").count(), 16_384);
+    }
+
+    #[test]
     fn finds_reserved_internal_asset_calls_only_in_executable_expressions() {
         let source = "{# {{ __a__(id='comment') }} #}\n{{ __a__(id='actual') }}";
         let span = template_function_call(source, "__a__").expect("call is found");
         assert_eq!(span.offset(), source.find("__a__(id='actual')").unwrap());
+    }
+
+    #[test]
+    fn scans_after_delimiters_inside_strings_and_raw_content() {
+        let source = r#"{% raw %}{# incomplete {% endraw %}{{ "}}" ~ __a__(id='x') }}"#;
+        let span = template_function_call(source, "__a__").expect("call follows literal content");
+        assert_eq!(span.offset(), source.find("__a__").unwrap());
+        let quoted = "{{ `asset(id='literal')` }}";
+        assert!(rewrite_kit_asset_calls(quoted).is_none());
+    }
+
+    #[test]
+    fn scans_large_raw_blocks_and_finds_the_next_executable_call() {
+        let source = [
+            "{% raw %}",
+            &"{%".repeat(16_384),
+            "{% endraw extra %}{{ __a__(id='example') }}",
+            "{%- endraw -%}{{ __a__(id='actual') }}",
+        ]
+        .concat();
+        let mut tera = tera::Tera::default();
+        tera.register_function(
+            "__a__",
+            |_: tera::Kwargs, _: &tera::State| -> tera::TeraResult<tera::Value> { Ok("".into()) },
+        );
+        tera.add_raw_template("example.tera", &source)
+            .expect("raw block is accepted by Tera");
+        let span = template_function_call(&source, "__a__").expect("call after raw block");
+        assert_eq!(span.offset(), source.rfind("__a__").unwrap());
     }
 
     #[test]

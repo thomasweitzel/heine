@@ -394,6 +394,8 @@ impl TemplateEngine {
         diagnostics: &crate::source_diagnostic::DiagnosticPaths,
     ) -> Result<Self, Error> {
         let mut tera = tera::Tera::default();
+        // Every rendered template produces HTML, regardless of its file name.
+        tera.autoescape_on([""]);
         let canonical_urls_configured = resources.asset_links.canonical_urls().is_some();
         let runtime = runtime::TemplateRuntime::from(resources);
         resources::register(&mut tera, &runtime);
