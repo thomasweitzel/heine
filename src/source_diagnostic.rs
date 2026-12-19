@@ -50,9 +50,9 @@ pub(crate) fn named_source_at_display_path(
 
 pub(crate) fn json_span(source: &str, error: &serde_json::Error) -> SourceSpan {
     let line_start = source
-        .lines()
+        .split_inclusive('\n')
         .take(error.line().saturating_sub(1))
-        .map(|line| line.len() + 1)
+        .map(str::len)
         .sum::<usize>();
     let offset = line_start + error.column().saturating_sub(1);
     (offset, 1).into()
@@ -61,6 +61,18 @@ pub(crate) fn json_span(source: &str, error: &serde_json::Error) -> SourceSpan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn json_error_span_preserves_line_ending_bytes() {
+        for newline in ["\n", "\r\n"] {
+            let source = format!("{{{newline}  \"name\": \"é\",{newline}  \"value\": !{newline}}}");
+            let error =
+                serde_json::from_str::<serde_json::Value>(&source).expect_err("invalid JSON value");
+            let span = json_span(&source, &error);
+            assert_eq!(span.offset(), source.find('!').unwrap());
+            assert_eq!(span.len(), 1);
+        }
+    }
 
     #[test]
     fn display_paths_are_relative_only_inside_the_project() {

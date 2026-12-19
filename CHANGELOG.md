@@ -32,6 +32,11 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Fixed
+
+- **JSON diagnostics.** Point to the correct location in files using CRLF line
+  endings, including after multiple lines.
+
 ## [0.16.1] - 2026-12-17
 
 ### Added
