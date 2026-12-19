@@ -528,17 +528,6 @@ fn validate_variant(
             });
         }
     }
-    if placeholders.contains_key("{input_file}")
-        && !inputs.contains(&Input::Body)
-        && !inputs.contains(&Input::File)
-    {
-        return Err(ConfigError {
-            span: arguments_span,
-            message: format!(
-                "workspace renderer profile {name} {placement} uses {{input_file}} but accepts neither \"body\" nor \"file\""
-            ),
-        });
-    }
     if placeholders.contains_key("{input_dir}") && !inputs.contains(&Input::Bundle) {
         return Err(ConfigError {
             span: arguments_span,

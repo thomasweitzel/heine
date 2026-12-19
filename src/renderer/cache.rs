@@ -153,7 +153,7 @@ pub(super) fn renderer_cache_key(
 ) -> Result<String, String> {
     let arguments = profile.variant(placement, appearance)?;
     let mut hasher = Sha256::new();
-    hasher.update(b"heine-renderer-cache-v2\0");
+    hasher.update(b"heine-renderer-cache-v4\0");
     for value in [
         profile_name,
         protocol,
@@ -170,14 +170,12 @@ pub(super) fn renderer_cache_key(
         },
         appearance.map_or("single", Appearance::name),
     ] {
-        hasher.update(value.as_bytes());
-        hasher.update([0]);
+        hash_field(&mut hasher, value.as_bytes());
     }
-    hasher.update(format!("{:?}", profile.result).as_bytes());
-    hasher.update([0]);
+    hash_result(&mut hasher, &profile.result);
+    hasher.update((arguments.arguments().len() as u64).to_le_bytes());
     for argument in arguments.arguments() {
-        hasher.update(argument.as_bytes());
-        hasher.update([0]);
+        hash_field(&mut hasher, argument.as_bytes());
     }
     match input {
         CacheInput::Body(bytes) => {
@@ -185,22 +183,80 @@ pub(super) fn renderer_cache_key(
             hasher.update(bytes);
         }
         CacheInput::Source(source) => {
-            hasher.update(match source.input() {
-                NamedInput::File => b"file\0".as_slice(),
-                NamedInput::Bundle => b"bundle\0".as_slice(),
-            });
-            for path in source.files() {
-                let relative = path
-                    .strip_prefix(source.root())
-                    .map_err(|_| "renderer source is outside its checked input root".to_owned())?;
-                hasher.update(relative.as_os_str().as_encoded_bytes());
-                hasher.update([0]);
-                hash_renderer_source(&mut hasher, path)?;
-                hasher.update([0]);
-            }
+            hash_source(&mut hasher, source)?;
         }
     }
     Ok(hex_digest(&hasher.finalize()))
+}
+
+fn hash_field(hasher: &mut Sha256, value: &[u8]) {
+    hasher.update((value.len() as u64).to_le_bytes());
+    hasher.update(value);
+}
+
+fn hash_result(hasher: &mut Sha256, result: &ResultCapabilities) {
+    hash_field(hasher, cache_result_kind(result).as_bytes());
+    match result {
+        ResultCapabilities::Html | ResultCapabilities::Mathml => {}
+        ResultCapabilities::Svg {
+            materializations,
+            default_output,
+        } => {
+            let output_byte = |output| match output {
+                Output::Embedded => 0u8,
+                Output::Resource => 1u8,
+            };
+            hasher.update([
+                output_byte(*default_output),
+                materializations.contains(&Output::Embedded) as u8,
+                materializations.contains(&Output::Resource) as u8,
+            ]);
+        }
+        ResultCapabilities::Image {
+            extension,
+            media_type,
+        }
+        | ResultCapabilities::Link {
+            extension,
+            media_type,
+        } => {
+            hash_field(hasher, extension.as_bytes());
+            hash_field(hasher, media_type.as_bytes());
+        }
+        ResultCapabilities::Picture {
+            extension,
+            svg,
+            media_type,
+        } => {
+            hash_field(hasher, extension.as_bytes());
+            hash_field(hasher, media_type.as_bytes());
+            hasher.update([u8::from(*svg)]);
+        }
+    }
+}
+
+fn hash_source(hasher: &mut Sha256, source: &Source) -> Result<(), String> {
+    hasher.update(match source.input() {
+        NamedInput::File => b"file\0".as_slice(),
+        NamedInput::Bundle => b"bundle\0".as_slice(),
+    });
+    let entry = source
+        .entry()
+        .strip_prefix(source.root())
+        .map_err(|_| "renderer source entry is outside its checked input root".to_owned())?;
+    hash_field(hasher, entry.as_os_str().as_encoded_bytes());
+    for path in source.files() {
+        let relative = path
+            .strip_prefix(source.root())
+            .map_err(|_| "renderer source is outside its checked input root".to_owned())?;
+        hasher.update(relative.as_os_str().as_encoded_bytes());
+        hasher.update([0]);
+        // A fixed-size digest separates arbitrary file bytes from the next path.
+        let mut file_hasher = Sha256::new();
+        hash_renderer_source(&mut file_hasher, path)?;
+        hasher.update(file_hasher.finalize());
+    }
+    Ok(())
 }
 
 fn hash_renderer_source(hasher: &mut Sha256, path: &Path) -> Result<(), String> {
@@ -284,6 +340,28 @@ fn write_cache_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundle_files_have_unambiguous_boundaries() {
+        let first = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        fs::write(first.path().join("a"), b"x\0b\0y").unwrap();
+        fs::write(second.path().join("a"), b"x").unwrap();
+        fs::write(second.path().join("b"), b"y").unwrap();
+        let source = |root: &Path, names: &[&str]| {
+            Source::bundle(
+                root.to_path_buf(),
+                root.join("a"),
+                names.iter().map(|name| root.join(name)).collect(),
+                (0, 0).into(),
+            )
+        };
+        let mut one = Sha256::new();
+        let mut two = Sha256::new();
+        hash_source(&mut one, &source(first.path(), &["a"])).unwrap();
+        hash_source(&mut two, &source(second.path(), &["a", "b"])).unwrap();
+        assert_ne!(one.finalize(), two.finalize());
+    }
 
     #[test]
     fn renderer_cache_cleans_incomplete_entries_once_when_the_session_starts() {

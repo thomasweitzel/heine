@@ -1380,6 +1380,58 @@ fn stream_input_failure_terminates_the_direct_renderer() {
 
 #[cfg(unix)]
 #[test]
+fn bundle_only_renderer_uses_the_selected_entry_for_each_cache_key() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "heine.toml",
+        r#"
+[renderers.workspace]
+protocol = "workspace"
+program = "sh"
+timeout_seconds = 10
+cache_identity = "bundle-entry-test"
+inputs = ["bundle"]
+result = "html"
+[renderers.workspace.block]
+arguments = ["-c", "cat \"$1\" > \"$2\"", "workspace", "{input_file}", "{output_file}"]
+"#,
+    );
+    let page = |entry: &str| {
+        format!(
+            "template = 'page.tera'\ncontent.main = 'index.md'\n[render.bundle]\nroot = 'bundle'\nentry = '{entry}'\n"
+        )
+    };
+    fixture.write("content/en/index.page", &page("a.html"));
+    fixture.write(
+        "content/en/index.md",
+        ":::render[workspace source=\"bundle\"]\n:::\n",
+    );
+    fixture.write("content/en/bundle/a.html", "<p>First entry</p>");
+    fixture.write("content/en/bundle/b.html", "<p>Second entry</p>");
+    fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+    let build = || {
+        heine::build_at_with_options(
+            fixture.path(),
+            heine::BuildOptions::new(BuildMode::Full).allow_external_renderers(),
+        )
+    };
+    build().expect("bundle-only renderer builds");
+    let output = fixture.path().join("public/index.html");
+    assert!(
+        fs::read_to_string(&output)
+            .unwrap()
+            .contains("<p>First entry</p>")
+    );
+
+    fixture.write("content/en/index.page", &page("b.html"));
+    build().expect("changing the entry rebuilds its output");
+    let html = fs::read_to_string(output).unwrap();
+    assert!(html.contains("<p>Second entry</p>"), "{html}");
+    assert!(!html.contains("<p>First entry</p>"), "{html}");
+}
+
+#[cfg(unix)]
+#[test]
 fn workspace_renderer_stages_body_files_and_bundles_in_an_isolated_layout() {
     let fixture = Fixture::new();
     fixture.write(
