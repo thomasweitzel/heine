@@ -1,6 +1,7 @@
 //! Filesystem discovery and source-aware loading of page definitions.
 
 mod discovery;
+mod inputs;
 mod memberships;
 mod pagination;
 mod policy;
@@ -20,12 +21,11 @@ use thiserror::Error as ThisError;
 
 use crate::{
     config::{CollectionsConfig, EditorialTimeZone, SeriesConfig, TaxonomiesConfig},
-    content,
     locale::Locale,
     output::OutputPath,
     site::{
         Error,
-        metadata::{Requirement, key_span, parse_metadata},
+        metadata::{Requirement, parse_metadata},
         page::{
             DirectoryView, LoadedPage, Metadata, OutputSuffix, Page, PageId, RawMetadata, RawPage,
             RawRendererSource, SiblingWeight, Task, TranslationId,
@@ -476,72 +476,22 @@ pub(super) fn load_page(
     for descriptor in &ancestors {
         latest = latest.max(descriptor.modified);
     }
-    let mut content = BTreeMap::new();
-    let mut content_inputs = BTreeSet::new();
-    let mut markdown_sources = BTreeMap::new();
-    let mut markdown_names = BTreeSet::new();
-    let renderer_sources = renderer_sources_for(
+    let inputs::DeclaredInputs {
+        content,
+        content_inputs,
+        markdown_sources,
+        markdown_names,
+        renderer_sources,
+        latest,
+    } = inputs::load(
+        raw.content,
         raw.render,
-        context.project_content_root,
         source_path,
         path,
         &text,
+        &context,
+        latest,
     )?;
-    for source in renderer_sources.values() {
-        debug_assert!(source.entry().starts_with(source.root()));
-        for file in source.files() {
-            latest = latest.max(content_modified(file).map_err(|error| {
-                invalid(
-                    path,
-                    &text,
-                    (0, 0).into(),
-                    format!(
-                        "could not access declared renderer source {}: {error}",
-                        file.display()
-                    ),
-                )
-            })?);
-            content_inputs.insert(file.clone());
-        }
-    }
-    for (name, file) in raw.content {
-        let file_span: SourceSpan = file.span().into();
-        if !source_path::is_simple_identifier(&name) {
-            return Err(invalid(
-                path,
-                &text,
-                key_span(&text, file_span, &name),
-                format!("content name {name:?} must be a simple template identifier"),
-            ));
-        }
-        let file = file.into_inner();
-        let content_path = resolve_content_path(context.content_root, source_path, &file)
-            .map_err(|message| invalid(path, &text, file_span, message))?;
-        latest = latest.max(content_modified(&content_path).map_err(|error| {
-            invalid(
-                path,
-                &text,
-                file_span,
-                format!("could not access declared content file {file:?}: {error}"),
-            )
-        })?);
-        content_inputs.insert(content_path.clone());
-        let loaded =
-            content::load(&content_path, context.diagnostics).map_err(|error| match error {
-                content::Error::Read { source, .. } => invalid(
-                    path,
-                    &text,
-                    file_span,
-                    format!("could not read declared content file {file:?}: {source}"),
-                ),
-                error => Error::Content(error),
-            })?;
-        if let Some(source) = loaded.markdown_source {
-            markdown_names.insert(name.clone());
-            markdown_sources.insert(name.clone(), source);
-        }
-        content.insert(name, loaded.value);
-    }
     let mut markdown_modes = BTreeMap::new();
     for (name, mode) in raw.markdown.math {
         if !markdown_names.contains(&name) {
