@@ -99,8 +99,7 @@ pub(super) fn transform_event(
                 links.math_renderer,
             )
             .map(|html| Event::InlineHtml(html.into())),
-            MathMode::Tex => Ok(Event::Text(format!("${tex}$").into())),
-            MathMode::Off => Ok(Event::Text(format!("${tex}$").into())),
+            MathMode::Tex | MathMode::Off => Ok(Event::Text(format!("${tex}$").into())),
         },
         Event::DisplayMath(tex) => match links.math {
             MathMode::Katex | MathMode::Mathml => render_math(
@@ -113,8 +112,7 @@ pub(super) fn transform_event(
                 links.math_renderer,
             )
             .map(|html| Event::Html(html.into())),
-            MathMode::Tex => Ok(Event::Text(format!("$${tex}$$").into())),
-            MathMode::Off => Ok(Event::Text(format!("$${tex}$$").into())),
+            MathMode::Tex | MathMode::Off => Ok(Event::Text(format!("$${tex}$$").into())),
         },
         Event::Start(Tag::Link {
             link_type,
