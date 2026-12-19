@@ -21,6 +21,47 @@ fn escapes_template_values_and_keeps_rendered_markdown_as_html() {
 }
 
 #[test]
+fn selects_escaping_from_output_format_when_a_template_is_shared() {
+    let fixture = Fixture::new();
+    fixture.write("templates/page.tera", "{{ page.title }}");
+    for (name, suffix) in [
+        ("index", "html"),
+        ("text", "txt"),
+        ("data", "json"),
+        ("feed", "xml"),
+        ("upper", "HTML"),
+        ("style", "css"),
+        ("server", "shtml"),
+        ("rss", "rss"),
+        ("atom", "atom"),
+        ("vector", "svg"),
+        ("custom", "unknown-extension"),
+    ] {
+        fixture.write(
+            format!("content/en/{name}.page"),
+            &format!("template = 'page.tera'\nsuffix = '{suffix}'\ntitle = 'A & <B>'\n"),
+        );
+    }
+    build_at(fixture.path(), BuildMode::Full).expect("site builds");
+    for (name, expected) in [
+        ("index.html", "A &amp; &lt;B&gt;"),
+        ("text.txt", "A & <B>"),
+        ("data.json", "A & <B>"),
+        ("feed.xml", "A &amp; &lt;B&gt;"),
+        ("upper.HTML", "A &amp; &lt;B&gt;"),
+        ("style.css", "A & <B>"),
+        ("server.shtml", "A &amp; &lt;B&gt;"),
+        ("rss.rss", "A &amp; &lt;B&gt;"),
+        ("atom.atom", "A &amp; &lt;B&gt;"),
+        ("vector.svg", "A &amp; &lt;B&gt;"),
+        ("custom.unknown-extension", "A & <B>"),
+    ] {
+        let output = fs::read_to_string(fixture.path().join("public").join(name)).unwrap();
+        assert_eq!(output, expected, "{name}");
+    }
+}
+
+#[test]
 fn rejects_reserved_calls_after_literal_raw_content() {
     let fixture = Fixture::new();
     fixture.write("content/en/index.page", "template = 'page.tera'\n");

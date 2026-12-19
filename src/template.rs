@@ -378,6 +378,7 @@ struct MarkdownComponentCall {
 
 pub(crate) struct TemplateEngine {
     tera: tera::Tera,
+    unescaped_tera: std::cell::OnceCell<tera::Tera>,
     sources: BTreeMap<TemplateName, miette::NamedSource<String>>,
     runtime: runtime::TemplateRuntime,
     markdown_renderer: crate::markdown::Renderer,
@@ -394,7 +395,6 @@ impl TemplateEngine {
         diagnostics: &crate::source_diagnostic::DiagnosticPaths,
     ) -> Result<Self, Error> {
         let mut tera = tera::Tera::default();
-        // Every rendered template produces HTML, regardless of its file name.
         tera.autoescape_on([""]);
         let canonical_urls_configured = resources.asset_links.canonical_urls().is_some();
         let runtime = runtime::TemplateRuntime::from(resources);
@@ -418,6 +418,7 @@ impl TemplateEngine {
         let markdown_components = catalog.markdown_accessible_components(selected_kit);
         Ok(Self {
             tera,
+            unescaped_tera: std::cell::OnceCell::new(),
             sources: catalog.into_sources(),
             runtime,
             markdown_renderer,
@@ -460,6 +461,12 @@ impl TemplateEngine {
         self.runtime.begin_prepared_markdown().map_err(|message| {
             Error::source_aware_render_error(template, rendering, &self.sources, None, message)
         })?;
+        let output_type =
+            mime_guess::from_path(context.runtime.output_path).first_or_octet_stream();
+        let escape_markup = (output_type.type_() == mime::TEXT
+            && output_type.subtype() == mime::HTML)
+            || output_type.subtype() == mime::XML
+            || output_type.suffix() == Some(mime::XML);
         let context =
             tera::Context::from_serialize(&context).expect("render context is serializable");
         let _ = self.runtime.take_publication_error();
@@ -470,21 +477,29 @@ impl TemplateEngine {
             let _ = self.runtime.finish_source_aware_renders();
             return Err(error);
         }
-        let rendered = self
-            .tera
-            .render(template.as_str(), &context)
-            .map_err(|source| {
-                let mut diagnostic = Error::from_tera(
-                    "render",
-                    Path::new(template.as_str()),
-                    &self.sources,
-                    source,
-                    Some(rendering),
-                    self.canonical_urls_configured,
-                );
-                self.attach_publication_error(&mut diagnostic);
-                diagnostic
-            });
+        // Tera chooses escaping per template, while Heine chooses it per output.
+        // Build the second engine only when a site renders a non-markup page.
+        let tera = if escape_markup {
+            &self.tera
+        } else {
+            self.unescaped_tera.get_or_init(|| {
+                let mut tera = self.tera.clone();
+                tera.autoescape_on(Vec::<&str>::new());
+                tera
+            })
+        };
+        let rendered = tera.render(template.as_str(), &context).map_err(|source| {
+            let mut diagnostic = Error::from_tera(
+                "render",
+                Path::new(template.as_str()),
+                &self.sources,
+                source,
+                Some(rendering),
+                self.canonical_urls_configured,
+            );
+            self.attach_publication_error(&mut diagnostic);
+            diagnostic
+        });
         let source_aware_renders =
             self.runtime
                 .finish_source_aware_renders()

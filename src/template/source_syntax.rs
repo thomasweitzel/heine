@@ -4,11 +4,13 @@
 //! This module deliberately recognizes only those facts while excluding
 //! comments and raw blocks, which are examples rather than executable code.
 
+use std::borrow::Cow;
+
 use miette::SourceSpan;
 
 #[derive(Debug)]
 pub(super) struct TemplateReference<'a> {
-    pub(super) name: &'a str,
+    pub(super) name: Cow<'a, str>,
     pub(super) span: SourceSpan,
 }
 
@@ -36,11 +38,15 @@ pub(super) fn template_references(source: &str) -> Vec<TemplateReference<'_>> {
         let after_name = &content[name.len()..];
         let (argument, argument_offset) = trim_directive(after_name);
         if let Some((reference, value_offset)) = quoted_template_string(argument) {
+            let source_len = reference.len();
+            let Some(resolved_name) = unescape_template_string(reference) else {
+                return;
+            };
             references.push(TemplateReference {
-                name: reference,
+                name: resolved_name,
                 span: (
                     offset + name.len() + argument_offset + value_offset,
-                    reference.len(),
+                    source_len,
                 )
                     .into(),
             });
@@ -341,8 +347,8 @@ fn is_identifier_character(character: char) -> bool {
 }
 
 fn trim_directive(value: &str) -> (&str, usize) {
-    let value = value.trim_start_matches(char::is_whitespace);
-    let marker = value.strip_prefix('-').unwrap_or(value);
+    let without_space = value.trim_start_matches(char::is_whitespace);
+    let marker = without_space.strip_prefix('-').unwrap_or(without_space);
     let marker_offset = value.len() - marker.len();
     let trimmed = marker.trim_start_matches(char::is_whitespace);
     (trimmed, marker_offset + marker.len() - trimmed.len())
@@ -361,13 +367,63 @@ fn quoted_template_string(value: &str) -> Option<(&str, usize)> {
         return None;
     }
     let value = &value[quote.len_utf8()..];
-    let end = value.find(quote)?;
+    let mut escaped = false;
+    let end = value.char_indices().find_map(|(offset, character)| {
+        if escaped {
+            escaped = false;
+            None
+        } else if character == '\\' {
+            escaped = true;
+            None
+        } else {
+            (character == quote).then_some(offset)
+        }
+    })?;
     Some((&value[..end], quote.len_utf8()))
+}
+
+// Match Tera's string escapes so ownership checks see the resolved name.
+fn unescape_template_string(value: &str) -> Option<Cow<'_, str>> {
+    if !value.contains('\\') {
+        return Some(Cow::Borrowed(value));
+    }
+    let mut result = String::with_capacity(value.len());
+    let mut chars = value.chars();
+    while let Some(character) = chars.next() {
+        if character == '\\' {
+            result.push(match chars.next()? {
+                '"' => '"',
+                '\'' => '\'',
+                '/' => '/',
+                '\\' => '\\',
+                'n' => '\n',
+                't' => '\t',
+                'r' => '\r',
+                _ => return None,
+            });
+        } else {
+            result.push(character);
+        }
+    }
+    Some(Cow::Owned(result))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resolves_escaped_template_names_and_retains_authored_spans() {
+        let source = r#"{% include "kit\/paper\/a\"b.tera" %}"#;
+        let references = template_references(source);
+        assert_eq!(references.len(), 1);
+        assert_eq!(references[0].name, "kit/paper/a\"b.tera");
+        let span = references[0].span;
+        assert_eq!(
+            &source[span.offset()..span.offset() + span.len()],
+            r#"kit\/paper\/a\"b.tera"#
+        );
+    }
 
     #[test]
     fn finds_literal_template_references_but_ignores_comments_and_raw_content() {

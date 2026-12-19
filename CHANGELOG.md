@@ -34,14 +34,15 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Fixed
 
-- **Template escaping.** Escape ordinary template values for HTML regardless of
-  the template name. **Migration:** Mark trusted authored HTML with Tera's
+- **Template escaping.** Escape ordinary template values in HTML and XML output
+  regardless of the template name. **Migration:** Mark trusted authored HTML with Tera's
   `safe` filter where it must be inserted as markup. The bundled starter kit
   0.4.2 updates its footer accordingly.
 - **Development server.** Accept its options before or after `serve` and
   rebuild during sustained source changes.
 - **Template inspection.** Continue checking executable calls after raw blocks
-  and quoted template delimiters.
+  and quoted template delimiters. Check kit ownership using resolved template
+  names, including names with escaped characters.
 - **Renderer bundles.** Include the selected entry and distinct file contents
   in cache keys, and allow bundle-only profiles to use `{input_file}`. Existing
   renderer cache entries are regenerated.

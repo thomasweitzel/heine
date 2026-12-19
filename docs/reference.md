@@ -800,7 +800,11 @@ a template error.
 Templates use [Tera 2](https://keats.github.io/tera/#template). Heine provides only the following render-facing values;
 they are scoped to the locale currently being rendered unless noted otherwise.
 
-Heine enables HTML autoescaping for every template name. Markdown and
+Heine uses the output filename to guess its media type and enables HTML
+autoescaping for `text/html`, XML, and `+xml` types, regardless of the
+template name. Other types and unknown extensions have no automatic escaping;
+their templates must encode values for the target format. Configure the hosting
+server to serve the output with the intended media type. Markdown and
 bibliography helpers return HTML marked safe for insertion. Use Tera's `safe`
 filter only for trusted HTML, including any Fluent messages containing markup.
 
