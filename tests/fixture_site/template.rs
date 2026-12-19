@@ -1,6 +1,30 @@
 use super::*;
 
 #[test]
+fn generated_resource_configuration_errors_follow_domain_order() {
+    let fixture = Fixture::new();
+    let feed =
+        "[feeds.blog]\ncollection = 'missing_feed'\npath = 'atom.xml'\ntitle_key = 'feed-title'\n";
+    let search = "[search.site]\ncollections = ['missing_search']\npath = 'search.json'\n";
+    let taxonomy = "[taxonomies.tags]\ncollection = 'missing_taxonomy'\npath = 'tags'\nindex_template = 'index.tera'\nterm_template = 'term.tera'\nper_page = 1\n";
+
+    for (sections, expected) in [
+        (format!("{feed}{search}{taxonomy}"), "missing_feed"),
+        (format!("{search}{taxonomy}"), "missing_search"),
+        (taxonomy.to_owned(), "missing_taxonomy"),
+    ] {
+        fixture.write(
+            "heine.toml",
+            &format!("[site]\norigin = 'https://example.org'\n{sections}"),
+        );
+        let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid collection");
+        let diagnostic = format!("{error:?}");
+        assert!(diagnostic.contains(expected), "{diagnostic}");
+        assert!(diagnostic.contains("not configured"), "{diagnostic}");
+    }
+}
+
+#[test]
 fn exposes_components_defined_in_any_template_without_imports() {
     let fixture = Fixture::new();
     fixture.write("content/en/index.page", "template = 'page.tera'\n");

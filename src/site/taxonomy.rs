@@ -310,9 +310,7 @@ fn resolve_term_counterparts(
         for (group, members) in definition.counterparts() {
             let mut resolved = Vec::new();
             for (locale, member) in members.terms() {
-                let (source_code, span) = definition
-                    .origin(member.span())
-                    .expect("loaded taxonomy configuration retains source origins");
+                let (source_code, span) = definition.origin(member.span());
                 let taxonomy = &locales[locale][taxonomy_name];
                 if !taxonomy.terms.iter().any(|term| term.name == member.term()) {
                     return Err(Box::new(MissingCounterpartTerm {
@@ -387,12 +385,8 @@ fn template_references(config: &TaxonomiesConfig) -> Vec<TemplateReference> {
         .definitions()
         .values()
         .flat_map(|definition| {
-            let (index_source, index_span) = definition
-                .index_template_origin()
-                .expect("loaded taxonomy configuration retains source origins");
-            let (term_source, term_span) = definition
-                .term_template_origin()
-                .expect("loaded taxonomy configuration retains source origins");
+            let (index_source, index_span) = definition.index_template_origin();
+            let (term_source, term_span) = definition.term_template_origin();
             [
                 TemplateReference {
                     template: definition.index_template().clone(),
@@ -435,11 +429,10 @@ fn validate_scope(
             collection: definition.collection().to_string(),
             source_code: term.source.clone(),
             span: term.span,
-            source_collection: definition
-                .collection_origin()
-                .map(|(source_code, span)| SourceCollectionOrigin { source_code, span })
-                .into_iter()
-                .collect(),
+            source_collection: {
+                let (source_code, span) = definition.collection_origin();
+                vec![SourceCollectionOrigin { source_code, span }]
+            },
             help: format!(
                 "add this page to collection {:?}, or remove its {:?} terms",
                 definition.collection().to_string(),
@@ -511,12 +504,8 @@ fn resolved(
     definition: &TaxonomyDefinition,
     terms: Vec<ResolvedTerm>,
 ) -> ResolvedTaxonomy {
-    let (route_source, route_span) = definition
-        .path_origin()
-        .expect("loaded configuration retains source origins");
-    let (per_page_source, per_page_span) = definition
-        .per_page_origin()
-        .expect("loaded configuration retains source origins");
+    let (route_source, route_span) = definition.path_origin();
+    let (per_page_source, per_page_span) = definition.per_page_origin();
     ResolvedTaxonomy {
         name: name.clone(),
         collection: definition.collection().clone(),

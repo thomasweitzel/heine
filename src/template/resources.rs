@@ -7,6 +7,18 @@ use super::{arguments, runtime::TemplateRuntime};
 const MAX_DIAGNOSTIC_NAMES: usize = 10;
 
 pub(super) fn register(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
+    register_publications(tera, runtime);
+    register_assets(tera, runtime);
+    register_pages(tera, runtime);
+    register_feeds_and_search(tera, runtime);
+    register_collections(tera, runtime);
+    register_series(tera, runtime);
+    register_taxonomies(tera, runtime);
+    register_navigation(tera, runtime);
+    register_asset_filters(tera, runtime);
+}
+
+fn register_publications(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
     let publications_runtime = runtime.clone();
     tera.register_function(
         "publications",
@@ -41,6 +53,9 @@ pub(super) fn register(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
                 .map_err(|_| tera::Error::message("Heine publication view is not serializable"))
         },
     );
+}
+
+fn register_assets(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
     let asset_runtime = runtime.clone();
     tera.register_function(
         "asset",
@@ -70,7 +85,9 @@ pub(super) fn register(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
                 .map_err(|_| tera::Error::message("Heine attribution view is not serializable"))
         },
     );
+}
 
+fn register_pages(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
     let page_runtime = runtime.clone();
     tera.register_function(
         "page",
@@ -108,7 +125,9 @@ pub(super) fn register(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
             }
         },
     );
+}
 
+fn register_feeds_and_search(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
     let feed_runtime = runtime.clone();
     tera.register_function(
         "feed",
@@ -158,7 +177,9 @@ pub(super) fn register(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
                 })
         },
     );
+}
 
+fn register_collections(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
     let collection_runtime = runtime.clone();
     tera.register_function(
         "collection",
@@ -195,7 +216,9 @@ pub(super) fn register(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
                 .map_err(|_| tera::Error::message("Heine collection catalog is not serializable"))
         },
     );
+}
 
+fn register_series(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
     let series_runtime = runtime.clone();
     tera.register_function(
         "series",
@@ -266,7 +289,9 @@ pub(super) fn register(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
                 .into())
         },
     );
+}
 
+fn register_taxonomies(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
     let taxonomy_runtime = runtime.clone();
     tera.register_function(
         "taxonomy",
@@ -305,7 +330,9 @@ pub(super) fn register(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
                 .map_err(|_| tera::Error::message("Heine taxonomy catalog is not serializable"))
         },
     );
+}
 
+fn register_navigation(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
     let pagination_runtime = runtime.clone();
     tera.register_function(
         "pagination_links",
@@ -411,7 +438,9 @@ pub(super) fn register(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
             neighbor_value(&collection_neighbors_runtime, &locale, neighbors, &root)
         },
     );
+}
 
+fn register_asset_filters(tera: &mut tera::Tera, runtime: &TemplateRuntime) {
     let latest_runtime = runtime.clone();
     tera.register_filter(
         "latest",

@@ -36,6 +36,8 @@ use origin::SiteOrigin;
 use parse::{ConfigValueError, RawSiteConfig};
 pub(crate) use time_zone::EditorialTimeZone;
 
+type ConfigOrigin = (Arc<NamedSource<String>>, SourceSpan);
+
 #[derive(Debug, Clone)]
 pub(crate) struct SiteConfig {
     site: SiteSettings,
@@ -91,14 +93,18 @@ impl SiteConfig {
                 span: span.into(),
             }))
         })?;
-        let mut config: Self = raw.try_into().map_err(|error: ConfigValueError| {
-            let ConfigValueError { span, message } = error;
-            Error::Invalid(Box::new(ConfigDiagnostic {
-                message,
-                source_code: diagnostics.named_source(path, source.clone(), "TOML"),
-                span,
-            }))
-        })?;
+        let config_source = Arc::new(diagnostics.named_source(path, source.clone(), "TOML"));
+        let mut config: Self =
+            (raw, config_source.clone())
+                .try_into()
+                .map_err(|error: ConfigValueError| {
+                    let ConfigValueError { span, message } = error;
+                    Error::Invalid(Box::new(ConfigDiagnostic {
+                        message,
+                        source_code: diagnostics.named_source(path, source.clone(), "TOML"),
+                        span,
+                    }))
+                })?;
         config.attach_kit_extra(&source).map_err(|error| {
             Error::Invalid(Box::new(ConfigDiagnostic {
                 message: error.message,
@@ -106,7 +112,7 @@ impl SiteConfig {
                 span: error.span,
             }))
         })?;
-        config.attach_source(path, &source, diagnostics);
+        config.attach_source(path, &source, diagnostics, config_source);
         if let Some(files) = &config.markdown.math_macro_files {
             if files.get_ref().is_empty() {
                 return Err(Error::Invalid(Box::new(ConfigDiagnostic {
@@ -297,16 +303,15 @@ pub(crate) struct SeriesConfig {
     index_template: TemplateName,
     listing_template: TemplateName,
     index_title_key: String,
-    index_description_key: Option<String>,
+    index_description_key: Option<(String, SourceSpan)>,
     per_page: usize,
     sitemap_include: bool,
     definitions: BTreeMap<SeriesName, SeriesDefinition>,
-    source: Option<Arc<NamedSource<String>>>,
+    source: Arc<NamedSource<String>>,
     path_span: SourceSpan,
     index_template_span: SourceSpan,
     listing_template_span: SourceSpan,
     index_title_key_span: SourceSpan,
-    index_description_key_span: Option<SourceSpan>,
     per_page_span: SourceSpan,
 }
 
@@ -323,8 +328,10 @@ impl SeriesConfig {
     pub(crate) fn index_title_key(&self) -> &str {
         &self.index_title_key
     }
-    pub(crate) fn index_description_key(&self) -> Option<&str> {
-        self.index_description_key.as_deref()
+    pub(crate) fn index_description_key(&self) -> Option<(&str, ConfigOrigin)> {
+        self.index_description_key
+            .as_ref()
+            .map(|(key, span)| (key.as_str(), self.origin(*span)))
     }
     pub(crate) fn per_page(&self) -> usize {
         self.per_page
@@ -338,31 +345,22 @@ impl SeriesConfig {
     pub(crate) fn contains(&self, name: &SeriesName) -> bool {
         self.definitions.contains_key(name)
     }
-    pub(crate) fn origin(
-        &self,
-        span: SourceSpan,
-    ) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.source.as_ref().map(|source| (source.clone(), span))
+    pub(crate) fn origin(&self, span: SourceSpan) -> (Arc<NamedSource<String>>, SourceSpan) {
+        (self.source.clone(), span)
     }
-    pub(crate) fn path_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn path_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.path_span)
     }
-    pub(crate) fn index_template_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn index_template_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.index_template_span)
     }
-    pub(crate) fn listing_template_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn listing_template_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.listing_template_span)
     }
-    pub(crate) fn index_title_key_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn index_title_key_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.index_title_key_span)
     }
-    pub(crate) fn index_description_key_origin(
-        &self,
-    ) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.index_description_key_span
-            .and_then(|span| self.origin(span))
-    }
-    pub(crate) fn per_page_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn per_page_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.per_page_span)
     }
 }
@@ -370,34 +368,29 @@ impl SeriesConfig {
 #[derive(Debug, Clone)]
 pub(crate) struct SeriesDefinition {
     title_key: String,
-    description_key: Option<String>,
-    source: Option<Arc<NamedSource<String>>>,
+    description_key: Option<(String, SourceSpan)>,
+    source: Arc<NamedSource<String>>,
     name_span: SourceSpan,
     title_key_span: SourceSpan,
-    description_key_span: Option<SourceSpan>,
 }
 
 impl SeriesDefinition {
     pub(crate) fn title_key(&self) -> &str {
         &self.title_key
     }
-    pub(crate) fn description_key(&self) -> Option<&str> {
-        self.description_key.as_deref()
+    pub(crate) fn description_key(&self) -> Option<(&str, ConfigOrigin)> {
+        self.description_key
+            .as_ref()
+            .map(|(key, span)| (key.as_str(), self.origin(*span)))
     }
-    pub(crate) fn origin(
-        &self,
-        span: SourceSpan,
-    ) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.source.as_ref().map(|source| (source.clone(), span))
+    pub(crate) fn origin(&self, span: SourceSpan) -> (Arc<NamedSource<String>>, SourceSpan) {
+        (self.source.clone(), span)
     }
-    pub(crate) fn name_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn name_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.name_span)
     }
-    pub(crate) fn title_key_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn title_key_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.title_key_span)
-    }
-    pub(crate) fn description_key_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.description_key_span.and_then(|span| self.origin(span))
     }
 }
 
@@ -466,7 +459,7 @@ pub(crate) struct SearchDefinition {
     collections: Vec<CollectionName>,
     path: OutputPath,
     versioned: bool,
-    source: Option<Arc<NamedSource<String>>>,
+    source: Arc<NamedSource<String>>,
     path_span: SourceSpan,
 }
 
@@ -483,14 +476,11 @@ impl SearchDefinition {
         self.versioned
     }
 
-    pub(crate) fn origin(
-        &self,
-        span: SourceSpan,
-    ) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.source.as_ref().map(|source| (source.clone(), span))
+    pub(crate) fn origin(&self, span: SourceSpan) -> (Arc<NamedSource<String>>, SourceSpan) {
+        (self.source.clone(), span)
     }
 
-    pub(crate) fn path_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn path_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.path_span)
     }
 }
@@ -513,16 +503,14 @@ pub(crate) struct FeedDefinition {
     collection: CollectionName,
     path: OutputPath,
     title_key: String,
-    subtitle_key: Option<String>,
+    subtitle_key: Option<(String, SourceSpan)>,
     limit: usize,
     empty_updated: Option<jiff::Timestamp>,
-    empty_authors: Option<Vec<AuthorName>>,
-    source: Option<Arc<NamedSource<String>>>,
+    empty_authors: Option<(Vec<AuthorName>, SourceSpan)>,
+    source: Arc<NamedSource<String>>,
     declaration_span: SourceSpan,
     path_span: SourceSpan,
     title_key_span: SourceSpan,
-    subtitle_key_span: Option<SourceSpan>,
-    empty_authors_span: Option<SourceSpan>,
 }
 
 impl FeedDefinition {
@@ -535,8 +523,10 @@ impl FeedDefinition {
     pub(crate) fn title_key(&self) -> &str {
         &self.title_key
     }
-    pub(crate) fn subtitle_key(&self) -> Option<&str> {
-        self.subtitle_key.as_deref()
+    pub(crate) fn subtitle_key(&self) -> Option<(&str, ConfigOrigin)> {
+        self.subtitle_key
+            .as_ref()
+            .map(|(key, span)| (key.as_str(), self.origin(*span)))
     }
     pub(crate) fn limit(&self) -> usize {
         self.limit
@@ -544,29 +534,22 @@ impl FeedDefinition {
     pub(crate) fn empty_updated(&self) -> Option<jiff::Timestamp> {
         self.empty_updated
     }
-    pub(crate) fn empty_authors(&self) -> Option<&[AuthorName]> {
-        self.empty_authors.as_deref()
+    pub(crate) fn empty_authors(&self) -> Option<(&[AuthorName], ConfigOrigin)> {
+        self.empty_authors
+            .as_ref()
+            .map(|(authors, span)| (authors.as_slice(), self.origin(*span)))
     }
-    pub(crate) fn origin(
-        &self,
-        span: SourceSpan,
-    ) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.source.as_ref().map(|source| (source.clone(), span))
+    pub(crate) fn origin(&self, span: SourceSpan) -> (Arc<NamedSource<String>>, SourceSpan) {
+        (self.source.clone(), span)
     }
-    pub(crate) fn declaration_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn declaration_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.declaration_span)
     }
-    pub(crate) fn path_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn path_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.path_span)
     }
-    pub(crate) fn title_key_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn title_key_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.title_key_span)
-    }
-    pub(crate) fn subtitle_key_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.subtitle_key_span.and_then(|span| self.origin(span))
-    }
-    pub(crate) fn empty_authors_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.empty_authors_span.and_then(|span| self.origin(span))
     }
 }
 
@@ -595,7 +578,7 @@ pub(crate) struct TaxonomyDefinition {
     per_page: usize,
     sitemap_include: bool,
     counterparts: BTreeMap<String, TermCounterpartGroup>,
-    source: Option<Arc<NamedSource<String>>>,
+    source: Arc<NamedSource<String>>,
     collection_span: SourceSpan,
     path_span: SourceSpan,
     index_template_span: SourceSpan,
@@ -625,25 +608,22 @@ impl TaxonomyDefinition {
     pub(crate) fn counterparts(&self) -> &BTreeMap<String, TermCounterpartGroup> {
         &self.counterparts
     }
-    pub(crate) fn origin(
-        &self,
-        span: SourceSpan,
-    ) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.source.as_ref().map(|source| (source.clone(), span))
+    pub(crate) fn origin(&self, span: SourceSpan) -> (Arc<NamedSource<String>>, SourceSpan) {
+        (self.source.clone(), span)
     }
-    pub(crate) fn collection_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn collection_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.collection_span)
     }
-    pub(crate) fn path_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn path_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.path_span)
     }
-    pub(crate) fn index_template_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn index_template_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.index_template_span)
     }
-    pub(crate) fn term_template_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn term_template_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.term_template_span)
     }
-    pub(crate) fn per_page_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
+    pub(crate) fn per_page_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
         self.origin(self.per_page_span)
     }
 }
@@ -694,7 +674,7 @@ pub(crate) enum CollectionOrder {
 pub(crate) struct CollectionDefinition {
     order: CollectionOrder,
     order_span: SourceSpan,
-    source: Option<Arc<NamedSource<String>>>,
+    source: Arc<NamedSource<String>>,
 }
 
 impl CollectionDefinition {
@@ -702,10 +682,8 @@ impl CollectionDefinition {
         self.order
     }
 
-    pub(crate) fn order_origin(&self) -> Option<(Arc<NamedSource<String>>, SourceSpan)> {
-        self.source
-            .as_ref()
-            .map(|source| (source.clone(), self.order_span))
+    pub(crate) fn order_origin(&self) -> (Arc<NamedSource<String>>, SourceSpan) {
+        (self.source.clone(), self.order_span)
     }
 }
 
@@ -1204,6 +1182,7 @@ impl SiteConfig {
         path: &Path,
         source: &str,
         diagnostics: &crate::source_diagnostic::DiagnosticPaths,
+        config_source: Arc<NamedSource<String>>,
     ) {
         if let Some(margin_footnotes) = &mut self.markdown.margin_footnotes {
             Arc::make_mut(margin_footnotes)
@@ -1219,33 +1198,13 @@ impl SiteConfig {
             Arc::make_mut(highlighting).stylesheet_source =
                 Some(diagnostics.named_source(path, source, "TOML"));
         }
-        let licensing_source = Arc::new(diagnostics.named_source(path, source, "TOML"));
-        self.licensing.attach_source(licensing_source.clone());
-        self.renderers.attach_source(licensing_source);
-        let collection_source = Arc::new(diagnostics.named_source(path, source, "TOML"));
+        self.licensing.attach_source(config_source.clone());
+        self.renderers.attach_source(config_source.clone());
         if let Some(publications) = &mut self.publications {
-            publications.source = Some(collection_source.clone());
-        }
-        for definition in self.collections.definitions.values_mut() {
-            definition.source = Some(collection_source.clone());
-        }
-        for definition in self.taxonomies.definitions.values_mut() {
-            definition.source = Some(collection_source.clone());
-        }
-        for definition in self.feeds.definitions.values_mut() {
-            definition.source = Some(collection_source.clone());
-        }
-        for definition in self.search.definitions.values_mut() {
-            definition.source = Some(collection_source.clone());
-        }
-        if let Some(series) = &mut self.series {
-            series.source = Some(collection_source.clone());
-            for definition in series.definitions.values_mut() {
-                definition.source = Some(collection_source.clone());
-            }
+            publications.source = Some(config_source.clone());
         }
         if let Some(sitemap) = &mut self.sitemap {
-            sitemap.source = Some(collection_source);
+            sitemap.source = Some(config_source);
         }
         if let Some(kit) = &mut self.kit {
             kit.attach_source(diagnostics.named_source(path, source, "TOML"));
@@ -1289,6 +1248,77 @@ pub(crate) struct ConfigDiagnostic {
 mod tests {
     use super::*;
 
+    fn config_from_raw(raw: RawSiteConfig) -> Result<SiteConfig, ConfigValueError> {
+        SiteConfig::try_from((raw, Arc::new(NamedSource::new("test.toml", String::new()))))
+    }
+
+    #[test]
+    fn generated_resource_definitions_share_their_authored_source() {
+        let text = r#"
+[site]
+origin = "https://example.org"
+[i18n]
+default_locale = "en"
+[i18n.locales.en]
+direction = "ltr"
+[collections.posts]
+order = "id-asc"
+[feeds.blog]
+collection = "posts"
+path = "atom.xml"
+title_key = "feed-title"
+subtitle_key = "feed-subtitle"
+empty_authors = ["Site Author"]
+[search.site]
+collections = ["posts"]
+path = "search.json"
+[series]
+path = "series"
+index_template = "index.tera"
+listing_template = "series.tera"
+index_title_key = "series-title"
+index_description_key = "series-description"
+per_page = 1
+[series.definitions.guide]
+title_key = "guide-title"
+description_key = "guide-description"
+[taxonomies.tags]
+collection = "posts"
+path = "tags"
+index_template = "index.tera"
+term_template = "term.tera"
+per_page = 1
+"#;
+        let raw: RawSiteConfig = toml::from_str(text).expect("configuration parses");
+        let source = Arc::new(NamedSource::new("heine.toml", text.to_owned()));
+        let config = SiteConfig::try_from((raw, source.clone())).expect("configuration is valid");
+        let collection = config.collections().definitions().values().next().unwrap();
+        let feed = config.feeds().definitions().values().next().unwrap();
+        let search = config.search().definitions().values().next().unwrap();
+        let series = config.series().unwrap();
+        let definition = series.definitions().values().next().unwrap();
+        let taxonomy = config.taxonomies().definitions().values().next().unwrap();
+
+        for (origin, expected) in [
+            (collection.order_origin(), "id-asc"),
+            (feed.path_origin(), "atom.xml"),
+            (feed.subtitle_key().unwrap().1, "feed-subtitle"),
+            (feed.empty_authors().unwrap().1, "Site Author"),
+            (search.path_origin(), "search.json"),
+            (series.path_origin(), "series"),
+            (
+                series.index_description_key().unwrap().1,
+                "series-description",
+            ),
+            (definition.description_key().unwrap().1, "guide-description"),
+            (taxonomy.path_origin(), "tags"),
+        ] {
+            let (origin_source, span) = origin;
+            assert!(Arc::ptr_eq(&source, &origin_source));
+            assert!(text[span.offset()..span.offset() + span.len()].contains(expected));
+        }
+    }
+
     #[test]
     fn math_mode_names_round_trip_through_parser_and_serialization() {
         for mode in MathMode::ALL {
@@ -1309,7 +1339,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            SiteConfig::try_from(raw).unwrap().assets().integrity(),
+            config_from_raw(raw).unwrap().assets().integrity(),
             Some(IntegrityAlgorithm::Sha384)
         );
     }
@@ -1321,7 +1351,7 @@ mod tests {
         )
         .unwrap();
 
-        let error = SiteConfig::try_from(raw).expect_err("relative base path is invalid");
+        let error = config_from_raw(raw).expect_err("relative base path is invalid");
 
         assert!(error.to_string().contains("must start"));
     }
@@ -1331,7 +1361,7 @@ mod tests {
         let noncanonical: RawSiteConfig =
             toml::from_str("[i18n]\ndefault_locale = 'en'\n[i18n.locales.en]\ndirection = 'ltr'\n[i18n.locales.de-at]\ndirection = 'ltr'\n").unwrap();
         assert!(
-            SiteConfig::try_from(noncanonical)
+            config_from_raw(noncanonical)
                 .expect_err("noncanonical locale is invalid")
                 .to_string()
                 .contains("canonical BCP-47")
@@ -1360,7 +1390,7 @@ arguments = ["--format", "htmlAndMathml"]
         )
         .expect("renderer configuration parses as TOML");
 
-        SiteConfig::try_from(raw).expect("renderer configuration is valid");
+        config_from_raw(raw).expect("renderer configuration is valid");
     }
 
     #[test]
@@ -1388,7 +1418,7 @@ arguments = ["compile", "{input_file}"]
         .expect("renderer configuration parses as TOML");
 
         assert!(
-            SiteConfig::try_from(raw)
+            config_from_raw(raw)
                 .expect_err("workspace output placeholder is required")
                 .to_string()
                 .contains("{output_file} exactly once")
@@ -1419,7 +1449,7 @@ arguments = ["--svg"]
         .expect("renderer configuration parses as TOML");
 
         assert!(
-            SiteConfig::try_from(raw)
+            config_from_raw(raw)
                 .expect_err("two SVG materializations need a default")
                 .to_string()
                 .contains("must declare default_output")

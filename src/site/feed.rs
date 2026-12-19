@@ -133,26 +133,20 @@ impl Catalog {
                 check_config_xml_text(name, "title_key", &title, definition.title_key_origin())?;
                 let subtitle = definition
                     .subtitle_key()
-                    .map(|key| {
-                        message(
+                    .map(|(key, origin)| {
+                        let subtitle = message(
                             inputs.localization,
                             locale,
                             name,
                             definition,
                             "subtitle_key",
                             key,
-                            definition.subtitle_key_origin(),
-                        )
+                            origin.clone(),
+                        )?;
+                        check_config_xml_text(name, "subtitle_key", &subtitle, origin)?;
+                        Ok::<_, Error>(subtitle)
                     })
                     .transpose()?;
-                if let Some(subtitle) = &subtitle {
-                    check_config_xml_text(
-                        name,
-                        "subtitle_key",
-                        subtitle,
-                        definition.subtitle_key_origin(),
-                    )?;
-                }
                 let collection = &inputs.collections[locale][definition.collection()];
                 // The selection briefly holds one extra entry before removing
                 // the lowest-ranked one.
@@ -186,7 +180,7 @@ impl Catalog {
                     let updated = definition
                         .empty_updated()
                         .ok_or_else(|| empty_error(name, locale, definition, "empty_updated"))?;
-                    let authors = definition
+                    let (authors, origin) = definition
                         .empty_authors()
                         .ok_or_else(|| empty_error(name, locale, definition, "empty_authors"))?;
                     for author in authors {
@@ -194,7 +188,7 @@ impl Catalog {
                             name,
                             "empty_authors",
                             author.as_str(),
-                            definition.empty_authors_origin(),
+                            origin.clone(),
                         )?;
                     }
                     (updated, Some(authors))
@@ -431,13 +425,12 @@ fn message(
     _definition: &FeedDefinition,
     field: &str,
     key: &str,
-    origin: Option<(Arc<NamedSource<String>>, SourceSpan)>,
+    origin: (Arc<NamedSource<String>>, SourceSpan),
 ) -> Result<String, Error> {
     localization
         .format(locale, key, None, &Arguments::new())
         .map_err(|help| {
-            let (source, span) =
-                origin.expect("feed configuration sources are attached before resolution");
+            let (source, span) = origin;
             Error::Localization {
                 feed: feed.to_string(),
                 field: field.into(),
@@ -454,9 +447,7 @@ fn empty_error(
     definition: &FeedDefinition,
     field: &'static str,
 ) -> Error {
-    let (source, span) = definition
-        .declaration_origin()
-        .expect("feed configuration sources are attached before resolution");
+    let (source, span) = definition.declaration_origin();
     Error::MissingEmptyMetadata {
         feed: feed.to_string(),
         locale: locale.clone(),
@@ -473,13 +464,12 @@ fn check_config_xml_text(
     feed: &FeedName,
     field: &str,
     value: &str,
-    origin: Option<(Arc<NamedSource<String>>, SourceSpan)>,
+    origin: (Arc<NamedSource<String>>, SourceSpan),
 ) -> Result<(), Error> {
     let Some(character) = forbidden_xml_character(value) else {
         return Ok(());
     };
-    let (source_code, span) =
-        origin.expect("feed configuration sources are attached before resolution");
+    let (source_code, span) = origin;
     let character = code_point(character);
     Err(Error::InvalidXmlText {
         feed: feed.to_string(),
@@ -530,9 +520,7 @@ fn code_point(character: char) -> String {
 }
 
 fn output_claim(name: &FeedName, definition: &FeedDefinition, path: OutputPath) -> OutputClaim {
-    let (source, span) = definition
-        .path_origin()
-        .expect("feed configuration sources are attached before resolution");
+    let (source, span) = definition.path_origin();
     OutputClaim::authored(path, format!("Atom feed {name}"), source, span)
 }
 
