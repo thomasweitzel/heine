@@ -1,6 +1,48 @@
 use std::{fs, process::Command};
 
 #[test]
+fn rejects_options_that_do_not_apply_to_the_command() {
+    let binary = env!("CARGO_BIN_EXE_heine");
+    for (args, expected) in [
+        (vec!["--quick", "serve"], "--quick applies to builds"),
+        (vec!["serve", "--quick"], "--quick applies to builds"),
+        (vec!["--drafts"], "apply to `heine serve`"),
+        (
+            vec!["--port", "1234", "new", "site"],
+            "do not apply to `heine new`",
+        ),
+        (
+            vec!["new", "site", "--host", "127.0.0.1"],
+            "do not apply to `heine new`",
+        ),
+    ] {
+        let output = Command::new(binary).args(args).output().unwrap();
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success());
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
+fn serve_uses_a_root_specified_before_the_subcommand() {
+    let parent = tempfile::tempdir().expect("temporary directory");
+    let site = parent.path().join("site");
+    fs::create_dir(&site).unwrap();
+    fs::write(site.join("heine.toml"), "not valid TOML =").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_heine"))
+        .current_dir(parent.path())
+        .arg("--root")
+        .arg(&site)
+        .arg("serve")
+        .output()
+        .expect("run serve");
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success());
+    assert!(error.contains("heine.toml"), "{error}");
+    assert!(!error.contains("could not find a site root"), "{error}");
+}
+
+#[test]
 fn math_builds_are_stable_and_katex_reports_excessive_nesting() {
     let parent = tempfile::tempdir().expect("temporary parent");
     let site = parent.path().join("site");

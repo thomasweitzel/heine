@@ -70,9 +70,7 @@ impl TryFrom<&str> for BasePath {
     }
 }
 
-/// Accept URL path segments in their canonical, already-encoded form. Keeping
-/// this representation canonical makes it safe to use both as a URL prefix
-/// and as the injected reload-client URL without a second escaping boundary.
+/// Accept URL path segments in their canonical, already-encoded form.
 pub(crate) fn valid_url_segment(segment: &str) -> bool {
     let bytes = segment.as_bytes();
     let mut index = 0;
