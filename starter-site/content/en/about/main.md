@@ -1,4 +1,4 @@
-Heine is a small static-site generator written in Rust. It turns a configured
+Heine is a static-site generator written in Rust. It turns a configured
 content tree and Tera2 templates into a website, checking internal
 relationships while the site is built rather than leaving broken links for a
 browser to discover.
