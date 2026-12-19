@@ -4,10 +4,10 @@ All notable user-facing changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Until 1.0, Heine uses `0.y.0` for public contract changes expected to require
-migration in ordinary use. It uses `0.y.z` for additions, fixes, and
-documentation improvements that preserve practical compatibility.
-A patch fix may introduce a protective limit that rejects impractical inputs;
-its entry explains the limit and any required migration.
+migration in ordinary use. It uses `0.y.z` for additions and documentation
+improvements that preserve practical compatibility, and for fixes. A fix may
+require changes to a site that relied on erroneous behavior or introduce a
+protective limit; its entry explains any required migration.
 
 ## Maintaining this file
 
@@ -34,6 +34,17 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Fixed
 
+- **Template escaping.** Escape ordinary template values for HTML regardless of
+  the template name. **Migration:** Mark trusted authored HTML with Tera's
+  `safe` filter where it must be inserted as markup. The bundled starter kit
+  0.4.2 updates its footer accordingly.
+- **Development server.** Accept its options before or after `serve` and
+  rebuild during sustained source changes.
+- **Template inspection.** Continue checking executable calls after raw blocks
+  and quoted template delimiters.
+- **Renderer bundles.** Include the selected entry and distinct file contents
+  in cache keys, and allow bundle-only profiles to use `{input_file}`. Existing
+  renderer cache entries are regenerated.
 - **JSON diagnostics.** Point to the correct location in files using CRLF line
   endings, including after multiple lines.
 
