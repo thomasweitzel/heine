@@ -42,7 +42,8 @@ are corrected only to repair an error or explain a missed material migration.
   rebuild during sustained source changes.
 - **Template inspection.** Continue checking executable calls after raw blocks
   and quoted template delimiters. Check kit ownership using resolved template
-  names, including names with escaped characters.
+  names, including names with escaped characters, and treat component syntax
+  inside quoted strings as text.
 - **Renderer bundles.** Include the selected entry and distinct file contents
   in cache keys, and allow bundle-only profiles to use `{input_file}`. Existing
   renderer cache entries are regenerated.

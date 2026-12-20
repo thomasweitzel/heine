@@ -807,6 +807,8 @@ their templates must encode values for the target format. Configure the hosting
 server to serve the output with the intended media type. Markdown and
 bibliography helpers return HTML marked safe for insertion. Use Tera's `safe`
 filter only for trusted HTML, including any Fluent messages containing markup.
+HTML escaping handles text and quoted HTML attributes. Values used in URLs,
+JavaScript, or CSS require checks and encoding appropriate to those contexts.
 
 | Value               | Fields and meaning                                                                                                                                                                                                                                                                                                                                                                                                          |
 |---------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

@@ -755,6 +755,19 @@ fn exposes_only_declared_public_kit_components_to_root_templates() {
         "<aside>Public component</aside>"
     );
 
+    for template in [
+        "{{ '<paper.private />' }}",
+        "{{ \"<paper.private />\" }}",
+        "{{ `<paper.private />` }}",
+    ] {
+        fixture.write("templates/page.tera", template);
+        build_at(fixture.path(), BuildMode::Full).expect("component syntax in a string is text");
+        assert_eq!(
+            fs::read_to_string(fixture.path().join("public/index.html")).unwrap(),
+            "&lt;paper.private /&gt;"
+        );
+    }
+
     fixture.write("templates/page.tera", "{{ <paper.private /> }}");
     let error = build_at(fixture.path(), BuildMode::Full)
         .expect_err("root cannot call a private kit component");

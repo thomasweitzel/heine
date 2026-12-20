@@ -98,7 +98,7 @@ pub(super) fn component_calls(source: &str, prefix: &str) -> Vec<ComponentCall> 
                 }
                 continue;
             }
-            if matches!(character, '\'' | '"') {
+            if is_string_delimiter(character) {
                 quote = Some(character);
                 cursor += character.len_utf8();
                 continue;
@@ -253,7 +253,7 @@ fn expression_end(source: &str, close: &str, start: usize) -> Option<usize> {
             } else if character == delimiter {
                 quote = None;
             }
-        } else if matches!(character, '\'' | '"' | '`') {
+        } else if is_string_delimiter(character) {
             quote = Some(character);
         } else if source[offset..].starts_with(close) {
             return Some(offset);
@@ -284,7 +284,7 @@ fn rewrite_function_calls(expression: &str, from: &str, to: &str) -> Option<Stri
             }
             continue;
         }
-        if matches!(character, '\'' | '"' | '`') {
+        if is_string_delimiter(character) {
             quote = Some(character);
             output.push(character);
             cursor += character.len_utf8();
@@ -316,7 +316,7 @@ fn function_call_offset(expression: &str, name: &str) -> Option<usize> {
             }
             continue;
         }
-        if matches!(character, '\'' | '"' | '`') {
+        if is_string_delimiter(character) {
             quote = Some(character);
             cursor += character.len_utf8();
             continue;
@@ -346,6 +346,10 @@ fn is_identifier_character(character: char) -> bool {
     character == '_' || character.is_alphanumeric()
 }
 
+fn is_string_delimiter(character: char) -> bool {
+    matches!(character, '\'' | '"' | '`')
+}
+
 fn trim_directive(value: &str) -> (&str, usize) {
     let without_space = value.trim_start_matches(char::is_whitespace);
     let marker = without_space.strip_prefix('-').unwrap_or(without_space);
@@ -363,7 +367,7 @@ fn directive_name(value: &str) -> Option<&str> {
 
 fn quoted_template_string(value: &str) -> Option<(&str, usize)> {
     let quote = value.chars().next()?;
-    if !matches!(quote, '\'' | '"' | '`') {
+    if !is_string_delimiter(quote) {
         return None;
     }
     let value = &value[quote.len_utf8()..];
