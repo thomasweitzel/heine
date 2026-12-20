@@ -49,6 +49,8 @@ are corrected only to repair an error or explain a missed material migration.
   renderer cache entries are regenerated.
 - **JSON diagnostics.** Point to the correct location in files using CRLF line
   endings, including after multiple lines.
+- **Renderer source diagnostics.** Point to the source declaration when it is
+  incomplete or when a discovered file becomes inaccessible during loading.
 
 ## [0.16.1] - 2026-12-17
 
