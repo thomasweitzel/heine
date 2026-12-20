@@ -314,6 +314,43 @@ fn keeps_private_kit_templates_and_root_templates_in_separate_namespaces() {
     );
     assert!(diagnostic.contains("templates/page.tera:1"), "{diagnostic}");
 
+    for directive in ["include", "extends"] {
+        fixture.write(
+            "templates/page.tera",
+            &format!(r#"{{% {directive} "kit\/paper\/private.tera" %}}"#),
+        );
+        let error = build_at(fixture.path(), BuildMode::Full)
+            .expect_err("escaped template names must respect kit ownership");
+        assert!(
+            error
+                .to_string()
+                .contains("is private and cannot be referenced"),
+            "{error:?}"
+        );
+    }
+
+    write_manifest(
+        &fixture,
+        &format!(
+            "{}\n[public]\ntemplates = ['public.tera']\n",
+            manifest("1.2.3", COMPATIBLE_HEINE)
+        ),
+    );
+    fixture.write(
+        "kits/paper/templates/public.tera",
+        r#"{% include "kit\/paper\/private.tera" %}"#,
+    );
+    fixture.write(
+        "templates/page.tera",
+        r#"{% include "kit\/paper\/public.tera" %}"#,
+    );
+    build_at(fixture.path(), BuildMode::Full)
+        .expect("escaped public and kit-local references work");
+    assert_eq!(
+        fs::read_to_string(fixture.path().join("public/index.html")).unwrap(),
+        "private"
+    );
+
     fixture.write(
         "templates/page.tera",
         "{% include `kit/paper/private.tera` %}",
@@ -717,6 +754,19 @@ fn exposes_only_declared_public_kit_components_to_root_templates() {
         fs::read_to_string(fixture.path().join("public/index.html")).expect("page output"),
         "<aside>Public component</aside>"
     );
+
+    for template in [
+        "{{ '<paper.private />' }}",
+        "{{ \"<paper.private />\" }}",
+        "{{ `<paper.private />` }}",
+    ] {
+        fixture.write("templates/page.tera", template);
+        build_at(fixture.path(), BuildMode::Full).expect("component syntax in a string is text");
+        assert_eq!(
+            fs::read_to_string(fixture.path().join("public/index.html")).unwrap(),
+            "&lt;paper.private /&gt;"
+        );
+    }
 
     fixture.write("templates/page.tera", "{{ <paper.private /> }}");
     let error = build_at(fixture.path(), BuildMode::Full)

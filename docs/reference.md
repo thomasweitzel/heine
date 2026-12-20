@@ -35,7 +35,10 @@ leave a partial site.
 | `heine serve` | `--host <address>`           | `127.0.0.1`                | IP address         | Interface on which to listen                                                                                                                                                                            |
 | `heine serve` | `--port <number>`            | `1111`                     | `1024`-`65535`     | First port to try; then the next free port                                                                                                                                                              |
 
-`--quick` does not apply to `serve`.
+Options for `serve` can appear before or after the subcommand. If a valued
+option appears on both sides, the value after `serve` takes precedence.
+`--quick` applies to builds; `--drafts`, `--host`, and `--port` apply to
+`serve`.
 
 A full build stages a complete output tree before replacing the previous
 output. Replacement uses two renames, so the output path can be briefly
@@ -642,7 +645,8 @@ result extension: `.html`, `.mml`, `.svg`, or the configured resource
 extension. It lets a file-oriented renderer infer its output format without
 adding an output-name setting to the profile. Heine expands `{input_file}`,
 `{input_dir}`, `{output_file}` and `{work_dir}` only when an argument is
-exactly that placeholder. Extra output files, missing or empty primary output,
+exactly that placeholder. For a bundle, `{input_file}` names the staged entry
+file. Extra output files, missing or empty primary output,
 failed processes, and timeouts fail at the request. Heine removes the temporary
 workspace after execution when the operating system permits it. If cleanup
 fails, Heine retains that workspace slot, warns about its path, and retries
@@ -723,8 +727,8 @@ does not manage a renderer's descendant process tree.
 Heine caches successful renderer results below `.heine/cache/renderers/v1/`,
 outside published output. The key includes the profile identity and effective
 fixed configuration, placement, requested output form, and the complete
-checked input bytes. A source bundle contributes every checked relative path
-and file. A profile's `cache_identity` is therefore the site owner's deliberate
+checked input bytes. A source bundle contributes its selected entry and every
+checked relative path and file. A profile's `cache_identity` is therefore the site owner's deliberate
 promise to update when the installed renderer or its meaningful environment
 changes. `--refresh-renderers` bypasses reads for one build and atomically
 replaces matching entries. Heine removes incomplete cache companions from an
@@ -795,6 +799,16 @@ a template error.
 
 Templates use [Tera 2](https://keats.github.io/tera/#template). Heine provides only the following render-facing values;
 they are scoped to the locale currently being rendered unless noted otherwise.
+
+Heine uses the output filename to guess its media type and enables HTML
+autoescaping for `text/html`, XML, and `+xml` types, regardless of the
+template name. Other types and unknown extensions have no automatic escaping;
+their templates must encode values for the target format. Configure the hosting
+server to serve the output with the intended media type. Markdown and
+bibliography helpers return HTML marked safe for insertion. Use Tera's `safe`
+filter only for trusted HTML, including any Fluent messages containing markup.
+HTML escaping handles text and quoted HTML attributes. Values used in URLs,
+JavaScript, or CSS require checks and encoding appropriate to those contexts.
 
 | Value               | Fields and meaning                                                                                                                                                                                                                                                                                                                                                                                                          |
 |---------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

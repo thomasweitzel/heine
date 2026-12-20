@@ -650,7 +650,7 @@ impl Site {
                 task.output_span,
             )
         }));
-        output_claims.extend(self_series_claims(&series));
+        output_claims.extend(series.output_claims());
         output_claims.extend(
             assets
                 .paths()
@@ -921,23 +921,6 @@ fn licensing_location(origin: &page::RendererResourceOrigin) -> RendererResource
             request_location(origin, "this request inherits a profile licensing record")
         }
     }
-}
-
-fn self_series_claims(series: &series::Catalog) -> Vec<OutputClaim> {
-    series
-        .tasks()
-        .iter()
-        .map(|task| {
-            OutputClaim::authored(
-                task.output_path.clone(),
-                task.series_id
-                    .as_ref()
-                    .map_or_else(|| "Series index".into(), |id| format!("Series {id}")),
-                task.output_source.clone(),
-                task.output_span,
-            )
-        })
-        .collect()
 }
 
 #[cfg(test)]

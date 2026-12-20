@@ -151,7 +151,7 @@ impl Catalog {
                 })));
             }
             for reference in template_references(source.inner()) {
-                if !is_kit_reference(reference.name) {
+                if !is_kit_reference(&reference.name) {
                     if self.origins[template] == Origin::Kit {
                         return Err(reference_error(
                             template,
@@ -193,7 +193,7 @@ impl Catalog {
                 if self.origins[template] == Origin::Root
                     && !public
                         .as_ref()
-                        .is_some_and(|names| names.contains(reference.name))
+                        .is_some_and(|names| names.contains(reference.name.as_ref()))
                 {
                     let message = format!(
                         "kit template {name:?} is private and cannot be referenced by a root template",

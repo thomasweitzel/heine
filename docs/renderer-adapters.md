@@ -179,10 +179,10 @@ root = "reports/quarterly"
 entry = "main.typ"
 ```
 
-The profile can use `{input_dir}` when its fixed arguments need the staged
-bundle directory. Heine copies only the declared
-bundle files, hashes every checked file into the cache key, and rejects an
-extra renderer output file.
+The profile can use `{input_file}` for the selected entry and `{input_dir}`
+for the staged bundle directory. Heine copies the checked bundle files,
+includes the entry and every file in the cache key, and rejects an extra
+renderer output file.
 
 ## Light and dark generated images
 

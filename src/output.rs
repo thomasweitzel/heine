@@ -337,35 +337,15 @@ impl OutputPath {
     /// Returns a slash-separated, unescaped spelling for template-facing
     /// identifiers. It is not a URL; use [`Self::url_path`] for URL syntax.
     pub(crate) fn logical_spelling(&self) -> String {
-        self.0
-            .components()
-            .filter_map(|component| match component {
-                std::path::Component::Normal(component) => component.to_str(),
-                std::path::Component::CurDir
-                | std::path::Component::ParentDir
-                | std::path::Component::RootDir
-                | std::path::Component::Prefix(_) => None,
-            })
-            .collect::<Vec<_>>()
-            .join("/")
+        self.components().collect::<Vec<_>>().join("/")
     }
 
     /// A deterministic NFC-normalized, case-independent output identity used
     /// only for collision checks. Heine deliberately rejects names that differ
     /// only by Unicode normalization or lowercase spelling, rather than
     /// depending on a deployment filesystem's naming policy.
-    /// Returns the portable output identity used exclusively for collision
-    /// checks between several producers.
     pub(crate) fn collision_key(&self) -> String {
-        self.0
-            .components()
-            .filter_map(|component| match component {
-                std::path::Component::Normal(component) => component.to_str(),
-                std::path::Component::CurDir
-                | std::path::Component::ParentDir
-                | std::path::Component::RootDir
-                | std::path::Component::Prefix(_) => None,
-            })
+        self.components()
             .map(|component| {
                 component
                     .nfc()
@@ -375,6 +355,16 @@ impl OutputPath {
             })
             .collect::<Vec<_>>()
             .join("/")
+    }
+
+    fn components(&self) -> impl Iterator<Item = &str> {
+        self.0.components().filter_map(|component| match component {
+            std::path::Component::Normal(component) => component.to_str(),
+            std::path::Component::CurDir
+            | std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => None,
+        })
     }
 
     /// Converts this validated output location into a browser-facing URL

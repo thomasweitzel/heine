@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
     sync::mpsc::{self, Receiver},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use jiff::Timestamp;
@@ -21,6 +21,7 @@ use crate::{
 };
 
 const DEBOUNCE: Duration = Duration::from_millis(150);
+const MAX_DEBOUNCE: Duration = Duration::from_secs(1);
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%dT%H:%M:%S.%3fZ";
 
 /// Holds the watcher thread alive for the lifetime of the HTTP server.
@@ -147,7 +148,11 @@ fn watch_loop(
         if changed_paths.is_empty() {
             continue;
         }
-        while let Ok(event) = receiver.recv_timeout(DEBOUNCE) {
+        let started = Instant::now();
+        while let Some(wait) = debounce_wait(started.elapsed()) {
+            let Ok(event) = receiver.recv_timeout(wait) else {
+                break;
+            };
             match event {
                 Ok(event) => {
                     changed_paths.extend(changed_source_paths(&root, &event, kit_paths.as_ref()))
@@ -184,6 +189,13 @@ fn watch_loop(
             }
         }
     }
+}
+
+fn debounce_wait(elapsed: Duration) -> Option<Duration> {
+    MAX_DEBOUNCE
+        .checked_sub(elapsed)
+        .filter(|remaining| !remaining.is_zero())
+        .map(|remaining| remaining.min(DEBOUNCE))
 }
 
 fn restore_watch(watcher: &mut impl Watcher, root: &Path) -> Result<(), Error> {
@@ -387,6 +399,17 @@ impl SourceChanges {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn debounce_has_a_fixed_maximum_wait() {
+        assert_eq!(debounce_wait(Duration::ZERO), Some(DEBOUNCE));
+        assert_eq!(
+            debounce_wait(MAX_DEBOUNCE - Duration::from_millis(10)),
+            Some(Duration::from_millis(10))
+        );
+        assert_eq!(debounce_wait(MAX_DEBOUNCE), None);
+        assert_eq!(debounce_wait(MAX_DEBOUNCE + Duration::from_secs(1)), None);
+    }
     use std::{
         fs,
         sync::atomic::{AtomicU64, Ordering},
@@ -986,6 +1009,66 @@ mod tests {
         }
         drop(events);
         coordinator.join().unwrap();
+    }
+
+    #[test]
+    fn continuous_events_do_not_postpone_a_rebuild_indefinitely() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join("content/en")).unwrap();
+        fs::create_dir(root.path().join("templates")).unwrap();
+        fs::write(
+            root.path().join("heine.toml"),
+            "[i18n]\ndefault_locale='en'\n[i18n.locales.en]\ndirection='ltr'\n",
+        )
+        .unwrap();
+        fs::write(
+            root.path().join("content/en/index.page"),
+            "template='page.tera'\n",
+        )
+        .unwrap();
+        let template = root.path().join("templates/page.tera");
+        fs::write(&template, "initial").unwrap();
+        let build = BuildOptions::new(crate::BuildMode::Full);
+        let (initial, runtime) = crate::build_at_with_renderer_runtime(root.path(), build).unwrap();
+        let (published, receiver) = watch::channel(PublishedSite::from_build(initial, 0));
+        let (events, incoming) = mpsc::channel();
+        let watcher =
+            notify::NullWatcher::new(|_: notify::Result<Event>| {}, Config::default()).unwrap();
+        let site_root = root.path().to_path_buf();
+        let coordinator = thread::spawn(move || {
+            watch_loop(
+                site_root, watcher, incoming, published, build, None, runtime,
+            );
+        });
+        fs::write(&template, "updated").unwrap();
+        let (stop, stopped) = mpsc::channel::<()>();
+        let producer = thread::spawn(move || {
+            loop {
+                let event = Event::new(EventKind::Modify(notify::event::ModifyKind::Any))
+                    .add_path(template.clone());
+                if events.send(Ok(event)).is_err()
+                    || stopped.recv_timeout(Duration::from_millis(20)).is_ok()
+                {
+                    break;
+                }
+            }
+        });
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while receiver.borrow().generation == 0 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        let rebuilt_while_events_continued = receiver.borrow().generation > 0;
+        let _ = stop.send(());
+        producer.join().unwrap();
+        coordinator.join().unwrap();
+        assert!(
+            rebuilt_while_events_continued,
+            "rebuild was delayed until events stopped"
+        );
+        assert_eq!(
+            fs::read_to_string(root.path().join("public/index.html")).unwrap(),
+            "updated"
+        );
     }
 
     #[test]

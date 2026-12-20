@@ -1,6 +1,103 @@
 use super::*;
 
 #[test]
+fn escapes_template_values_and_keeps_rendered_markdown_as_html() {
+    for template in ["page.tera", "page.custom"] {
+        let fixture = Fixture::new();
+        fixture.write(
+            "content/en/index.page",
+            &format!("template = '{template}'\ntitle = 'A & <B>'\ncontent.main = 'main.md'\n"),
+        );
+        fixture.write("content/en/main.md", "**Hello**");
+        fixture.write(
+            format!("templates/{template}"),
+            "<h1>{{ page.title }}</h1>{{ markdown(content='main') }}",
+        );
+        build_at(fixture.path(), BuildMode::Full).expect("site builds");
+        let html = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+        assert!(html.contains("<h1>A &amp; &lt;B&gt;</h1>"), "{html}");
+        assert!(html.contains("<strong>Hello</strong>"), "{html}");
+    }
+}
+
+#[test]
+fn selects_escaping_from_output_format_when_a_template_is_shared() {
+    let fixture = Fixture::new();
+    fixture.write("templates/page.tera", "{{ page.title }}");
+    for (name, suffix) in [
+        ("index", "html"),
+        ("text", "txt"),
+        ("data", "json"),
+        ("feed", "xml"),
+        ("upper", "HTML"),
+        ("style", "css"),
+        ("server", "shtml"),
+        ("rss", "rss"),
+        ("atom", "atom"),
+        ("vector", "svg"),
+        ("custom", "unknown-extension"),
+    ] {
+        fixture.write(
+            format!("content/en/{name}.page"),
+            &format!("template = 'page.tera'\nsuffix = '{suffix}'\ntitle = 'A & <B>'\n"),
+        );
+    }
+    build_at(fixture.path(), BuildMode::Full).expect("site builds");
+    for (name, expected) in [
+        ("index.html", "A &amp; &lt;B&gt;"),
+        ("text.txt", "A & <B>"),
+        ("data.json", "A & <B>"),
+        ("feed.xml", "A &amp; &lt;B&gt;"),
+        ("upper.HTML", "A &amp; &lt;B&gt;"),
+        ("style.css", "A & <B>"),
+        ("server.shtml", "A &amp; &lt;B&gt;"),
+        ("rss.rss", "A &amp; &lt;B&gt;"),
+        ("atom.atom", "A &amp; &lt;B&gt;"),
+        ("vector.svg", "A &amp; &lt;B&gt;"),
+        ("custom.unknown-extension", "A & <B>"),
+    ] {
+        let output = fs::read_to_string(fixture.path().join("public").join(name)).unwrap();
+        assert_eq!(output, expected, "{name}");
+    }
+}
+
+#[test]
+fn rejects_reserved_calls_after_literal_raw_content() {
+    let fixture = Fixture::new();
+    fixture.write("content/en/index.page", "template = 'page.tera'\n");
+    fixture.write(
+        "templates/page.tera",
+        "{% raw %}{# text {% endraw %}{{ __a__(id='missing') }}",
+    );
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("reserved function");
+    assert!(format!("{error:?}").contains("reserved for kit-private"));
+}
+
+#[test]
+fn generated_resource_configuration_errors_follow_domain_order() {
+    let fixture = Fixture::new();
+    let feed =
+        "[feeds.blog]\ncollection = 'missing_feed'\npath = 'atom.xml'\ntitle_key = 'feed-title'\n";
+    let search = "[search.site]\ncollections = ['missing_search']\npath = 'search.json'\n";
+    let taxonomy = "[taxonomies.tags]\ncollection = 'missing_taxonomy'\npath = 'tags'\nindex_template = 'index.tera'\nterm_template = 'term.tera'\nper_page = 1\n";
+
+    for (sections, expected) in [
+        (format!("{feed}{search}{taxonomy}"), "missing_feed"),
+        (format!("{search}{taxonomy}"), "missing_search"),
+        (taxonomy.to_owned(), "missing_taxonomy"),
+    ] {
+        fixture.write(
+            "heine.toml",
+            &format!("[site]\norigin = 'https://example.org'\n{sections}"),
+        );
+        let error = build_at(fixture.path(), BuildMode::Full).expect_err("invalid collection");
+        let diagnostic = format!("{error:?}");
+        assert!(diagnostic.contains(expected), "{diagnostic}");
+        assert!(diagnostic.contains("not configured"), "{diagnostic}");
+    }
+}
+
+#[test]
 fn exposes_components_defined_in_any_template_without_imports() {
     let fixture = Fixture::new();
     fixture.write("content/en/index.page", "template = 'page.tera'\n");

@@ -15,7 +15,7 @@ use crate::{
     config::{BasePath, CanonicalUrls, SeriesConfig, SeriesName},
     locale::Locale,
     localization::{Arguments, Localization},
-    output::OutputPath,
+    output::{OutputClaim, OutputPath},
     template::TemplateName,
 };
 
@@ -240,14 +240,10 @@ pub(super) fn resolve(
         (config.listing_template(), config.listing_template_origin()),
     ]
     .into_iter()
-    .map(|(template, origin)| {
-        let (source, span) =
-            origin.expect("Series configuration sources are attached before resolution");
-        TemplateReference {
-            template: template.clone(),
-            source,
-            span,
-        }
+    .map(|(template, (source, span))| TemplateReference {
+        template: template.clone(),
+        source,
+        span,
     })
     .collect();
     let mut locales = BTreeMap::new();
@@ -263,15 +259,7 @@ pub(super) fn resolve(
         )?;
         let description = config
             .index_description_key()
-            .map(|key| {
-                configured_message(
-                    localization,
-                    locale,
-                    "index",
-                    key,
-                    config.index_description_key_origin(),
-                )
-            })
+            .map(|(key, origin)| configured_message(localization, locale, "index", key, origin))
             .transpose()?;
         let mut groups: BTreeMap<SeriesName, Vec<(&PageId, &Page, &SeriesMembership)>> =
             BTreeMap::new();
@@ -340,15 +328,7 @@ pub(super) fn resolve(
             )?;
             let description = definition
                 .description_key()
-                .map(|key| {
-                    definition_message(
-                        localization,
-                        locale,
-                        &name,
-                        key,
-                        definition.description_key_origin(),
-                    )
-                })
+                .map(|(key, origin)| definition_message(localization, locale, &name, key, origin))
                 .transpose()?;
             let path = output(
                 prefix,
@@ -386,9 +366,7 @@ pub(super) fn resolve(
     }
     let mut tasks = Vec::new();
     for (locale, catalog) in &locales {
-        let (source, span) = config
-            .path_origin()
-            .expect("Series configuration sources are attached before resolution");
+        let (source, span) = config.path_origin();
         tasks.push(Task {
             locale: locale.clone(),
             output_path: catalog
@@ -416,8 +394,7 @@ pub(super) fn resolve(
                     config.path_origin()
                 } else {
                     config.per_page_origin()
-                }
-                .expect("Series configuration sources are attached before resolution");
+                };
                 let start = (page_number - 1) * config.per_page();
                 let end = (start + config.per_page()).min(series.members.len());
                 tasks.push(Task {
@@ -472,12 +449,8 @@ fn check_definition_routes(config: &SeriesConfig) -> Result<(), Error> {
         .collision_key();
         if let Some((first_name, first_definition)) = routes.get(&route) {
             if first_name != &name {
-                let (source_code, span) = definition
-                    .name_origin()
-                    .expect("Series configuration sources are attached before resolution");
-                let (first_source, first_span) = first_definition
-                    .name_origin()
-                    .expect("Series configuration sources are attached before resolution");
+                let (source_code, span) = definition.name_origin();
+                let (first_source, first_span) = first_definition.name_origin();
                 return Err(Error::DefinitionRouteCollision {
                     first: first_name.to_string(),
                     second: name.to_string(),
@@ -515,13 +488,12 @@ fn configured_message(
     locale: &Locale,
     series: &str,
     key: &str,
-    origin: Option<(Arc<NamedSource<String>>, SourceSpan)>,
+    origin: (Arc<NamedSource<String>>, SourceSpan),
 ) -> Result<String, Error> {
     localization
         .format(locale, key, None, &Arguments::new())
         .map_err(|help| {
-            let (source_code, span) =
-                origin.expect("Series configuration sources are attached before resolution");
+            let (source_code, span) = origin;
             Error::Localization {
                 series: series.into(),
                 source_code,
@@ -536,7 +508,7 @@ fn definition_message(
     locale: &Locale,
     name: &SeriesName,
     key: &str,
-    origin: Option<(Arc<NamedSource<String>>, SourceSpan)>,
+    origin: (Arc<NamedSource<String>>, SourceSpan),
 ) -> Result<String, Error> {
     configured_message(localization, locale, &name.to_string(), key, origin)
 }
@@ -548,6 +520,19 @@ impl Catalog {
 
     pub(super) fn tasks(&self) -> &[Task] {
         &self.tasks
+    }
+
+    pub(super) fn output_claims(&self) -> impl Iterator<Item = OutputClaim> + '_ {
+        self.tasks.iter().map(|task| {
+            OutputClaim::authored(
+                task.output_path.clone(),
+                task.series_id
+                    .as_ref()
+                    .map_or_else(|| "Series index".into(), |id| format!("Series {id}")),
+                task.output_source.clone(),
+                task.output_span,
+            )
+        })
     }
 
     pub(super) fn template_references(&self) -> &[TemplateReference] {

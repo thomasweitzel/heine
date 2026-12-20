@@ -202,8 +202,8 @@ or page at the authored call site.
 ## Messages and formatting
 
 Fluent resources under `locales/<locale>/` provide reusable localized text.
-The `t()` template function uses the locale currently being rendered and
-returns escaped text.
+The `t()` template function uses the locale currently being rendered. Tera
+escapes the resulting text when it inserts it into HTML.
 
 ```ftl
 # locales/en/site.ftl

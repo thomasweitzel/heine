@@ -10,7 +10,7 @@ Heine's writing has repeatedly returned to debates about censorship, exile,
 nationalism, and belonging. The circumstances change; the temptation to make
 easy certainties does not.
 
-### A name for a small generator
+### A name for a static site generator
 
 The name Heine belongs with Hugo and Zola in a literary naming tradition among
 static-site generators. It is a reference, not a claim to their gifts.

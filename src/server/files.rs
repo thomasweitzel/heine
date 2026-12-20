@@ -508,6 +508,49 @@ mod tests {
 
     static TEST_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+    #[test]
+    fn text_responses_leave_authored_file_encodings_unspecified() {
+        assert_eq!(content_type(Path::new("robots.txt")), "text/plain");
+        assert_eq!(content_type(Path::new("styles.css")), "text/css");
+        assert_eq!(content_type(Path::new("image.png")), "image/png");
+    }
+
+    #[test]
+    fn serves_authored_text_bytes_without_asserting_an_encoding() {
+        let root = tempfile::tempdir().unwrap();
+        let published = PublishedSite {
+            base_path: "/".try_into().unwrap(),
+            output_root: root.path().to_owned(),
+            generation: 1,
+        };
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        runtime.block_on(async {
+            for (name, bytes, expected_type) in [
+                ("utf8.txt", "Grüße".as_bytes(), "text/plain"),
+                ("latin1.txt", b"Gr\xfc\xdfe".as_slice(), "text/plain"),
+                (
+                    "legacy.css",
+                    b"@charset \"iso-8859-1\"; /* \xfc */".as_slice(),
+                    "text/css",
+                ),
+            ] {
+                let path = root.path().join(name);
+                fs::write(&path, bytes).unwrap();
+                for head in [false, true] {
+                    let response =
+                        file_response(path.clone(), &published, &HeaderMap::new(), head).await;
+                    assert_eq!(response.headers()[header::CONTENT_TYPE], expected_type);
+                    if !head {
+                        assert_eq!(
+                            to_bytes(response.into_body(), usize::MAX).await.unwrap(),
+                            bytes
+                        );
+                    }
+                }
+            }
+        });
+    }
+
     fn assert_development_headers(headers: &HeaderMap) {
         assert_eq!(headers[header::CACHE_CONTROL], "no-store");
         assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");

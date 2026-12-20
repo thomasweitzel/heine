@@ -286,7 +286,7 @@ fn validate_ordering_data(
                         collection: name.to_string(),
                         source_code: membership.source.clone(),
                         span: membership.span,
-                        order: collection_order_origin(definition).into_iter().collect(),
+                        order: vec![collection_order_origin(definition)],
                         help: "add a TOML local date-time as `published`, or use another collection order".into(),
                     })
                     .into());
@@ -303,7 +303,7 @@ fn validate_ordering_data(
                         collection: name.to_string(),
                         source_code: membership.source.clone(),
                         span: membership.span,
-                        order: collection_order_origin(definition).into_iter().collect(),
+                        order: vec![collection_order_origin(definition)],
                         help: "add a title, or use another collection order".into(),
                     })
                     .into());
@@ -343,10 +343,9 @@ fn validate_ordering_data(
                         span,
                         related: related
                             .into_iter()
-                            .chain(
-                                collection_order_origin(definition)
-                                    .map(MissingWeightRelation::Order),
-                            )
+                            .chain(std::iter::once(MissingWeightRelation::Order(
+                                collection_order_origin(definition),
+                            )))
                             .collect(),
                         help: "set a numeric weight, or use another collection order".into(),
                     })
@@ -359,10 +358,9 @@ fn validate_ordering_data(
     Ok(())
 }
 
-fn collection_order_origin(definition: &CollectionDefinition) -> Option<CollectionOrderOrigin> {
-    definition
-        .order_origin()
-        .map(|(source_code, span)| CollectionOrderOrigin { source_code, span })
+fn collection_order_origin(definition: &CollectionDefinition) -> CollectionOrderOrigin {
+    let (source_code, span) = definition.order_origin();
+    CollectionOrderOrigin { source_code, span }
 }
 
 fn membership<'a>(page: &'a Page, name: &CollectionName) -> &'a CollectionMembership {

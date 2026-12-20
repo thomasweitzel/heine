@@ -337,9 +337,7 @@ fn localized_path(
     }
     .and_then(|path| OutputPath::try_new(prefixes[locale].join(path.as_path())));
     path.map_err(|message| {
-        let (source_code, span) = definition
-            .path_origin()
-            .expect("search configuration sources are attached before resolution");
+        let (source_code, span) = definition.path_origin();
         Error::OutputPath {
             name: name.to_string(),
             message,
@@ -371,8 +369,6 @@ fn versioned_path(path: &OutputPath, json: &str) -> Result<OutputPath, String> {
 }
 
 fn output_claim(name: &SearchName, definition: &SearchDefinition, path: OutputPath) -> OutputClaim {
-    let (source, span) = definition
-        .path_origin()
-        .expect("search configuration sources are attached before resolution");
+    let (source, span) = definition.path_origin();
     OutputClaim::authored(path, format!("search index {name}"), source, span)
 }

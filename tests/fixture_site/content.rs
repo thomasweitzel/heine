@@ -1,6 +1,20 @@
 use super::*;
 
 #[test]
+fn renderer_source_errors_precede_declared_content_errors() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "content/en/index.page",
+        "content.main = 'missing.md'\n[render.diagram]\nfile = 'missing.svg'\n",
+    );
+
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("both inputs are missing");
+    let diagnostic = format!("{error:?}");
+    assert!(diagnostic.contains("renderer source"), "{diagnostic}");
+    assert!(diagnostic.contains("missing.svg"), "{diagnostic}");
+}
+
+#[test]
 fn segmented_markdown_remains_structured_in_templates() {
     let fixture = Fixture::new();
     fixture.write(

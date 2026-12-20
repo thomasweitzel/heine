@@ -721,7 +721,7 @@ fn assert_authored_pages_and_legal_output(output: &Path) {
 
     let about = fs::read_to_string(output.join("about/index.html")).expect("About page");
     assert!(
-        about.contains("Heine is a small static-site generator written in Rust."),
+        about.contains("Heine is a static-site generator written in Rust."),
         "{about}"
     );
     assert!(

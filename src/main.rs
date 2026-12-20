@@ -11,24 +11,36 @@ struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
     /// Only render pages newer than their page definition and content files.
-    #[arg(long)]
+    #[arg(long, global = true)]
     quick: bool,
 
     /// Replace a non-empty output directory that Heine does not yet manage.
-    #[arg(long, conflicts_with = "quick")]
+    #[arg(long, global = true, conflicts_with = "quick")]
     clean_output: bool,
 
     /// Permit selected renderer profiles to start configured external programs.
-    #[arg(long)]
+    #[arg(long, global = true)]
     allow_external_renderers: bool,
 
     /// Ignore renderer-cache hits and refresh selected renderer results.
-    #[arg(long)]
+    #[arg(long, global = true)]
     refresh_renderers: bool,
 
     /// Site root; defaults to the nearest ancestor with heine.toml, content/, and templates/.
-    #[arg(long)]
+    #[arg(long, global = true)]
     root: Option<PathBuf>,
+
+    /// Include draft pages in the local preview.
+    #[arg(long, global = true)]
+    drafts: bool,
+
+    /// IP address for the development server; defaults to the local machine only.
+    #[arg(long, global = true)]
+    host: Option<std::net::IpAddr>,
+
+    /// First unprivileged server port to try; defaults to 1111.
+    #[arg(long, global = true, value_parser = port)]
+    port: Option<u16>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -39,38 +51,7 @@ enum Command {
         path: PathBuf,
     },
     /// Build, serve, and live-reload a site for local development.
-    Serve(ServeArgs),
-}
-
-#[derive(clap::Args, Debug)]
-struct ServeArgs {
-    /// Site root; defaults to the nearest ancestor with heine.toml, content/, and templates/.
-    #[arg(long)]
-    root: Option<PathBuf>,
-
-    /// Replace a non-empty output directory that Heine does not yet manage.
-    #[arg(long)]
-    clean_output: bool,
-
-    /// Include draft pages in this local preview.
-    #[arg(long)]
-    drafts: bool,
-
-    /// Permit selected renderer profiles to start configured external programs.
-    #[arg(long)]
-    allow_external_renderers: bool,
-
-    /// Ignore renderer-cache hits and refresh selected renderer results.
-    #[arg(long)]
-    refresh_renderers: bool,
-
-    /// IP address to bind; defaults to the local machine only.
-    #[arg(long, default_value = "127.0.0.1")]
-    host: std::net::IpAddr,
-
-    /// First unprivileged port to try; Heine chooses the next free port if needed.
-    #[arg(long, default_value_t = 1111, value_parser = port)]
-    port: u16,
+    Serve,
 }
 
 fn port(value: &str) -> Result<u16, String> {
@@ -89,6 +70,9 @@ fn main() -> miette::Result<()> {
             || cli.clean_output
             || cli.allow_external_renderers
             || cli.refresh_renderers
+            || cli.drafts
+            || cli.host.is_some()
+            || cli.port.is_some()
         {
             return Err(miette::miette!(
                 "build and serve options do not apply to `heine new`"
@@ -103,12 +87,18 @@ fn main() -> miette::Result<()> {
         .into_diagnostic()?;
         return Ok(());
     }
+    if matches!(cli.command, Some(Command::Serve)) && cli.quick {
+        return Err(miette::miette!(
+            "--quick applies to builds, not `heine serve`"
+        ));
+    }
+    if cli.command.is_none() && (cli.drafts || cli.host.is_some() || cli.port.is_some()) {
+        return Err(miette::miette!(
+            "--drafts, --host, and --port apply to `heine serve`"
+        ));
+    }
     let cwd = std::env::current_dir().into_diagnostic()?;
-    let root_argument = match &cli.command {
-        Some(Command::Serve(args)) => args.root.clone(),
-        Some(Command::New { .. }) | None => cli.root,
-    };
-    let root = match root_argument.or_else(|| heine::find_site_root(&cwd)) {
+    let root = match cli.root.or_else(|| heine::find_site_root(&cwd)) {
         Some(root) => root,
         None => {
             return Err(miette::miette!(
@@ -116,30 +106,28 @@ fn main() -> miette::Result<()> {
             ));
         }
     };
-    if let Some(Command::Serve(args)) = cli.command {
-        if cli.quick || cli.clean_output {
-            return Err(miette::miette!(
-                "--quick and --clean-output apply to builds, not `heine serve`"
-            ));
-        }
-        let options =
-            heine::ServeOptions::with_host(args.host, args.port).map_err(miette::Report::new)?;
-        let options = if args.clean_output {
+    if let Some(Command::Serve) = cli.command {
+        let host = cli
+            .host
+            .unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+        let options = heine::ServeOptions::with_host(host, cli.port.unwrap_or(1111))
+            .map_err(miette::Report::new)?;
+        let options = if cli.clean_output {
             options.clean_output()
         } else {
             options
         };
-        let options = if args.drafts {
+        let options = if cli.drafts {
             options.with_drafts()
         } else {
             options
         };
-        let options = if args.allow_external_renderers {
+        let options = if cli.allow_external_renderers {
             options.allow_external_renderers()
         } else {
             options
         };
-        let options = if args.refresh_renderers {
+        let options = if cli.refresh_renderers {
             options.refresh_renderers()
         } else {
             options
@@ -192,11 +180,74 @@ mod tests {
             "--refresh-renderers",
         ])
         .expect("renderer server options parse");
-        let Some(Command::Serve(args)) = cli.command else {
+        let Some(Command::Serve) = cli.command else {
             panic!("expected serve command");
         };
 
-        assert!(args.allow_external_renderers);
-        assert!(args.refresh_renderers);
+        assert!(cli.allow_external_renderers);
+        assert!(cli.refresh_renderers);
+    }
+
+    #[test]
+    fn serve_options_have_the_same_values_on_either_side_of_the_command() {
+        let before = Cli::try_parse_from([
+            "heine",
+            "--root",
+            "site",
+            "--clean-output",
+            "--allow-external-renderers",
+            "--refresh-renderers",
+            "--drafts",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "1234",
+            "serve",
+        ])
+        .unwrap();
+        let after = Cli::try_parse_from([
+            "heine",
+            "serve",
+            "--root",
+            "site",
+            "--clean-output",
+            "--allow-external-renderers",
+            "--refresh-renderers",
+            "--drafts",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "1234",
+        ])
+        .unwrap();
+        assert_eq!(before.root, after.root);
+        assert_eq!(before.clean_output, after.clean_output);
+        assert_eq!(
+            before.allow_external_renderers,
+            after.allow_external_renderers
+        );
+        assert_eq!(before.refresh_renderers, after.refresh_renderers);
+        assert_eq!(before.drafts, after.drafts);
+        assert_eq!(before.host, after.host);
+        assert_eq!(before.port, after.port);
+        assert_eq!(before.root, Some(PathBuf::from("site")));
+        assert!(
+            before.clean_output
+                && before.allow_external_renderers
+                && before.refresh_renderers
+                && before.drafts
+        );
+        assert_eq!(
+            before.host,
+            Some(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST))
+        );
+        assert_eq!(before.port, Some(1234));
+    }
+
+    #[test]
+    fn subcommand_value_takes_precedence_for_repeated_global_options() {
+        let cli =
+            Cli::try_parse_from(["heine", "--root", "one", "serve", "--root", "two"]).unwrap();
+        assert_eq!(cli.root, Some(PathBuf::from("two")));
     }
 }

@@ -8,9 +8,10 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     num::NonZeroU64,
     path::PathBuf,
+    sync::Arc,
 };
 
-use miette::SourceSpan;
+use miette::{NamedSource, SourceSpan};
 use serde::Deserialize;
 
 use crate::{
@@ -289,10 +290,12 @@ fn default_extensions() -> toml::Spanned<Vec<MarkdownExtension>> {
     toml::Spanned::new(0..0, vec![])
 }
 
-impl TryFrom<RawSiteConfig> for SiteConfig {
+impl TryFrom<(RawSiteConfig, Arc<NamedSource<String>>)> for SiteConfig {
     type Error = ConfigValueError;
 
-    fn try_from(raw: RawSiteConfig) -> Result<Self, Self::Error> {
+    fn try_from(
+        (raw, source): (RawSiteConfig, Arc<NamedSource<String>>),
+    ) -> Result<Self, Self::Error> {
         if let Some(publications) = &raw.publications {
             if publications.bibliography.get_ref().is_empty() {
                 return Err(ConfigValueError {
@@ -628,342 +631,24 @@ impl TryFrom<RawSiteConfig> for SiteConfig {
                 CollectionDefinition {
                     order: definition.order.into_inner(),
                     order_span,
-                    source: None,
+                    source: source.clone(),
                 },
             );
         }
-        let mut feeds = BTreeMap::new();
-        for (name, definition) in raw.feeds {
-            let name_span = name.span();
-            let declaration_span: SourceSpan = name_span.clone().into();
-            let name = FeedName::parse(name.into_inner()).map_err(|message| ConfigValueError {
-                span: name_span.into(),
-                message,
-            })?;
-            let collection_span: SourceSpan = definition.collection.span().into();
-            let collection_value = definition.collection.into_inner();
-            let collection =
-                CollectionName::parse(collection_value.clone()).map_err(|message| {
-                    ConfigValueError {
-                        span: collection_span,
-                        message,
-                    }
-                })?;
-            if !collections.contains_key(&collection) {
-                return Err(ConfigValueError {
-                    span: collection_span,
-                    message: format!(
-                        "feed {name} uses collection {collection_value:?}, which is not configured"
-                    ),
-                });
-            }
-            let path_span: SourceSpan = definition.path.span().into();
-            let path_value = PathBuf::from(definition.path.into_inner());
-            let path = OutputPath::try_new(path_value).map_err(|message| ConfigValueError {
-                span: path_span,
-                message: format!("feed {name} path {message}"),
-            })?;
-            if crate::output::is_reserved_output_path(path.as_path()) {
-                return Err(ConfigValueError {
-                    span: path_span,
-                    message: format!(
-                        "feed {name} path must not use Heine's reserved __heine/ namespace"
-                    ),
-                });
-            }
-            let title_key_span: SourceSpan = definition.title_key.span().into();
-            let title_key = required_message_key(
-                definition.title_key.into_inner(),
-                "title_key",
-                &name,
-                title_key_span,
-            )?;
-            let (subtitle_key, subtitle_key_span) = definition
-                .subtitle_key
-                .map(|value| {
-                    let span: SourceSpan = value.span().into();
-                    required_message_key(value.into_inner(), "subtitle_key", &name, span)
-                        .map(|key| (key, span))
-                })
-                .transpose()?
-                .map_or((None, None), |(key, span)| (Some(key), Some(span)));
-            let limit_span: SourceSpan = definition.limit.span().into();
-            let limit = definition.limit.into_inner();
-            if limit == 0 {
-                return Err(ConfigValueError {
-                    span: limit_span,
-                    message: format!("feed {name} limit must be a positive integer"),
-                });
-            }
-            let empty_updated = definition
-                .empty_updated
-                .map(|value| {
-                    let span: SourceSpan = value.span().into();
-                    parse_feed_empty_updated(value.into_inner(), time_zone.as_ref(), span, &name)
-                })
-                .transpose()?;
-            let empty_authors_span = definition
-                .empty_authors
-                .as_ref()
-                .map(|authors| authors.span().into());
-            let empty_authors = definition
-                .empty_authors
-                .map(|authors| parse_feed_authors(authors, &name))
-                .transpose()?;
-            feeds.insert(
-                name,
-                FeedDefinition {
-                    collection,
-                    path,
-                    title_key,
-                    subtitle_key,
-                    limit,
-                    empty_updated,
-                    empty_authors,
-                    source: None,
-                    declaration_span,
-                    path_span,
-                    title_key_span,
-                    subtitle_key_span,
-                    empty_authors_span,
-                },
-            );
-        }
-        let mut search = BTreeMap::new();
-        for (name, definition) in raw.search {
-            let name_span = name.span();
-            let name =
-                SearchName::parse(name.into_inner()).map_err(|message| ConfigValueError {
-                    span: name_span.into(),
-                    message,
-                })?;
-            let collections_span: SourceSpan = definition.collections.span().into();
-            let collection_values = definition.collections.into_inner();
-            if collection_values.is_empty() {
-                return Err(ConfigValueError {
-                    span: collections_span,
-                    message: format!("search index {name} collections must not be empty"),
-                });
-            }
-            let mut selected_collections = Vec::with_capacity(collection_values.len());
-            let mut seen = BTreeSet::new();
-            for collection in collection_values {
-                let span: SourceSpan = collection.span().into();
-                let value = collection.into_inner();
-                let parsed = CollectionName::parse(value.clone())
-                    .map_err(|message| ConfigValueError { span, message })?;
-                if !collections.contains_key(&parsed) {
-                    return Err(ConfigValueError {
-                        span,
-                        message: format!(
-                            "search index {name} uses collection {value:?}, which is not configured"
-                        ),
-                    });
-                }
-                if !seen.insert(parsed.clone()) {
-                    return Err(ConfigValueError {
-                        span,
-                        message: format!(
-                            "search index {name} lists collection {value:?} more than once"
-                        ),
-                    });
-                }
-                selected_collections.push(parsed);
-            }
-            let path_span: SourceSpan = definition.path.span().into();
-            let path_value = PathBuf::from(definition.path.into_inner());
-            let path = OutputPath::try_new(path_value).map_err(|message| ConfigValueError {
-                span: path_span,
-                message: format!("search index {name} path {message}"),
-            })?;
-            if path
-                .as_path()
-                .extension()
-                .is_none_or(|extension| extension != "json")
-            {
-                return Err(ConfigValueError {
-                    span: path_span,
-                    message: format!(
-                        "search index {name} path must use the lowercase .json suffix"
-                    ),
-                });
-            }
-            if crate::output::is_reserved_output_path(path.as_path()) {
-                return Err(ConfigValueError {
-                    span: path_span,
-                    message: format!(
-                        "search index {name} path must not use Heine's reserved __heine/ namespace"
-                    ),
-                });
-            }
-            search.insert(
-                name,
-                SearchDefinition {
-                    collections: selected_collections,
-                    path,
-                    versioned: definition.versioned.into_inner(),
-                    source: None,
-                    path_span,
-                },
-            );
-        }
+        let feeds = parse_feeds(raw.feeds, &collections, time_zone.as_ref(), &source)?;
+        let search = parse_search(raw.search, &collections, &source)?;
         let sitemap_enabled = sitemap.is_some();
         let series = raw
             .series
-            .map(|raw| parse_series_config(raw.into_inner(), sitemap_enabled))
+            .map(|raw| parse_series_config(raw.into_inner(), sitemap_enabled, &source))
             .transpose()?;
-        let mut taxonomies = BTreeMap::new();
-        for (name, definition) in raw.taxonomies {
-            let name_span = name.span();
-            let name =
-                TaxonomyName::parse(name.into_inner()).map_err(|message| ConfigValueError {
-                    span: name_span.into(),
-                    message,
-                })?;
-            let collection_span: SourceSpan = definition.collection.span().into();
-            let collection_value = definition.collection.into_inner();
-            let collection =
-                CollectionName::parse(collection_value.clone()).map_err(|message| {
-                    ConfigValueError {
-                        span: collection_span,
-                        message,
-                    }
-                })?;
-            if !collections.contains_key(&collection) {
-                return Err(ConfigValueError {
-                    span: collection_span,
-                    message: format!(
-                        "taxonomy {name} uses collection {collection_value:?}, which is not configured"
-                    ),
-                });
-            }
-            let path_span: SourceSpan = definition.path.span().into();
-            let path_value = PathBuf::from(definition.path.into_inner());
-            let path = OutputPath::try_new(path_value).map_err(|message| ConfigValueError {
-                span: path_span,
-                message: format!("taxonomy {name} path {message}"),
-            })?;
-            if crate::output::is_reserved_output_path(path.as_path()) {
-                return Err(ConfigValueError {
-                    span: path_span,
-                    message: format!(
-                        "taxonomy {name} path must not use Heine's reserved __heine/ namespace"
-                    ),
-                });
-            }
-            let index_template_span: SourceSpan = definition.index_template.span().into();
-            let index_template = TemplateName::parse(definition.index_template.into_inner())
-                .map_err(|message| ConfigValueError {
-                    span: index_template_span,
-                    message: format!("taxonomy {name} index_template {message}"),
-                })?;
-            let term_template_span: SourceSpan = definition.term_template.span().into();
-            let term_template = TemplateName::parse(definition.term_template.into_inner())
-                .map_err(|message| ConfigValueError {
-                    span: term_template_span,
-                    message: format!("taxonomy {name} term_template {message}"),
-                })?;
-            let per_page_span: SourceSpan = definition.per_page.span().into();
-            let per_page = definition.per_page.into_inner();
-            if per_page == 0 {
-                return Err(ConfigValueError {
-                    span: per_page_span,
-                    message: format!("taxonomy {name} per_page must be a positive integer"),
-                });
-            }
-            let sitemap_include = generated_sitemap_include(
-                definition.sitemap,
-                sitemap_enabled,
-                &format!("taxonomy {name} sitemap"),
-            )?;
-            let mut counterparts = BTreeMap::new();
-            for (group, members) in definition.counterparts {
-                let group_span: SourceSpan = group.span().into();
-                let group = group.into_inner();
-                if group.trim().is_empty() {
-                    return Err(ConfigValueError {
-                        span: group_span,
-                        message: format!(
-                            "taxonomy {name} counterpart group names must not be empty"
-                        ),
-                    });
-                }
-                if members.len() < 2 {
-                    return Err(ConfigValueError {
-                        span: group_span,
-                        message: format!(
-                            "taxonomy {name} counterpart group {group:?} must declare at least two locales"
-                        ),
-                    });
-                }
-                let mut terms = BTreeMap::new();
-                for (locale, term) in members {
-                    let locale_span: SourceSpan = locale.span().into();
-                    let locale_value = locale.into_inner();
-                    let locale: Locale = locale_value.parse().map_err(|error| ConfigValueError {
-                        span: locale_span,
-                        message: format!("taxonomy {name} counterpart group {group:?} locale {locale_value:?} must be a valid BCP-47 locale: {error}"),
-                    })?;
-                    if locale.to_string() != locale_value {
-                        return Err(ConfigValueError {
-                            span: locale_span,
-                            message: format!(
-                                "taxonomy {name} counterpart group {group:?} locale {locale_value:?} must use canonical BCP-47 spelling {:?}",
-                                locale.to_string()
-                            ),
-                        });
-                    }
-                    if !locales.contains_key(&locale) {
-                        return Err(ConfigValueError {
-                            span: locale_span,
-                            message: format!(
-                                "taxonomy {name} counterpart group {group:?} locale {locale:?} is not configured"
-                            ),
-                        });
-                    }
-                    let span: SourceSpan = term.span().into();
-                    let term = term.into_inner();
-                    if term.is_empty() {
-                        return Err(ConfigValueError {
-                            span,
-                            message: format!(
-                                "taxonomy {name} counterpart group {group:?} has an empty term for locale {locale}"
-                            ),
-                        });
-                    }
-                    if terms
-                        .insert(locale.clone(), TermCounterpart { term, span })
-                        .is_some()
-                    {
-                        return Err(ConfigValueError {
-                            span: locale_span,
-                            message: format!(
-                                "taxonomy {name} counterpart group {group:?} declares locale {locale} more than once"
-                            ),
-                        });
-                    }
-                }
-                counterparts.insert(group, TermCounterpartGroup { terms });
-            }
-            taxonomies.insert(
-                name,
-                TaxonomyDefinition {
-                    collection,
-                    path,
-                    index_template,
-                    term_template,
-                    per_page,
-                    sitemap_include,
-                    counterparts,
-                    source: None,
-                    collection_span,
-                    path_span,
-                    index_template_span,
-                    term_template_span,
-                    per_page_span,
-                },
-            );
-        }
+        let taxonomies = parse_taxonomies(
+            raw.taxonomies,
+            &collections,
+            &locales,
+            sitemap_enabled,
+            &source,
+        )?;
         Ok(Self {
             site: SiteSettings {
                 base_path,
@@ -1008,6 +693,352 @@ impl TryFrom<RawSiteConfig> for SiteConfig {
             kit,
         })
     }
+}
+
+fn parse_feeds(
+    definitions: BTreeMap<toml::Spanned<String>, RawFeedDefinition>,
+    collections: &BTreeMap<CollectionName, CollectionDefinition>,
+    time_zone: Option<&EditorialTimeZone>,
+    source: &Arc<NamedSource<String>>,
+) -> Result<BTreeMap<FeedName, FeedDefinition>, ConfigValueError> {
+    let mut feeds = BTreeMap::new();
+    for (name, definition) in definitions {
+        let name_span = name.span();
+        let declaration_span: SourceSpan = name_span.clone().into();
+        let name = FeedName::parse(name.into_inner()).map_err(|message| ConfigValueError {
+            span: name_span.into(),
+            message,
+        })?;
+        let collection_span: SourceSpan = definition.collection.span().into();
+        let collection_value = definition.collection.into_inner();
+        let collection = CollectionName::parse(collection_value.clone()).map_err(|message| {
+            ConfigValueError {
+                span: collection_span,
+                message,
+            }
+        })?;
+        if !collections.contains_key(&collection) {
+            return Err(ConfigValueError {
+                span: collection_span,
+                message: format!(
+                    "feed {name} uses collection {collection_value:?}, which is not configured"
+                ),
+            });
+        }
+        let path_span: SourceSpan = definition.path.span().into();
+        let path_value = PathBuf::from(definition.path.into_inner());
+        let path = OutputPath::try_new(path_value).map_err(|message| ConfigValueError {
+            span: path_span,
+            message: format!("feed {name} path {message}"),
+        })?;
+        if crate::output::is_reserved_output_path(path.as_path()) {
+            return Err(ConfigValueError {
+                span: path_span,
+                message: format!(
+                    "feed {name} path must not use Heine's reserved __heine/ namespace"
+                ),
+            });
+        }
+        let title_key_span: SourceSpan = definition.title_key.span().into();
+        let title_key = required_message_key(
+            definition.title_key.into_inner(),
+            "title_key",
+            &name,
+            title_key_span,
+        )?;
+        let subtitle_key = definition
+            .subtitle_key
+            .map(|value| {
+                let span: SourceSpan = value.span().into();
+                required_message_key(value.into_inner(), "subtitle_key", &name, span)
+                    .map(|key| (key, span))
+            })
+            .transpose()?;
+        let limit_span: SourceSpan = definition.limit.span().into();
+        let limit = definition.limit.into_inner();
+        if limit == 0 {
+            return Err(ConfigValueError {
+                span: limit_span,
+                message: format!("feed {name} limit must be a positive integer"),
+            });
+        }
+        let empty_updated = definition
+            .empty_updated
+            .map(|value| {
+                let span: SourceSpan = value.span().into();
+                parse_feed_empty_updated(value.into_inner(), time_zone, span, &name)
+            })
+            .transpose()?;
+        let empty_authors = definition
+            .empty_authors
+            .map(|authors| {
+                let span = authors.span().into();
+                parse_feed_authors(authors, &name).map(|authors| (authors, span))
+            })
+            .transpose()?;
+        feeds.insert(
+            name,
+            FeedDefinition {
+                collection,
+                path,
+                title_key,
+                subtitle_key,
+                limit,
+                empty_updated,
+                empty_authors,
+                source: source.clone(),
+                declaration_span,
+                path_span,
+                title_key_span,
+            },
+        );
+    }
+    Ok(feeds)
+}
+
+fn parse_search(
+    definitions: BTreeMap<toml::Spanned<String>, RawSearchDefinition>,
+    collections: &BTreeMap<CollectionName, CollectionDefinition>,
+    source: &Arc<NamedSource<String>>,
+) -> Result<BTreeMap<SearchName, SearchDefinition>, ConfigValueError> {
+    let mut search = BTreeMap::new();
+    for (name, definition) in definitions {
+        let name_span = name.span();
+        let name = SearchName::parse(name.into_inner()).map_err(|message| ConfigValueError {
+            span: name_span.into(),
+            message,
+        })?;
+        let collections_span: SourceSpan = definition.collections.span().into();
+        let collection_values = definition.collections.into_inner();
+        if collection_values.is_empty() {
+            return Err(ConfigValueError {
+                span: collections_span,
+                message: format!("search index {name} collections must not be empty"),
+            });
+        }
+        let mut selected_collections = Vec::with_capacity(collection_values.len());
+        let mut seen = BTreeSet::new();
+        for collection in collection_values {
+            let span: SourceSpan = collection.span().into();
+            let value = collection.into_inner();
+            let parsed = CollectionName::parse(value.clone())
+                .map_err(|message| ConfigValueError { span, message })?;
+            if !collections.contains_key(&parsed) {
+                return Err(ConfigValueError {
+                    span,
+                    message: format!(
+                        "search index {name} uses collection {value:?}, which is not configured"
+                    ),
+                });
+            }
+            if !seen.insert(parsed.clone()) {
+                return Err(ConfigValueError {
+                    span,
+                    message: format!(
+                        "search index {name} lists collection {value:?} more than once"
+                    ),
+                });
+            }
+            selected_collections.push(parsed);
+        }
+        let path_span: SourceSpan = definition.path.span().into();
+        let path_value = PathBuf::from(definition.path.into_inner());
+        let path = OutputPath::try_new(path_value).map_err(|message| ConfigValueError {
+            span: path_span,
+            message: format!("search index {name} path {message}"),
+        })?;
+        if path
+            .as_path()
+            .extension()
+            .is_none_or(|extension| extension != "json")
+        {
+            return Err(ConfigValueError {
+                span: path_span,
+                message: format!("search index {name} path must use the lowercase .json suffix"),
+            });
+        }
+        if crate::output::is_reserved_output_path(path.as_path()) {
+            return Err(ConfigValueError {
+                span: path_span,
+                message: format!(
+                    "search index {name} path must not use Heine's reserved __heine/ namespace"
+                ),
+            });
+        }
+        search.insert(
+            name,
+            SearchDefinition {
+                collections: selected_collections,
+                path,
+                versioned: definition.versioned.into_inner(),
+                source: source.clone(),
+                path_span,
+            },
+        );
+    }
+    Ok(search)
+}
+
+fn parse_taxonomies(
+    definitions: BTreeMap<toml::Spanned<String>, RawTaxonomyDefinition>,
+    collections: &BTreeMap<CollectionName, CollectionDefinition>,
+    locales: &BTreeMap<Locale, LocaleSettings>,
+    sitemap_enabled: bool,
+    source: &Arc<NamedSource<String>>,
+) -> Result<BTreeMap<TaxonomyName, TaxonomyDefinition>, ConfigValueError> {
+    let mut taxonomies = BTreeMap::new();
+    for (name, definition) in definitions {
+        let name_span = name.span();
+        let name = TaxonomyName::parse(name.into_inner()).map_err(|message| ConfigValueError {
+            span: name_span.into(),
+            message,
+        })?;
+        let collection_span: SourceSpan = definition.collection.span().into();
+        let collection_value = definition.collection.into_inner();
+        let collection = CollectionName::parse(collection_value.clone()).map_err(|message| {
+            ConfigValueError {
+                span: collection_span,
+                message,
+            }
+        })?;
+        if !collections.contains_key(&collection) {
+            return Err(ConfigValueError {
+                span: collection_span,
+                message: format!(
+                    "taxonomy {name} uses collection {collection_value:?}, which is not configured"
+                ),
+            });
+        }
+        let path_span: SourceSpan = definition.path.span().into();
+        let path_value = PathBuf::from(definition.path.into_inner());
+        let path = OutputPath::try_new(path_value).map_err(|message| ConfigValueError {
+            span: path_span,
+            message: format!("taxonomy {name} path {message}"),
+        })?;
+        if crate::output::is_reserved_output_path(path.as_path()) {
+            return Err(ConfigValueError {
+                span: path_span,
+                message: format!(
+                    "taxonomy {name} path must not use Heine's reserved __heine/ namespace"
+                ),
+            });
+        }
+        let index_template_span: SourceSpan = definition.index_template.span().into();
+        let index_template =
+            TemplateName::parse(definition.index_template.into_inner()).map_err(|message| {
+                ConfigValueError {
+                    span: index_template_span,
+                    message: format!("taxonomy {name} index_template {message}"),
+                }
+            })?;
+        let term_template_span: SourceSpan = definition.term_template.span().into();
+        let term_template =
+            TemplateName::parse(definition.term_template.into_inner()).map_err(|message| {
+                ConfigValueError {
+                    span: term_template_span,
+                    message: format!("taxonomy {name} term_template {message}"),
+                }
+            })?;
+        let per_page_span: SourceSpan = definition.per_page.span().into();
+        let per_page = definition.per_page.into_inner();
+        if per_page == 0 {
+            return Err(ConfigValueError {
+                span: per_page_span,
+                message: format!("taxonomy {name} per_page must be a positive integer"),
+            });
+        }
+        let sitemap_include = generated_sitemap_include(
+            definition.sitemap,
+            sitemap_enabled,
+            &format!("taxonomy {name} sitemap"),
+        )?;
+        let mut counterparts = BTreeMap::new();
+        for (group, members) in definition.counterparts {
+            let group_span: SourceSpan = group.span().into();
+            let group = group.into_inner();
+            if group.trim().is_empty() {
+                return Err(ConfigValueError {
+                    span: group_span,
+                    message: format!("taxonomy {name} counterpart group names must not be empty"),
+                });
+            }
+            if members.len() < 2 {
+                return Err(ConfigValueError {
+                    span: group_span,
+                    message: format!(
+                        "taxonomy {name} counterpart group {group:?} must declare at least two locales"
+                    ),
+                });
+            }
+            let mut terms = BTreeMap::new();
+            for (locale, term) in members {
+                let locale_span: SourceSpan = locale.span().into();
+                let locale_value = locale.into_inner();
+                let locale: Locale = locale_value.parse().map_err(|error| ConfigValueError {
+                    span: locale_span,
+                    message: format!("taxonomy {name} counterpart group {group:?} locale {locale_value:?} must be a valid BCP-47 locale: {error}"),
+                })?;
+                if locale.to_string() != locale_value {
+                    return Err(ConfigValueError {
+                        span: locale_span,
+                        message: format!(
+                            "taxonomy {name} counterpart group {group:?} locale {locale_value:?} must use canonical BCP-47 spelling {:?}",
+                            locale.to_string()
+                        ),
+                    });
+                }
+                if !locales.contains_key(&locale) {
+                    return Err(ConfigValueError {
+                        span: locale_span,
+                        message: format!(
+                            "taxonomy {name} counterpart group {group:?} locale {locale:?} is not configured"
+                        ),
+                    });
+                }
+                let span: SourceSpan = term.span().into();
+                let term = term.into_inner();
+                if term.is_empty() {
+                    return Err(ConfigValueError {
+                        span,
+                        message: format!(
+                            "taxonomy {name} counterpart group {group:?} has an empty term for locale {locale}"
+                        ),
+                    });
+                }
+                if terms
+                    .insert(locale.clone(), TermCounterpart { term, span })
+                    .is_some()
+                {
+                    return Err(ConfigValueError {
+                        span: locale_span,
+                        message: format!(
+                            "taxonomy {name} counterpart group {group:?} declares locale {locale} more than once"
+                        ),
+                    });
+                }
+            }
+            counterparts.insert(group, TermCounterpartGroup { terms });
+        }
+        taxonomies.insert(
+            name,
+            TaxonomyDefinition {
+                collection,
+                path,
+                index_template,
+                term_template,
+                per_page,
+                sitemap_include,
+                counterparts,
+                source: source.clone(),
+                collection_span,
+                path_span,
+                index_template_span,
+                term_template_span,
+                per_page_span,
+            },
+        );
+    }
+    Ok(taxonomies)
 }
 
 fn parse_reading_time(
@@ -1074,6 +1105,7 @@ fn parse_reading_time(
 fn parse_series_config(
     raw: RawSeriesConfig,
     sitemap_enabled: bool,
+    source: &Arc<NamedSource<String>>,
 ) -> Result<SeriesConfig, ConfigValueError> {
     let sitemap_include =
         generated_sitemap_include(raw.sitemap, sitemap_enabled, "series sitemap")?;
@@ -1112,15 +1144,14 @@ fn parse_series_config(
         "index_title_key",
         index_title_key_span,
     )?;
-    let (index_description_key, index_description_key_span) = raw
+    let index_description_key = raw
         .index_description_key
         .map(|value| {
             let span: SourceSpan = value.span().into();
             nonempty_series_key(value.into_inner(), "index_description_key", span)
                 .map(|key| (key, span))
         })
-        .transpose()?
-        .map_or((None, None), |(key, span)| (Some(key), Some(span)));
+        .transpose()?;
     let per_page_span: SourceSpan = raw.per_page.span().into();
     let per_page = raw.per_page.into_inner();
     if per_page == 0 {
@@ -1142,24 +1173,22 @@ fn parse_series_config(
             "title_key",
             title_key_span,
         )?;
-        let (description_key, description_key_span) = definition
+        let description_key = definition
             .description_key
             .map(|value| {
                 let span: SourceSpan = value.span().into();
                 nonempty_series_key(value.into_inner(), "description_key", span)
                     .map(|key| (key, span))
             })
-            .transpose()?
-            .map_or((None, None), |(key, span)| (Some(key), Some(span)));
+            .transpose()?;
         definitions.insert(
             name,
             SeriesDefinition {
                 title_key,
                 description_key,
-                source: None,
+                source: source.clone(),
                 name_span,
                 title_key_span,
-                description_key_span,
             },
         );
     }
@@ -1172,12 +1201,11 @@ fn parse_series_config(
         per_page,
         sitemap_include,
         definitions,
-        source: None,
+        source: source.clone(),
         path_span,
         index_template_span,
         listing_template_span,
         index_title_key_span,
-        index_description_key_span,
         per_page_span,
     })
 }
