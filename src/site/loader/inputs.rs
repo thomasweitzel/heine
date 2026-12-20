@@ -56,7 +56,7 @@ pub(super) fn load(
                 invalid(
                     path,
                     text,
-                    (0, 0).into(),
+                    source.declaration_span(),
                     format!(
                         "could not access declared renderer source {}: {error}",
                         file.display()

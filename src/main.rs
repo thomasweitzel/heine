@@ -107,11 +107,12 @@ fn main() -> miette::Result<()> {
         }
     };
     if let Some(Command::Serve) = cli.command {
-        let host = cli
-            .host
-            .unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
-        let options = heine::ServeOptions::with_host(host, cli.port.unwrap_or(1111))
-            .map_err(miette::Report::new)?;
+        let defaults = heine::ServeOptions::default();
+        let options = heine::ServeOptions::with_host(
+            cli.host.unwrap_or_else(|| defaults.host()),
+            cli.port.unwrap_or_else(|| defaults.port()),
+        )
+        .map_err(miette::Report::new)?;
         let options = if cli.clean_output {
             options.clean_output()
         } else {

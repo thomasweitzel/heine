@@ -263,8 +263,11 @@ async fn file_response(
     if head {
         return head_response(path, published, &content_type, length).await;
     }
-    let range = headers
-        .get(header::RANGE)
+    // HTML is instrumented for live reload, so its served bytes differ from
+    // the file on disk. Serve the complete representation in that case.
+    let range = (!is_html(&content_type))
+        .then(|| headers.get(header::RANGE))
+        .flatten()
         .and_then(|value| value.to_str().ok());
     match parse_range(range, length) {
         RangeRequest::Unsatisfiable => range_not_satisfiable(length),
@@ -364,8 +367,10 @@ fn response(
     let mut builder = Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, content_type)
-        .header(header::CONTENT_LENGTH, length)
-        .header(header::ACCEPT_RANGES, "bytes");
+        .header(header::CONTENT_LENGTH, length);
+    if !is_html(content_type) {
+        builder = builder.header(header::ACCEPT_RANGES, "bytes");
+    }
     if let Some(content_range) = content_range {
         builder = builder.header(header::CONTENT_RANGE, content_range);
     }
@@ -721,6 +726,24 @@ mod tests {
                     .expect("html")
                     .contains("/guide/__heine/reload.js?generation=1")
             );
+
+            for range in ["bytes=2-4", "bytes=9999-", "bytes=-5"] {
+                let mut headers = HeaderMap::new();
+                headers.insert(header::RANGE, HeaderValue::from_str(range).unwrap());
+                let response = get_path(
+                    State(state.clone()),
+                    OriginalUri(Uri::from_static("/guide/")),
+                    headers,
+                )
+                .await;
+                assert_eq!(response.status(), StatusCode::OK);
+                assert!(!response.headers().contains_key(header::ACCEPT_RANGES));
+                assert!(!response.headers().contains_key(header::CONTENT_RANGE));
+                assert_eq!(
+                    to_bytes(response.into_body(), usize::MAX).await.unwrap(),
+                    body
+                );
+            }
 
             let response = head_path(
                 State(state.clone()),

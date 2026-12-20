@@ -112,7 +112,7 @@ pub(super) fn renderer_sources_for(
                 return Err(invalid(
                     diagnostic_path,
                     source,
-                    (0, 0).into(),
+                    name_span,
                     format!(
                         "renderer source {name:?} must declare either file = \"...\" or both root = \"...\" and entry = \"...\""
                     ),

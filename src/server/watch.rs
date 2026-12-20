@@ -399,6 +399,10 @@ impl SourceChanges {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{
+        fs,
+        sync::atomic::{AtomicU64, Ordering},
+    };
 
     #[test]
     fn debounce_has_a_fixed_maximum_wait() {
@@ -410,11 +414,6 @@ mod tests {
         assert_eq!(debounce_wait(MAX_DEBOUNCE), None);
         assert_eq!(debounce_wait(MAX_DEBOUNCE + Duration::from_secs(1)), None);
     }
-    use std::{
-        fs,
-        sync::atomic::{AtomicU64, Ordering},
-    };
-
     static TEST_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
     #[test]

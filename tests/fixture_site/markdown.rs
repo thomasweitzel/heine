@@ -1847,6 +1847,24 @@ fn renderer_requests_resolve_declared_files_without_publishing_them() {
 }
 
 #[test]
+fn incomplete_renderer_source_points_to_its_declaration() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "content/en/index.page",
+        "template = 'page.tera'\n\n[render.report]\nroot = 'report'\n",
+    );
+
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("incomplete source fails");
+    assert!(error.to_string().contains("must declare either file"));
+    let diagnostic = format!("{error:?}");
+    assert!(
+        diagnostic.contains("content/en/index.page:3"),
+        "{diagnostic}"
+    );
+    assert!(diagnostic.contains("[render.report]"), "{diagnostic}");
+}
+
+#[test]
 fn renderer_source_declarations_check_bundle_boundaries() {
     let fixture = Fixture::new();
     fixture.write(
