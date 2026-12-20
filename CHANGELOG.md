@@ -39,7 +39,8 @@ are corrected only to repair an error or explain a missed material migration.
   `safe` filter where it must be inserted as markup. The bundled starter kit
   0.4.2 updates its footer accordingly.
 - **Development server.** Accept its options before or after `serve` and
-  rebuild during sustained source changes.
+  rebuild during sustained source changes. HTML requests with byte ranges now
+  receive the complete page with live reload.
 - **Template inspection.** Continue checking executable calls after raw blocks
   and quoted template delimiters. Check kit ownership using resolved template
   names, including names with escaped characters, and treat component syntax
