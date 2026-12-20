@@ -32,6 +32,8 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-20
+
 ### Fixed
 
 - **Template escaping.** Escape ordinary template values in HTML and XML output
