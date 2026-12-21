@@ -25,7 +25,7 @@ use thiserror::Error;
 #[cfg(test)]
 pub(crate) use publication::fail_next_backup_cleanup;
 pub(crate) use target::OutputTarget;
-pub(crate) use writer::{CopiedFiles, OutputWriter};
+pub(crate) use writer::{CopiedFiles, IntegrityVerification, OutputWriter};
 
 /// One producer's claim on a path in the published tree.
 #[derive(Debug, Clone)]
@@ -484,6 +484,9 @@ pub(crate) enum Error {
         #[source]
         source: io::Error,
     },
+    #[error("copied asset {path} does not match the integrity value used for rendering")]
+    #[diagnostic(help("run another full build after asset updates have finished"))]
+    AssetIntegrityMismatch { path: PathBuf },
     #[error("output path {path} is a symbolic link")]
     OutputSymlink { path: PathBuf },
     #[error("output path ancestor {path} is a symbolic link")]
@@ -545,7 +548,8 @@ pub(crate) enum Error {
 pub(crate) fn is_reserved_output_path(path: &Path) -> bool {
     path.components()
         .next()
-        .is_some_and(|component| component.as_os_str() == INTERNAL_DIRECTORY)
+        .and_then(|component| component.as_os_str().to_str())
+        .is_some_and(|component| portable_component_matches(component, INTERNAL_DIRECTORY))
 }
 
 /// Whether an output path is owned by Heine rather than published site data.
@@ -553,14 +557,27 @@ pub(crate) fn is_reserved_output_path(path: &Path) -> bool {
 /// The marker is only internal at the output root; an asset may legitimately
 /// use the same dotfile name in one of its own subdirectories.
 pub(crate) fn is_internal_output_path(path: &Path) -> bool {
-    path == Path::new(MARKER) || is_reserved_output_path(path)
+    (path.components().count() == 1
+        && path
+            .to_str()
+            .is_some_and(|name| portable_component_matches(name, MARKER)))
+        || is_reserved_output_path(path)
 }
 
 /// Whether an output path enters the namespace owned by renderer resources.
 pub(crate) fn is_renderer_output_path(path: &Path) -> bool {
     path.components()
         .next()
-        .is_some_and(|component| component.as_os_str() == RENDERER_DIRECTORY)
+        .and_then(|component| component.as_os_str().to_str())
+        .is_some_and(|component| portable_component_matches(component, RENDERER_DIRECTORY))
+}
+
+/// Compares reserved names using the same portable identity as output claims.
+pub(crate) fn portable_component_matches(left: &str, right: &str) -> bool {
+    left.nfc()
+        .flat_map(char::to_lowercase)
+        .nfc()
+        .eq(right.nfc().flat_map(char::to_lowercase).nfc())
 }
 
 /// Whether Heine can write one user-authored path component portably in
@@ -758,6 +775,7 @@ mod tests {
                 Vec::<GeneratedFile>::new(),
                 BuildMode::Full,
                 false,
+                None,
             )
             .expect_err("missing source asset prevents publication");
         match error {
@@ -786,6 +804,92 @@ mod tests {
     }
 
     #[test]
+    fn changed_asset_integrity_prevents_full_publication() {
+        let root = tempfile::tempdir().expect("site directory");
+        let content = root.path().join("content");
+        let output = root.path().join("public");
+        fs::create_dir_all(&content).unwrap();
+        fs::write(content.join("asset.txt"), "before").unwrap();
+        let entries = WalkDir::new(&content)
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let assets = AssetCatalog::discover(&content, &entries, &BTreeSet::new()).unwrap();
+        let algorithm = crate::config::IntegrityAlgorithm::Sha256;
+        let values = assets.integrity_values(Some(algorithm)).unwrap();
+        fs::write(content.join("asset.txt"), "after").unwrap();
+        fs::create_dir_all(&output).unwrap();
+        target::write_marker(&output).unwrap();
+        fs::write(output.join("index.html"), "previous site").unwrap();
+        let changed = BTreeSet::new();
+        let integrity = IntegrityVerification {
+            algorithm,
+            values: &values,
+            changed: &changed,
+        };
+        let error = OutputWriter::new(OutputTarget::new(root.path(), Path::new("public")))
+            .write(
+                &[&assets],
+                Vec::<GeneratedFile>::new(),
+                BuildMode::Full,
+                false,
+                Some(&integrity),
+            )
+            .expect_err("changed asset must prevent publication");
+        assert!(matches!(error, Error::AssetIntegrityMismatch { .. }));
+        assert_eq!(
+            fs::read_to_string(output.join("index.html")).unwrap(),
+            "previous site"
+        );
+    }
+
+    #[test]
+    fn changed_asset_integrity_stops_quick_build_after_in_place_copy() {
+        let root = tempfile::tempdir().expect("site directory");
+        let content = root.path().join("content");
+        let output = root.path().join("public");
+        fs::create_dir_all(&content).unwrap();
+        fs::write(content.join("asset.txt"), "before").unwrap();
+        let entries = WalkDir::new(&content)
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let assets = AssetCatalog::discover(&content, &entries, &BTreeSet::new()).unwrap();
+        let algorithm = crate::config::IntegrityAlgorithm::Sha256;
+        let values = assets.integrity_values(Some(algorithm)).unwrap();
+        let changed = values.keys().cloned().collect();
+        fs::write(content.join("asset.txt"), "after").unwrap();
+        fs::create_dir_all(&output).unwrap();
+        target::write_marker(&output).unwrap();
+        fs::write(output.join("asset.txt"), "before").unwrap();
+        fs::write(output.join("index.html"), "previous site").unwrap();
+        let integrity = IntegrityVerification {
+            algorithm,
+            values: &values,
+            changed: &changed,
+        };
+
+        let error = OutputWriter::new(OutputTarget::new(root.path(), Path::new("public")))
+            .write(
+                &[&assets],
+                Vec::<GeneratedFile>::new(),
+                BuildMode::Quick,
+                false,
+                Some(&integrity),
+            )
+            .expect_err("changed asset must stop the quick build");
+        assert!(matches!(error, Error::AssetIntegrityMismatch { .. }));
+        assert_eq!(
+            fs::read_to_string(output.join("index.html")).unwrap(),
+            "previous site"
+        );
+        assert_eq!(
+            fs::read_to_string(output.join("asset.txt")).unwrap(),
+            "after"
+        );
+    }
+
+    #[test]
     fn published_backup_cleanup_errors_explain_the_published_state() {
         let error = Error::PublishedWithBackup {
             output: "public".into(),
@@ -805,13 +909,17 @@ mod tests {
     #[test]
     fn distinguishes_internal_output_paths_from_nested_dotfile_assets() {
         assert!(is_internal_output_path(Path::new(MARKER)));
+        assert!(is_internal_output_path(Path::new(".HEINE-OUTPUT")));
         assert!(is_internal_output_path(Path::new("__heine/reload.js")));
+        assert!(is_internal_output_path(Path::new("__HEINE/reload.js")));
         assert!(!is_internal_output_path(Path::new("images/.heine-output")));
+        assert!(!is_internal_output_path(Path::new("images/.HEINE-OUTPUT")));
     }
 
     #[test]
     fn identifies_renderer_output_paths() {
         assert!(is_renderer_output_path(Path::new("heine-renderers/a.svg")));
+        assert!(is_renderer_output_path(Path::new("HEINE-RENDERERS/a.svg")));
         assert!(!is_renderer_output_path(Path::new(
             "images/heine-renderers/a.svg"
         )));

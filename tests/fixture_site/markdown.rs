@@ -884,6 +884,36 @@ fn stream_renderer_rejects_an_invalid_typed_embedded_result() {
 }
 
 #[test]
+fn external_xml_renderers_reject_content_outside_the_root() {
+    for (result, root) in [("mathml", "math"), ("svg", "svg")] {
+        let fixture = Fixture::new();
+        let profile = stream_copy_profile("example", "[\"body\"]", result);
+        let profile = if result == "svg" {
+            profile.replace(
+                "result = \"svg\"",
+                "result = \"svg\"\nmaterializations = [\"embedded\"]",
+            )
+        } else {
+            profile
+        };
+        fixture.write("heine.toml", &profile);
+        fixture.write(
+            "content/en/index.page",
+            "template = 'page.tera'\ncontent.main = 'index.md'\n",
+        );
+        fixture.write(
+            "content/en/index.md",
+            &format!(":::render[example]\n<{root}/><![CDATA[outside]]>\n:::\n"),
+        );
+        fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
+        let options = heine::BuildOptions::new(BuildMode::Full).allow_external_renderers();
+        let error = heine::build_at_with_options(fixture.path(), options)
+            .expect_err("XML outside the document root is rejected");
+        assert!(format!("{error:?}").contains("outside"), "{error:?}");
+    }
+}
+
+#[test]
 fn stream_renderer_publishes_checked_svg_resources() {
     let fixture = Fixture::new();
     let profile = stream_copy_profile("diagram", "[\"body\"]", "svg").replacen(

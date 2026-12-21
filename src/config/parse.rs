@@ -508,10 +508,10 @@ impl TryFrom<(RawSiteConfig, Arc<NamedSource<String>>)> for SiteConfig {
                     span: output_dir_span.clone().into(),
                     message,
                 })?;
-        if project::starts_with_input_root(output_dir.0.as_path()) {
+        if project::starts_with_protected_root(output_dir.0.as_path()) {
             return Err(ConfigValueError {
                 span: output_dir_span.into(),
-                message: "build.output_dir must not be content/, citations/, math/, data/, deploy/, templates/, locales/, or LICENSES/, or a directory beneath an input directory".into(),
+                message: "build.output_dir must not be inside content/, citations/, math/, data/, deploy/, templates/, locales/, LICENSES/, kits/, .heine/, or .git/".into(),
             });
         }
         let extensions_span = raw.markdown.extensions.span();

@@ -5,8 +5,18 @@ use super::{
     publication::StagingDirectory,
     target::{OutputDirectory, OutputTarget, ensure_directory, ensure_parent, write_marker},
 };
-use crate::{output::OutputPath, site::BuildMode};
-use std::{fs, io, path::Path};
+use crate::{config::IntegrityAlgorithm, output::OutputPath, site::BuildMode};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs, io,
+    path::Path,
+};
+
+pub(crate) struct IntegrityVerification<'a> {
+    pub(crate) algorithm: IntegrityAlgorithm,
+    pub(crate) values: &'a BTreeMap<OutputPath, String>,
+    pub(crate) changed: &'a BTreeSet<OutputPath>,
+}
 
 /// A validated inventory of source files copied verbatim into the output tree.
 ///
@@ -31,24 +41,59 @@ impl OutputWriter {
         generated_files: impl IntoIterator<Item = GeneratedFile>,
         mode: BuildMode,
         clean_output: bool,
+        integrity: Option<&IntegrityVerification<'_>>,
     ) -> Result<(), Error> {
         self.target.ensure_no_symlinked_ancestor()?;
         ensure_marker_is_available(copied_files)?;
         match mode {
-            BuildMode::Full => self.write_full(copied_files, generated_files, clean_output),
-            BuildMode::Quick => self.write_quick(copied_files, generated_files),
+            BuildMode::Full => {
+                self.write_full(copied_files, generated_files, clean_output, integrity)
+            }
+            BuildMode::Quick => self.write_quick(copied_files, generated_files, integrity),
         }
+    }
+
+    pub(crate) fn changed_integrities(
+        &self,
+        algorithm: IntegrityAlgorithm,
+        values: &BTreeMap<OutputPath, String>,
+    ) -> Result<BTreeSet<OutputPath>, Error> {
+        self.target.ensure_no_symlinked_ancestor()?;
+        let output = OutputDirectory::inspect(self.target.root())?;
+        output.require_update_permission()?;
+        let mut changed = BTreeSet::new();
+        for (path, expected) in values {
+            ensure_safe_output_target(self.target.root(), path.as_path())?;
+            let target = self.target.root().join(path.as_path());
+            match crate::asset::integrity_for_file(algorithm, &target) {
+                Ok(actual) if actual == *expected => {}
+                Ok(_) => {
+                    changed.insert(path.clone());
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    changed.insert(path.clone());
+                }
+                Err(source) => {
+                    return Err(Error::Io {
+                        path: target,
+                        source,
+                    });
+                }
+            }
+        }
+        Ok(changed)
     }
     fn write_full(
         &self,
         copied_files: &[&dyn CopiedFiles],
         generated_files: impl IntoIterator<Item = GeneratedFile>,
         clean_output: bool,
+        integrity: Option<&IntegrityVerification<'_>>,
     ) -> Result<(), Error> {
         let output = OutputDirectory::inspect(self.target.root())?;
         output.require_replacement_permission(clean_output)?;
         let mut staging = StagingDirectory::create(self.target.root())?;
-        write_tree(staging.path(), copied_files, generated_files)?;
+        write_tree(staging.path(), copied_files, generated_files, integrity)?;
         write_marker(staging.path())?;
         staging.publish(output.exists())
     }
@@ -56,6 +101,7 @@ impl OutputWriter {
         &self,
         copied_files: &[&dyn CopiedFiles],
         generated_files: impl IntoIterator<Item = GeneratedFile>,
+        integrity: Option<&IntegrityVerification<'_>>,
     ) -> Result<(), Error> {
         let output = OutputDirectory::inspect(self.target.root())?;
         output.require_update_permission()?;
@@ -63,7 +109,8 @@ impl OutputWriter {
         if !output.exists() || output.is_empty() {
             write_marker(self.target.root())?;
         }
-        copy_newer_files(self.target.root(), copied_files)?;
+        let copied = copy_newer_files(self.target.root(), copied_files, integrity)?;
+        verify_integrity(self.target.root(), integrity, Some(&copied))?;
         write_generated_files(
             self.target.root(),
             generated_files,
@@ -76,8 +123,10 @@ fn write_tree(
     root: &Path,
     copied_files: &[&dyn CopiedFiles],
     generated_files: impl IntoIterator<Item = GeneratedFile>,
+    integrity: Option<&IntegrityVerification<'_>>,
 ) -> Result<(), Error> {
     copy_files(root, copied_files)?;
+    verify_integrity(root, integrity, None)?;
     write_generated_files(root, generated_files, WriteSafety::Staging)
 }
 fn ensure_marker_is_available(copied_files: &[&dyn CopiedFiles]) -> Result<(), Error> {
@@ -100,15 +149,57 @@ fn copy_files(root: &Path, copied_files: &[&dyn CopiedFiles]) -> Result<(), Erro
     }
     Ok(())
 }
-fn copy_newer_files(root: &Path, copied_files: &[&dyn CopiedFiles]) -> Result<(), Error> {
+fn copy_newer_files(
+    root: &Path,
+    copied_files: &[&dyn CopiedFiles],
+    integrity: Option<&IntegrityVerification<'_>>,
+) -> Result<BTreeSet<OutputPath>, Error> {
+    let mut copied_assets = BTreeSet::new();
     for files in copied_files {
         for path in files.paths() {
             let source = files.source_path(path);
             let target = root.join(path.as_path());
             ensure_safe_output_target(root, path.as_path())?;
-            if file_needs_copying(source, &target)? {
+            if integrity.is_some_and(|check| check.changed.contains(path))
+                || file_needs_copying(source, &target)?
+            {
                 copy_file(source, &target)?;
+                if integrity.is_some_and(|check| check.values.contains_key(path)) {
+                    copied_assets.insert(path.clone());
+                }
             }
+        }
+    }
+    Ok(copied_assets)
+}
+
+fn verify_integrity(
+    root: &Path,
+    integrity: Option<&IntegrityVerification<'_>>,
+    copied: Option<&BTreeSet<OutputPath>>,
+) -> Result<(), Error> {
+    let Some(integrity) = integrity else {
+        return Ok(());
+    };
+    if copied.is_some_and(BTreeSet::is_empty) {
+        return Ok(());
+    }
+    for (path, expected) in integrity.values {
+        if copied.is_some_and(|paths| !paths.contains(path)) {
+            continue;
+        }
+        let target = root.join(path.as_path());
+        let actual =
+            crate::asset::integrity_for_file(integrity.algorithm, &target).map_err(|source| {
+                Error::Io {
+                    path: target,
+                    source,
+                }
+            })?;
+        if actual != *expected {
+            return Err(Error::AssetIntegrityMismatch {
+                path: path.as_path().into(),
+            });
         }
     }
     Ok(())

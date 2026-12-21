@@ -32,6 +32,23 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Asset integrity.** Check published asset bytes against the integrity values
+  used in rendered pages. Quick builds also detect content changes with older
+  timestamps and re-render pages that can reference the changed assets.
+- **Protected output directories.** Prevent output from replacing installed
+  kits, Heine's cache, Git metadata, or case and Unicode variants of protected
+  project directories. **Migration:** Choose an output directory outside
+  these locations.
+- **Reserved output names.** At the output root, case and Unicode variants of
+  `.heine-output`, `__heine/`, and `heine-renderers/` are now reserved as
+  well. **Migration:** Rename authored files or output paths that use these
+  names or their variants.
+- **Renderer XML.** Reject text and CDATA outside an SVG or MathML document
+  element, and preserve quotes in SVG attributes when adding classes.
+  **Migration:** Configure the renderer to emit a single XML document.
+
 ## [0.16.2] - 2026-12-20
 
 ### Fixed

@@ -598,11 +598,12 @@ impl AssetCatalog {
         self.entries
             .iter()
             .map(|(output, entry)| {
-                let bytes = fs::read(&entry.source).map_err(|source| Error::Io {
-                    path: entry.source.clone(),
-                    source,
-                })?;
-                Ok((output.clone(), integrity_value(algorithm, &bytes)))
+                let integrity =
+                    integrity_for_file(algorithm, &entry.source).map_err(|source| Error::Io {
+                        path: entry.source.clone(),
+                        source,
+                    })?;
+                Ok((output.clone(), integrity))
             })
             .collect()
     }
@@ -684,14 +685,14 @@ impl AssetCatalog {
         locale: Locale,
         base_path: BasePath,
         canonical_urls: Option<CanonicalUrls>,
-        integrities: BTreeMap<OutputPath, String>,
+        integrities: Arc<BTreeMap<OutputPath, String>>,
     ) -> AssetLinks {
         AssetLinks {
             catalog: self.clone(),
             locale,
             base_path,
             canonical_urls,
-            integrities: Arc::new(integrities),
+            integrities,
         }
     }
 
@@ -1088,18 +1089,32 @@ impl AssetLicensing {
     }
 }
 
-fn integrity_value(algorithm: IntegrityAlgorithm, bytes: &[u8]) -> String {
+pub(crate) fn integrity_for_file(algorithm: IntegrityAlgorithm, path: &Path) -> io::Result<String> {
+    let mut file = fs::File::open(path)?;
     let digest = match algorithm {
-        IntegrityAlgorithm::Sha256 => sha2::Sha256::digest(bytes).to_vec(),
-        IntegrityAlgorithm::Sha384 => sha2::Sha384::digest(bytes).to_vec(),
-        IntegrityAlgorithm::Sha512 => sha2::Sha512::digest(bytes).to_vec(),
+        IntegrityAlgorithm::Sha256 => digest_reader::<sha2::Sha256>(&mut file)?,
+        IntegrityAlgorithm::Sha384 => digest_reader::<sha2::Sha384>(&mut file)?,
+        IntegrityAlgorithm::Sha512 => digest_reader::<sha2::Sha512>(&mut file)?,
     };
     let prefix = match algorithm {
         IntegrityAlgorithm::Sha256 => "sha256",
         IntegrityAlgorithm::Sha384 => "sha384",
         IntegrityAlgorithm::Sha512 => "sha512",
     };
-    format!("{prefix}-{}", STANDARD.encode(digest))
+    Ok(format!("{prefix}-{}", STANDARD.encode(digest)))
+}
+
+fn digest_reader<D: Digest>(reader: &mut impl io::Read) -> io::Result<Vec<u8>> {
+    let mut digest = D::new();
+    let mut buffer = [0; 8192];
+    loop {
+        match reader.read(&mut buffer) {
+            Ok(0) => return Ok(digest.finalize().to_vec()),
+            Ok(count) => digest.update(&buffer[..count]),
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 fn relative_path(root: &Path, path: &Path) -> Result<PathBuf, Error> {

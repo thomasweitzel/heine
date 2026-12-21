@@ -47,15 +47,12 @@ impl Site {
     ) -> Result<Vec<GeneratedFile>, Error> {
         let base_path = options.config().site().base_path().to_owned();
         let canonical_urls = options.config().site().canonical_urls();
-        let integrities = self
-            .assets
-            .integrity_values(options.config().assets().integrity())?;
         let resources = TemplateResources::new(
             self.assets.links(
                 self.i18n.default_locale().clone(),
                 base_path.clone(),
                 canonical_urls.clone(),
-                integrities,
+                options.integrities().clone(),
             ),
             self.renderer_attributions(),
             TemplateRelationships::new(
@@ -118,7 +115,7 @@ impl Site {
                 + generated_capacity,
         );
         for task in &self.tasks {
-            if !needs_render(task, existing_output, options.mode())? {
+            if !options.force_render() && !needs_render(task, existing_output, options.mode())? {
                 continue;
             }
             let page = self
@@ -211,12 +208,14 @@ impl Site {
             rendered.push(GeneratedFile::text(path, contents));
         }
         for task in &self.taxonomy_tasks {
-            if !needs_render_generated(
-                task.latest_input,
-                &task.output_path,
-                existing_output,
-                options.mode(),
-            )? {
+            if !options.force_render()
+                && !needs_render_generated(
+                    task.latest_input,
+                    &task.output_path,
+                    existing_output,
+                    options.mode(),
+                )?
+            {
                 continue;
             }
             let root = root_for(task.output_path.as_path());
@@ -277,12 +276,14 @@ impl Site {
             rendered.push(GeneratedFile::text(path, contents));
         }
         for task in self.series.tasks() {
-            if !needs_render_generated(
-                task.latest_input,
-                &task.output_path,
-                existing_output,
-                options.mode(),
-            )? {
+            if !options.force_render()
+                && !needs_render_generated(
+                    task.latest_input,
+                    &task.output_path,
+                    existing_output,
+                    options.mode(),
+                )?
+            {
                 continue;
             }
             let root = root_for(task.output_path.as_path());

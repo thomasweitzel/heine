@@ -14,7 +14,7 @@ const LOCALES_DIRECTORY: &str = "locales";
 const LICENSES_DIRECTORY: &str = "LICENSES";
 const CITATIONS_DIRECTORY: &str = "citations";
 const MATH_DIRECTORY: &str = "math";
-const INPUT_DIRECTORIES: [&str; 8] = [
+const PROTECTED_DIRECTORIES: [&str; 11] = [
     CONTENT_DIRECTORY,
     CITATIONS_DIRECTORY,
     MATH_DIRECTORY,
@@ -23,13 +23,21 @@ const INPUT_DIRECTORIES: [&str; 8] = [
     TEMPLATES_DIRECTORY,
     LOCALES_DIRECTORY,
     LICENSES_DIRECTORY,
+    "kits",
+    ".heine",
+    ".git",
 ];
 
-/// Whether a site-root-relative path starts inside one of Heine's source
-/// domains. Configuration uses this same layout policy to keep output out of
-/// every build input.
-pub(crate) fn starts_with_input_root(path: &Path) -> bool {
-    matches!(path.components().next(), Some(std::path::Component::Normal(name)) if name.to_str().is_some_and(|name| INPUT_DIRECTORIES.contains(&name)))
+/// Keeps managed output separate from project inputs and internal state.
+pub(crate) fn starts_with_protected_root(path: &Path) -> bool {
+    let Some(std::path::Component::Normal(name)) = path.components().next() else {
+        return false;
+    };
+    name.to_str().is_some_and(|name| {
+        PROTECTED_DIRECTORIES
+            .iter()
+            .any(|root| crate::output::portable_component_matches(name, root))
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -135,7 +143,7 @@ mod tests {
     }
 
     #[test]
-    fn recognizes_every_reserved_input_root_for_output_validation() {
+    fn recognizes_protected_roots_for_output_validation() {
         for root in [
             "content",
             "citations",
@@ -145,11 +153,16 @@ mod tests {
             "templates",
             "locales",
             "LICENSES",
+            "kits",
+            ".heine",
+            ".git",
+            "KITS",
+            "Kits",
         ] {
-            assert!(starts_with_input_root(
+            assert!(starts_with_protected_root(
                 Path::new(root).join("nested").as_path()
             ));
         }
-        assert!(!starts_with_input_root(Path::new("public/nested")));
+        assert!(!starts_with_protected_root(Path::new("public/nested")));
     }
 }
