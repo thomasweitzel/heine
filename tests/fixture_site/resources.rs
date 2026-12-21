@@ -17,6 +17,59 @@ fn asset_helper_resolves_versioned_assets_and_integrity() {
 }
 
 #[test]
+fn asset_integrity_matches_known_values_for_each_algorithm() {
+    for (algorithm, expected) in [
+        (
+            "sha256",
+            "sha256-LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=",
+        ),
+        (
+            "sha384",
+            "sha384-WeF0h3dEjGnea4ANejO7+5/xtGPkQ1TDVTvNucZm+pASWjx5+QOXvfX2oT3oKGhP",
+        ),
+        (
+            "sha512",
+            "sha512-m3HSJL1i83hdltRq0+o9czGb+8KJDKra4t/3JRlnPKcjI8PZm6XBHXx6zG4UuMXaDEZjR1wuXDre9G9zvN7AQw==",
+        ),
+    ] {
+        let fixture = Fixture::new();
+        fixture.write(
+            "heine.toml",
+            &format!("[assets]\nintegrity = '{algorithm}'\n"),
+        );
+        fixture.write("content/en/index.page", "template = 'page.tera'\n");
+        fixture.write("content/en/app.js", "hello");
+        fixture.write(
+            "templates/page.tera",
+            "{% set asset = asset(id='app.js') %}{{ asset.integrity }}",
+        );
+        build_at(fixture.path(), BuildMode::Full).expect("site builds");
+        assert_eq!(
+            fs::read_to_string(fixture.path().join("public/index.html")).unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn asset_integrity_hashes_content_larger_than_one_read_buffer() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[assets]\nintegrity = 'sha256'\n");
+    fixture.write("content/en/index.page", "template = 'page.tera'\n");
+    fixture.write("content/en/app.js", &"a".repeat(16_385));
+    fixture.write(
+        "templates/page.tera",
+        "{% set asset = asset(id='app.js') %}{{ asset.integrity }}",
+    );
+
+    build_at(fixture.path(), BuildMode::Full).expect("site builds");
+    assert_eq!(
+        fs::read_to_string(fixture.path().join("public/index.html")).unwrap(),
+        "sha256-YIuAEGDVeae2WaAXVSWaE97IhTuX09gGJ2PJf/rG3a4="
+    );
+}
+
+#[test]
 fn version_like_assets_without_a_base_name_are_copied_normally() {
     let fixture = Fixture::new();
     fixture.write("content/en/index.page", "template = 'page.tera'\n");
@@ -95,6 +148,87 @@ fn quick_builds_rerender_integrity_when_an_asset_changes() {
 
     assert!(after.starts_with("sha256-"), "{after}");
     assert_ne!(after, before);
+}
+
+#[test]
+fn quick_build_with_unchanged_integrity_assets_keeps_unmodified_pages() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[assets]\nintegrity = 'sha256'\n");
+    fixture.write("content/en/index.page", "template = 'page.tera'\n");
+    fixture.write("content/en/app.js", "unchanged");
+    fixture.write("templates/page.tera", "rendered");
+    build_at(fixture.path(), BuildMode::Full).expect("initial site builds");
+    let page = fixture.path().join("public/index.html");
+    fs::write(&page, "unchanged output").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&page)
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(SystemTime::now() + Duration::from_secs(2)))
+        .unwrap();
+    build_at(fixture.path(), BuildMode::Quick).expect("quick build succeeds");
+    assert_eq!(fs::read_to_string(page).unwrap(), "unchanged output");
+}
+
+#[test]
+fn quick_build_keeps_integrity_consistent_when_an_asset_has_an_older_timestamp() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[assets]\nintegrity = 'sha256'\n");
+    fixture.write("content/en/index.page", "template = 'page.tera'\n");
+    fixture.write("content/en/other.page", "template = 'page.tera'\n");
+    fixture.write("content/en/app.js", "before");
+    fixture.write(
+        "templates/page.tera",
+        "{% set script = asset(id='app.js') %}{{ script.integrity }}",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("initial site builds");
+    let before = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+
+    fixture.write("content/en/app.js", "after");
+    fs::File::options()
+        .write(true)
+        .open(fixture.path().join("content/en/app.js"))
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(3600)))
+        .unwrap();
+    fs::File::options()
+        .write(true)
+        .open(fixture.path().join("content/en/index.page"))
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(SystemTime::now() + Duration::from_secs(1)))
+        .unwrap();
+
+    build_at(fixture.path(), BuildMode::Quick).expect("quick build succeeds");
+    let after = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert_ne!(after, before);
+    assert_eq!(
+        fs::read_to_string(fixture.path().join("public/other.html")).unwrap(),
+        after
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.path().join("public/app.js")).unwrap(),
+        "after"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn quick_integrity_check_rejects_symbolic_linked_output_assets() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[assets]\nintegrity = 'sha256'\n");
+    fixture.write("content/en/index.page", "template = 'page.tera'\n");
+    fixture.write("content/en/app.js", "before");
+    fixture.write("templates/page.tera", "rendered");
+    build_at(fixture.path(), BuildMode::Full).expect("initial site builds");
+    let external = fixture.path().join("outside.js");
+    fs::write(&external, "protected").unwrap();
+    fs::remove_file(fixture.path().join("public/app.js")).unwrap();
+    symlink(&external, fixture.path().join("public/app.js")).unwrap();
+    let error = build_at(fixture.path(), BuildMode::Quick).expect_err("symlink is rejected");
+    assert!(format!("{error:?}").contains("symbolic link"));
+    assert_eq!(fs::read_to_string(external).unwrap(), "protected");
 }
 
 #[test]

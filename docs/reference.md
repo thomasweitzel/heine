@@ -134,6 +134,12 @@ At the output root, Heine reserves `.heine-output` for its ownership marker,
 resources. These names use the same portable case and Unicode normalization
 rules as output collision checks.
 
+When `assets.integrity` is enabled, Heine checks copied asset bytes against
+the integrity values used to render the site. A mismatch fails the build; a
+full build retains the previous output, while a quick build may have already
+changed files in place. In a quick build, changed asset bytes cause Heine to
+copy those assets and re-render pages even when source timestamps are older.
+
 Collection definitions establish relationships only; they do not write output.
 Every configured collection exists in every locale, including when it is
 empty. Page IDs are the final deterministic tie-breaker. Published orders

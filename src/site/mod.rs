@@ -49,7 +49,7 @@ use crate::{
     locale::Locale,
     localization::Localization,
     markdown::{self, Renderer as MarkdownRenderer},
-    output::{OutputClaim, OutputPlan},
+    output::{OutputClaim, OutputPath, OutputPlan},
 };
 
 pub(crate) use feed::Catalog as FeedCatalog;
@@ -94,6 +94,8 @@ impl PublicationMode {
 pub(crate) struct BuildOptions {
     mode: BuildMode,
     config: SiteConfig,
+    integrities: std::sync::Arc<BTreeMap<OutputPath, String>>,
+    force_render: bool,
 }
 
 /// Inputs consumed while resolving one site. Grouping them keeps the site
@@ -114,8 +116,18 @@ pub(crate) struct LoadInputs<'a> {
 }
 
 impl BuildOptions {
-    pub(crate) fn new(mode: BuildMode, config: SiteConfig) -> Self {
-        Self { mode, config }
+    pub(crate) fn new(
+        mode: BuildMode,
+        config: SiteConfig,
+        integrities: std::sync::Arc<BTreeMap<OutputPath, String>>,
+        force_render: bool,
+    ) -> Self {
+        Self {
+            mode,
+            config,
+            integrities,
+            force_render,
+        }
     }
 
     pub(crate) fn mode(&self) -> BuildMode {
@@ -124,6 +136,14 @@ impl BuildOptions {
 
     pub(crate) fn config(&self) -> &SiteConfig {
         &self.config
+    }
+
+    pub(crate) fn integrities(&self) -> &std::sync::Arc<BTreeMap<OutputPath, String>> {
+        &self.integrities
+    }
+
+    pub(crate) fn force_render(&self) -> bool {
+        self.force_render
     }
 }
 
@@ -524,7 +544,7 @@ impl Site {
                 i18n.default_locale().clone(),
                 BasePath::root(),
                 None,
-                BTreeMap::new(),
+                std::sync::Arc::new(BTreeMap::new()),
             );
             for (locale, locale_pages) in &mut pages {
                 let assets = validation_assets.with_locale(locale.clone());

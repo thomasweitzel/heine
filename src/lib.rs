@@ -28,11 +28,15 @@ mod source_path;
 mod structured;
 mod template;
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use crate::{
     config::{BasePath, SiteConfig},
-    output::{OutputTarget, OutputWriter},
+    output::{IntegrityVerification, OutputTarget, OutputWriter},
     project::ProjectPaths,
     site::{BuildOptions as SiteBuildOptions, PublicationMode, Site},
 };
@@ -228,7 +232,22 @@ pub(crate) fn build_at_with_publication_in_runtime(
         output_root: output.clone(),
         kit_paths: selected_kit.as_ref().map(|kit| kit.paths().clone()),
     };
-    let options = SiteBuildOptions::new(build.mode, config);
+    let integrity_algorithm = config.assets().integrity();
+    let integrities = Arc::new(
+        site.assets()
+            .integrity_values(integrity_algorithm)
+            .map_err(miette::Report::new)?,
+    );
+    let writer = OutputWriter::new(OutputTarget::new(paths.root(), &output_dir));
+    let changed = match (build.mode, integrity_algorithm) {
+        (BuildMode::Quick, Some(algorithm)) => writer
+            .changed_integrities(algorithm, &integrities)
+            .map_err(miette::Report::new)?,
+        _ => BTreeSet::new(),
+    };
+    // A changed asset can affect every rendered page's integrity value.
+    let options =
+        SiteBuildOptions::new(build.mode, config, integrities.clone(), !changed.is_empty());
     let rendered = site
         .render(
             paths.templates(),
@@ -240,11 +259,17 @@ pub(crate) fn build_at_with_publication_in_runtime(
         )
         .map_err(miette::Report::new)?;
     let copied_files: [&dyn output::CopiedFiles; 3] = [site.assets(), &deployment, &licenses];
-    if let Err(error) = OutputWriter::new(OutputTarget::new(paths.root(), &output_dir)).write(
+    let integrity = integrity_algorithm.map(|algorithm| IntegrityVerification {
+        algorithm,
+        values: &integrities,
+        changed: &changed,
+    });
+    if let Err(error) = writer.write(
         &copied_files,
         rendered,
         build.mode,
         build.clean_output,
+        integrity.as_ref(),
     ) {
         return Err(BuildFailure::output(error, publication));
     }
