@@ -32,6 +32,18 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Protected output directories.** Prevent output from replacing installed
+  kits, Heine's cache, Git metadata, or case and Unicode variants of protected
+  project directories. **Migration:** Choose an output directory outside
+  these locations.
+- **Reserved output names.** Apply portable case and Unicode comparison to
+  the output marker and reserved namespaces. **Migration:** Rename authored
+  output that collides with these reserved names.
+- **Renderer XML.** Reject text and CDATA outside an SVG or MathML document
+  element. **Migration:** Configure the renderer to emit a single XML document.
+
 ## [0.16.2] - 2026-12-20
 
 ### Fixed

@@ -197,6 +197,29 @@ fn reserves_the_output_marker_path() {
 }
 
 #[test]
+fn rejects_portable_variants_of_reserved_output_names() {
+    for path in [
+        ".HEINE-OUTPUT",
+        "__HEINE/client.js",
+        "HEINE-RENDERERS/file.svg",
+    ] {
+        let fixture = Fixture::new();
+        fixture.write("content/en/index.page", "template = 'page.tera'\n");
+        fixture.write("templates/page.tera", "rendered");
+        build_at(fixture.path(), BuildMode::Full).expect("initial site builds");
+        fixture.write(format!("content/en/{path}"), "reserved");
+        for mode in [BuildMode::Full, BuildMode::Quick] {
+            let error = build_at(fixture.path(), mode).expect_err("reserved path is rejected");
+            assert!(error.to_string().contains("reserved"), "{error:?}");
+            assert_eq!(
+                fs::read_to_string(fixture.path().join("public/.heine-output")).unwrap(),
+                "heine-output-v1\n"
+            );
+        }
+    }
+}
+
+#[test]
 fn reserves_the_development_server_namespace_for_assets() {
     let fixture = Fixture::new();
     fixture.write("content/en/index.page", "template = 'page.tera'\n");
@@ -340,6 +363,28 @@ fn rejects_a_copied_asset_with_an_unsafe_output_filename() {
         message.contains("portable filename components"),
         "{message}"
     );
+}
+
+#[test]
+fn refuses_to_replace_project_inputs_and_internal_state() {
+    for root in ["kits", ".heine", ".git", "KITS"] {
+        for suffix in ["", "/nested"] {
+            let fixture = Fixture::new();
+            let output = format!("{root}{suffix}");
+            fixture.write("heine.toml", &format!("[build]\noutput_dir = '{output}'\n"));
+            fixture.write(format!("{output}/keep.txt"), "preserve this file");
+            let error = build_at_with_options(
+                fixture.path(),
+                BuildOptions::new(BuildMode::Full).clean_output(),
+            )
+            .expect_err("project inputs and state cannot become output");
+            assert!(format!("{error:?}").contains("build.output_dir"));
+            assert_eq!(
+                fs::read_to_string(fixture.path().join(&output).join("keep.txt")).unwrap(),
+                "preserve this file"
+            );
+        }
+    }
 }
 
 #[test]

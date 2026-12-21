@@ -253,7 +253,10 @@ fn write_xml_fragment(
     let mut root_seen = false;
     loop {
         match reader.read_event_into(&mut buffer) {
-            Ok(Event::Decl(_) | Event::DocType(_)) => {}
+            Ok(Event::Decl(_) | Event::DocType(_)) if depth == 0 && !root_seen => {}
+            Ok(Event::Decl(_) | Event::DocType(_)) => {
+                return Err(format!("renderer returned malformed {kind} document"));
+            }
             Ok(Event::Start(event)) => {
                 if !root_seen {
                     if event.name().as_ref() != expected_root {
@@ -310,6 +313,18 @@ fn write_xml_fragment(
                     .map_err(|error| error.to_string())?;
             }
             Ok(Event::Eof) => break,
+            Ok(Event::Text(ref text))
+                if depth == 0 && !text.as_ref().bytes().all(|byte| byte.is_ascii_whitespace()) =>
+            {
+                return Err(format!(
+                    "renderer returned {kind} with text outside its document element"
+                ));
+            }
+            Ok(Event::CData(_) | Event::GeneralRef(_)) if depth == 0 => {
+                return Err(format!(
+                    "renderer returned malformed {kind} outside its document element"
+                ));
+            }
             Ok(event) => {
                 if root_seen
                     || !matches!(event, Event::Text(ref text) if text.as_ref().bytes().all(|byte| byte.is_ascii_whitespace()))
@@ -367,7 +382,7 @@ fn add_root_class(
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{Output, ResultCapabilities, add_embedded_svg_class};
+    use super::{Output, ResultCapabilities, add_embedded_svg_class, validate_xml_fragment};
 
     #[test]
     fn workspace_output_extensions_follow_checked_result_capabilities() {
@@ -422,5 +437,32 @@ mod tests {
             svg,
             r#"<svg class="renderer typst-inline-math" xmlns="http://www.w3.org/2000/svg"><g class="child"/></svg>"#
         );
+    }
+
+    #[test]
+    fn xml_renderer_results_keep_content_inside_one_document_element() {
+        for root in ["svg", "math"] {
+            let valid = format!(
+                "<?xml version=\"1.0\"?>\n<!--before--><{root}><![CDATA[inside]]></{root}><?after ok?>\n"
+            );
+            let output = validate_xml_fragment(valid.as_bytes(), root, root).expect("valid XML");
+            assert!(output.contains("<![CDATA[inside]]>"));
+            assert!(output.contains("<!--before-->"));
+            assert!(output.contains("<?after ok?>"));
+
+            for invalid in [
+                format!("outside<{root}/>"),
+                format!("<{root}/>outside"),
+                format!("<![CDATA[outside]]><{root}/>"),
+                format!("<{root}/><![CDATA[outside]]>"),
+                format!("<{root}/>&amp;"),
+                format!("<{root}/><{root}/>"),
+            ] {
+                assert!(
+                    validate_xml_fragment(invalid.as_bytes(), root, root).is_err(),
+                    "{invalid}"
+                );
+            }
+        }
     }
 }

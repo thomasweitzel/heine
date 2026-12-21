@@ -545,7 +545,8 @@ pub(crate) enum Error {
 pub(crate) fn is_reserved_output_path(path: &Path) -> bool {
     path.components()
         .next()
-        .is_some_and(|component| component.as_os_str() == INTERNAL_DIRECTORY)
+        .and_then(|component| component.as_os_str().to_str())
+        .is_some_and(|component| portable_component_matches(component, INTERNAL_DIRECTORY))
 }
 
 /// Whether an output path is owned by Heine rather than published site data.
@@ -553,14 +554,27 @@ pub(crate) fn is_reserved_output_path(path: &Path) -> bool {
 /// The marker is only internal at the output root; an asset may legitimately
 /// use the same dotfile name in one of its own subdirectories.
 pub(crate) fn is_internal_output_path(path: &Path) -> bool {
-    path == Path::new(MARKER) || is_reserved_output_path(path)
+    (path.components().count() == 1
+        && path
+            .to_str()
+            .is_some_and(|name| portable_component_matches(name, MARKER)))
+        || is_reserved_output_path(path)
 }
 
 /// Whether an output path enters the namespace owned by renderer resources.
 pub(crate) fn is_renderer_output_path(path: &Path) -> bool {
     path.components()
         .next()
-        .is_some_and(|component| component.as_os_str() == RENDERER_DIRECTORY)
+        .and_then(|component| component.as_os_str().to_str())
+        .is_some_and(|component| portable_component_matches(component, RENDERER_DIRECTORY))
+}
+
+/// Compares reserved names using the same portable identity as output claims.
+pub(crate) fn portable_component_matches(left: &str, right: &str) -> bool {
+    left.nfc()
+        .flat_map(char::to_lowercase)
+        .nfc()
+        .eq(right.nfc().flat_map(char::to_lowercase).nfc())
 }
 
 /// Whether Heine can write one user-authored path component portably in
@@ -805,13 +819,17 @@ mod tests {
     #[test]
     fn distinguishes_internal_output_paths_from_nested_dotfile_assets() {
         assert!(is_internal_output_path(Path::new(MARKER)));
+        assert!(is_internal_output_path(Path::new(".HEINE-OUTPUT")));
         assert!(is_internal_output_path(Path::new("__heine/reload.js")));
+        assert!(is_internal_output_path(Path::new("__HEINE/reload.js")));
         assert!(!is_internal_output_path(Path::new("images/.heine-output")));
+        assert!(!is_internal_output_path(Path::new("images/.HEINE-OUTPUT")));
     }
 
     #[test]
     fn identifies_renderer_output_paths() {
         assert!(is_renderer_output_path(Path::new("heine-renderers/a.svg")));
+        assert!(is_renderer_output_path(Path::new("HEINE-RENDERERS/a.svg")));
         assert!(!is_renderer_output_path(Path::new(
             "images/heine-renderers/a.svg"
         )));
