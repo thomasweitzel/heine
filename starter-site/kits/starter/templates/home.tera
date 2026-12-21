@@ -1,6 +1,6 @@
 {% extends "kit/starter/base.tera" %}
 {% block content %}
-{{ page.content.main }}
+{{ page.content.main | safe }}
 <div class="sections">
   {% for dir in page.subdirs %}
     {% set index = dir ~ "/index" %}
