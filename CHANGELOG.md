@@ -46,7 +46,8 @@ are corrected only to repair an error or explain a missed material migration.
   well. **Migration:** Rename authored files or output paths that use these
   names or their variants.
 - **Renderer XML.** Reject text and CDATA outside an SVG or MathML document
-  element. **Migration:** Configure the renderer to emit a single XML document.
+  element, and preserve quotes in SVG attributes when adding classes.
+  **Migration:** Configure the renderer to emit a single XML document.
 
 ## [0.16.2] - 2026-12-20
 

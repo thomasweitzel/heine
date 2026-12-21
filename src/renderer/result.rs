@@ -440,6 +440,20 @@ mod tests {
     }
 
     #[test]
+    fn preserves_quoted_svg_attributes_when_adding_a_class() {
+        let svg = add_embedded_svg_class(
+            r#"<svg data-description='a "quoted" value' xmlns="http://www.w3.org/2000/svg"/>"#,
+            "diagram",
+        )
+        .expect("checked SVG");
+
+        assert_eq!(
+            svg,
+            r#"<svg data-description="a &quot;quoted&quot; value" xmlns="http://www.w3.org/2000/svg" class="diagram"/>"#
+        );
+    }
+
+    #[test]
     fn xml_renderer_results_keep_content_inside_one_document_element() {
         for root in ["svg", "math"] {
             let valid = format!(
