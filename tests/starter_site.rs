@@ -89,6 +89,7 @@ fn builds_the_documented_starter_site() {
     build_at(root, BuildMode::Full).expect("starter site builds");
 
     let output = root.join("public/my-project");
+    assert_home_content(&output);
     assert_site_shell_and_search(&output);
 
     assert_localized_indexes_and_catalogs(&output);
@@ -96,6 +97,35 @@ fn builds_the_documented_starter_site() {
     assert_authored_pages_and_legal_output(&output);
 
     assert_draft_preview(root, &output);
+}
+
+fn assert_home_content(output: &Path) {
+    for (path, heading, paragraph) in [
+        (
+            "index.html",
+            "Welcome",
+            "Welcome to a small site built with Heine.",
+        ),
+        (
+            "de/index.html",
+            "Willkommen",
+            "Willkommen auf einer kleinen Seite, die mit Heine gebaut wurde.",
+        ),
+    ] {
+        let html = fs::read_to_string(output.join(path)).expect("home page");
+        assert!(
+            html.contains(&format!("<h1>{heading}</h1>")),
+            "{path}: {html}"
+        );
+        assert!(
+            html.contains(&format!("<p>{paragraph}</p>")),
+            "{path}: {html}"
+        );
+        assert!(
+            !html.contains(&format!("&lt;h1&gt;{heading}")),
+            "{path}: {html}"
+        );
+    }
 }
 
 fn assert_site_shell_and_search(output: &Path) {
@@ -884,6 +914,7 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
     build_at(root, BuildMode::Full).expect("starter kit reference site builds");
 
     let output = root.join("public/my-project");
+    assert_home_content(&output);
     assert!(output.join("index.html").is_file());
     assert!(output.join("404.html").is_file());
     assert!(output.join("de/404.html").is_file());

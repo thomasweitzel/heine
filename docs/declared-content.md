@@ -11,17 +11,17 @@ main = "article.md"
 
 ```tera
 <article>
-  {{ page.content.main | markdown }}
+  {{ markdown(content="main") }}
 </article>
 ```
 
-Keep this form when the text belongs together. It is the clearest choice for a
-page body, and it is required when that Markdown source supplies a table of
-contents, margin footnotes, citations, or equation references, or contains
-block components or renderer directives. Render those inputs with
-`markdown(content="main")`.
-This function renders a declaration on the current page and uses its effective
-math mode. The filter uses the site default unless passed `math=...`; see
+The function renders the named input on the current page and uses its effective
+math mode. It also supports source-aware features, including tables of contents,
+margin footnotes, citations, equation references, block components, and
+renderer directives.
+
+The `markdown` filter renders text values, including the segments shown below.
+It uses the site default math mode unless passed `math=...`; see
 [mathematics in Markdown](math.md#choose-a-mode-for-an-input). To use content from
 another page with the filter, choose content without renderer directives.
 

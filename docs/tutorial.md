@@ -136,13 +136,13 @@ Hello from **Heine**.
 {% block content %}
   <article>
     <h1>{{ page.title }}</h1>
-    {{ page.content.main | markdown }}
+    {{ markdown(content="main") }}
   </article>
 {% endblock %}
 ```
 
 `{% extends %}` selects the base template, and the `content` block fills its
-matching section. The `markdown` filter renders the declared text as HTML.
+matching section. The `markdown` function renders the named input as HTML.
 
 `main` is a declared content input. This tutorial renders one unsegmented
 Markdown document in one reading flow. The [declared-content guide](declared-content.md)

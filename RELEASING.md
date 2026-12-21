@@ -148,7 +148,11 @@ Perform these steps on the reviewed release branch, normally `main`.
    Inspect the package listing. It must contain the intended source,
    documentation, and license material, and no local-only files. The starter
    site must build as extracted source, not only from an existing `public/`
-   directory. Then confirm that Jiff cannot consult host time-zone data:
+   directory. Open the built site in a browser and inspect the home page and
+   representative content pages in each locale. Check that headings,
+   paragraphs, links, and other markup render as intended.
+
+   Then confirm that Jiff cannot consult host time-zone data:
 
    ```bash
    features="$(cargo tree --locked -e features -i jiff)"

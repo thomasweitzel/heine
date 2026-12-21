@@ -34,6 +34,9 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Fixed
 
+- **Starter-site home pages.** Render authored HTML as markup in the starter
+  kit's home template. Update an existing starter kit to version 0.4.3 to
+  restore its home pages when using Heine 0.16.2 or later.
 - **Asset integrity.** Check published asset bytes against the integrity values
   used in rendered pages. Quick builds also detect content changes with older
   timestamps and re-render pages that can reference the changed assets.

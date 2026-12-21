@@ -64,7 +64,7 @@ fn every_authored_tutorial_step_builds_the_evolving_site() {
     write(
         root,
         "templates/post.tera",
-        "{% extends 'base.tera' %}{% block content %}<article><h1>{{ page.title }}</h1>{{ page.content.main | markdown }}</article>{% endblock %}",
+        "{% extends 'base.tera' %}{% block content %}<article><h1>{{ page.title }}</h1>{{ markdown(content='main') }}</article>{% endblock %}",
     );
     write(
         root,
@@ -86,6 +86,7 @@ fn every_authored_tutorial_step_builds_the_evolving_site() {
     let home = output(root, "index.html");
     assert!(home.contains("Welcome to my site."), "{home}");
     assert!(home.contains("href=\"/blog/first.html\""), "{home}");
+    assert!(output(root, "blog/first.html").contains("<strong>Heine</strong>"));
 
     // 3. Add a copied asset.
     write(
