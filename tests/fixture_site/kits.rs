@@ -158,6 +158,36 @@ fn reports_a_missing_selected_kit_manifest() {
 
 #[cfg(unix)]
 #[test]
+fn rejects_a_symbolic_linked_kits_directory() {
+    let fixture = Fixture::new();
+    fixture.write("heine.toml", "[kit]\nname = 'paper'\n");
+    write_manifest(&fixture, &manifest("1.2.3", COMPATIBLE_HEINE));
+    write_page(&fixture);
+
+    let kits = fixture.path().join("kits");
+    fs::rename(&kits, fixture.path().join("relocated-kits")).expect("relocate kits");
+    symlink("relocated-kits", &kits).expect("symlink kits directory");
+    let error = build_at(fixture.path(), BuildMode::Full)
+        .expect_err("kits directory cannot be a symbolic link");
+    assert!(error.to_string().contains("symbolic link"), "{error:?}");
+    assert!(
+        error.to_string().contains(&kits.display().to_string()),
+        "{error:?}"
+    );
+
+    fs::remove_file(&kits).expect("remove kits symlink");
+    symlink("missing-kits", &kits).expect("create dangling kits symlink");
+    let error = build_at(fixture.path(), BuildMode::Full)
+        .expect_err("dangling kits symlink must be rejected");
+    assert!(error.to_string().contains("symbolic link"), "{error:?}");
+    assert!(
+        error.to_string().contains(&kits.display().to_string()),
+        "{error:?}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn rejects_symbolic_links_at_the_selected_kit_package_boundary() {
     let fixture = Fixture::new();
     fixture.write("heine.toml", "[kit]\nname = 'paper'\n");
