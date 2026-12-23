@@ -187,10 +187,10 @@ index the resulting text as one document.
 ## Markdown extraction
 
 For every selected page, Heine examines every `.md` file declared in that
-page's `[content]` table. It parses each original source with the site's
-configured `pulldown-cmark` options and processes inputs in stable
-content-name order. A selected page with no declared Markdown files remains a
-search document with `sections: []`, allowing metadata and taxonomy searches.
+page's `[content]` table. It parses each input with its effective
+`pulldown-cmark` options and processes inputs in stable content-name order. A
+selected page with no declared Markdown files remains a search document with
+`sections: []`, allowing metadata and taxonomy searches.
 
 Extraction contributes, in source order:
 
@@ -253,8 +253,9 @@ headings, and headings in footnote definitions have no generated fragment and
 therefore serialize `fragment: null`. A client may link such a result to the
 page URL, never inventing an anchor.
 
-Segmented Markdown files are included by parsing their original source. Their
-segment-marker HTML comments contribute nothing, while all segment bodies do.
+For segmented Markdown files, Heine analyzes each segment independently and
+combines the results in source order. Segment markers contribute nothing,
+while all segment bodies do.
 Search therefore covers the page's declared Markdown source, including every
 segment, regardless of which segments a template presents.
 

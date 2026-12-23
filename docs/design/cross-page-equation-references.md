@@ -150,10 +150,9 @@ alternatives, and rendered links must agree. Continue enforcing intact,
 exactly-once rendering for selected inputs.
 
 Keep the target's display value distinct from its input-local numerical
-counter. For this proposal the display value is derived from the counter and
-optional prefix. Retain the existing ordinal and validated prefix and format
-them when needed; no separately stored display string or general tag model is
-needed. Reconsider the representation if custom tags are designed later.
+counter. The initial cross-page design derived the display value from the
+counter and optional prefix. [Custom equation tags](equation-reference-extensions.md)
+later extended the display value while preserving that distinction.
 
 Pages may reference equations on each other. These cycles do not affect
 numbering: each target's number is determined by its own declarations before

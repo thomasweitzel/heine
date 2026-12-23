@@ -29,8 +29,8 @@ Sitemap locations use Heine's literal generated-file URLs. For example,
 `public/blog/index.html` becomes
 `https://example.org/guide/blog/index.html`; Heine does not remove
 `index.html` or assume that a production host resolves directory requests.
-`heine serve` may resolve `/blog/` locally as a browsing convenience, but that
-does not alter generated links or sitemap locations.
+`heine serve` may resolve `/guide/blog/` locally as a browsing convenience.
+This does not alter generated links or sitemap locations.
 
 Keeping these settings separate makes a deployment below a subdirectory
 unambiguous. A site at the root uses the default `base_path = "/"`.
@@ -340,10 +340,12 @@ Generated pages have no independent sitemap setting. A whole-family boundary
 keeps their sitemap membership aligned with the configuration that owns their
 routes.
 
-## First-version boundary
+## Sitemap scope
 
-The initial sitemap contains required `<loc>` entries and `<lastmod>` only when
-page chronology supplies it. It does not provide:
+Each sitemap entry contains a `<loc>`. Heine adds `<lastmod>` when page
+chronology supplies it and, when configured, `hreflang` alternates for eligible
+declared counterparts.
+The sitemap does not provide:
 
 - arbitrary externally supplied URLs;
 - `changefreq` or `priority` fields;

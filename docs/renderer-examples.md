@@ -511,8 +511,8 @@ viewport and in both color schemes. Check that the page loads
 requests.
 
 KaTeX deliberately keeps display mathematics unwrapped. Add this optional rule
-to the site's stylesheet when a wide formula should scroll horizontally rather
-than widen the page:
+to the site's stylesheet to let wide formulas scroll horizontally within the
+page:
 
 ```css
 .katex-display {

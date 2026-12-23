@@ -264,10 +264,10 @@ The Fluent option names follow Fluent's established camel-case spelling, such
 as `maximumFractionDigits`; Tera uses snake case. Both front ends convert into
 the same internal option type. Fluent uses a deliberately closed vocabulary:
 
-| Fluent value             | Formatter                  | Accepted options                                             |
-|--------------------------|----------------------------|--------------------------------------------------------------|
-| checked `f64` number     | placeable or `NUMBER()`    | `grouping`, `minimumFractionDigits`, `maximumFractionDigits` |
-| calendar date or instant | `DATETIME()`               | `dateStyle`, `timeStyle`                                     |
+| Fluent value             | Formatter               | Accepted options                                                |
+|--------------------------|-------------------------|-----------------------------------------------------------------|
+| checked `f64` number     | placeable or `NUMBER()` | `useGrouping`, `minimumFractionDigits`, `maximumFractionDigits` |
+| calendar date or instant | `DATETIME()`            | `dateStyle`, `timeStyle`                                        |
 
 Neither `dateStyle` nor `timeStyle` is a generic ICU escape hatch.
 Fluent resource validation rejects an unknown formatting function, unknown

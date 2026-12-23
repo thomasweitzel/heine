@@ -80,9 +80,9 @@ invoke only listed components. The [reference](reference.md) defines the
 root-owned `[kit]` selection and settings; the [design record](design/kits.md)
 explains the compatibility contract.
 
-The package directory, its manifest, and its runtime directories must use
-ordinary paths. Heine rejects symbolic links, keeping the selected package's source
-ownership visible while Heine loads it.
+The `kits/` directory, selected package, manifest, and runtime directories
+must use ordinary paths. Heine rejects symbolic links in these locations,
+keeping source ownership visible while it loads the package.
 
 ## Adapt public templates
 

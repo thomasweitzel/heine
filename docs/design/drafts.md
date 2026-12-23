@@ -181,13 +181,12 @@ content. Preview does not relax those existing contracts. It simply selects a
 larger active catalog before they are checked.
 
 Copied assets remain independent of draft membership. Declared draft content
-is reserved from that asset inventory, but every other regular file below
-`content/` is a published input shared by the site. A site may use
-an asset from a later published page. Heine copies and license-checks those
-assets according to the existing asset contract in every build mode. A draft
-must not be used to conceal an asset that is not yet suitable for public
-output: do not place such an asset below `content/` until it is ready to
-publish.
+is reserved from the asset inventory. Other eligible assets below `content/`
+are shared by the site, so a later published page may use one of them. Heine
+copies and license-checks those assets according to the existing asset contract
+in every build mode. A draft must not be used to conceal an asset that is not
+yet suitable for public output: do not place such an asset below `content/`
+until it is ready to publish.
 
 ## Quick builds and the development server
 

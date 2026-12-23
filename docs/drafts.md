@@ -40,12 +40,12 @@ ready.
 
 `heine serve --drafts` writes to the configured output directory. Before
 deployment, run a normal complete `heine` build. Its
-staged publication replaces preview output and removes draft files.
+staged publication replaces preview output and removes draft pages.
 
-Heine reserves files declared in the draft's `[content]` table. Other files
-beside the draft, such as undeclared notes and images, are copied as assets
-during an ordinary build. Keep private material outside `content/` until it is
-ready to publish.
+Heine reserves files declared in the draft's `[content]` table. Other eligible
+files beside the draft, such as notes and images that are not reserved as
+inputs, are copied as assets during an ordinary build. Keep private material
+outside `content/` until it is ready to publish.
 
 `heine --quick` remains an incomplete local update. After changing `draft`,
 run a full build: a quick build can retain old page files and relationships

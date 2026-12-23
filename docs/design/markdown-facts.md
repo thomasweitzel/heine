@@ -90,9 +90,8 @@ markup, attributes, comments, URLs, and the contents of `script`, `style`, and
 search extraction. A `:::picture` caption and its image alternative contribute
 as authored text when present; generated image markup does not.
 
-Segment markers do not contribute text. A segmented declared Markdown file is
-parsed as its one original source, so its facts cover all of its segments once
-in source order.
+Segment markers do not contribute text. Heine analyzes each segment of a
+declared Markdown file independently and combines their facts in source order.
 
 ## Unicode and language scope
 
