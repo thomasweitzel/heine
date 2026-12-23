@@ -21,7 +21,7 @@ not change.
    `latest_input`. That time does not record the content's identity or bytes.
 2. [`Site::load`](../../src/site/mod.rs) resolves collections and search
    selections, constructs locale-aware page and asset links, and calls
-   `analyze_markdown` for each page. [`Page::analyze_markdown`](../../src/site/page.rs)
+   `analyze_markdown` for each page. [`Page::analyze_markdown`](../../src/site/page/analysis.rs)
    derives word counts and selected search sections and checks source-aware
    features. Depending on the page, the same pass also handles components,
    citations, and renderer requests and resources.
@@ -121,7 +121,7 @@ third page with no citations. An author edits an entry in the bibliography.
    Citation settings also identify the style, optional parent style, selected
    Markdown source, and optional CSL locale. Directory defaults can change a
    page's effective setting and form part of the input.
-2. [`Page::analyze_markdown`](../../src/site/page.rs) collects each selected
+2. [`Page::analyze_markdown`](../../src/site/page/analysis.rs) collects each selected
    source's citation groups, checks their keys against the resolved
    bibliography, and formats the page's citations and bibliography. A changed
    entry can change formatted results or cause an error even when the Markdown
@@ -174,7 +174,7 @@ The candidate keeps the full model and its checks. The following cases identify
 additional inputs and work that a reuse decision must account for.
 
 **Markdown block components.** A `:::component` call is more than text in a
-Markdown file. [`Page::analyze_markdown`](../../src/site/page.rs) plans the
+Markdown file. [`Page::analyze_markdown`](../../src/site/page/analysis.rs) plans the
 component and retains its source. During each relevant template render,
 [`prepare_component_markdown`](../../src/template.rs) renders its body with
 the current page and locale, checked page and asset links, and any applicable
@@ -420,7 +420,7 @@ There are at least two possible units. The narrow unit is the successful
 segment, together with the citation collector output it produces separately.
 Its `MarkdownAnalysis` contains facts, search sections, and resolved renderer
 requests. The broader unit is the successful
-[`Page::analyze_markdown`](../../src/site/page.rs) operation over all declared
+[`Page::analyze_markdown`](../../src/site/page/analysis.rs) operation over all declared
 Markdown on a page. The latter also formats citations, updates TOC text,
 executes renderer requests, rebases source-aware plans, and changes page data.
 Neither unit is currently retained across builds.
@@ -446,7 +446,7 @@ A conservative comparison for the narrow unit needs to cover at least:
 
 A successful return from the narrow walk still requires the caller to check
 the citation collector for problems that
-[`Page::analyze_markdown`](../../src/site/page.rs) reports after the walk
+[`Page::analyze_markdown`](../../src/site/page/analysis.rs) reports after the walk
 returns. A reusable result must retain those problems with their authored
 spans and let the caller process them in the same stage; it must not discard
 them or treat the walk's `Ok` as approval of the citations.
@@ -691,7 +691,7 @@ select the same source. Where necessary, it also prepares a component plan so
 those features see normalized Markdown with authored offsets. Later,
 [`Site::load`](../../src/site/mod.rs) has discovered pages and assets and
 constructed locale-aware link catalogs. It then calls
-[`Page::analyze_markdown`](../../src/site/page.rs), which performs the separate
+[`Page::analyze_markdown`](../../src/site/page/analysis.rs), which performs the separate
 facts and checked-analysis walk and handles renderer results and rebasing.
 These stages currently use separate parser walks.
 

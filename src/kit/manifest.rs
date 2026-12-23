@@ -29,6 +29,7 @@ pub(crate) struct Manifest {
 
 impl Manifest {
     pub(super) fn load(paths: &Paths, diagnostics: &DiagnosticPaths) -> Result<Self, Error> {
+        ensure_kits_directory(paths.kits())?;
         ensure_package_root(paths.root())?;
         ensure_manifest_file(paths.manifest())?;
         let source = match fs::read_to_string(paths.manifest()) {
@@ -123,6 +124,20 @@ impl Manifest {
             extra,
             source: None,
         })
+    }
+}
+
+fn ensure_kits_directory(path: &Path) -> Result<(), Error> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            Err(Error::KitsDirectorySymlink { path: path.into() })
+        }
+        Ok(_) => Ok(()),
+        Err(source) if source.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(source) => Err(Error::InspectKitsDirectory {
+            path: path.into(),
+            source,
+        }),
     }
 }
 

@@ -15,9 +15,11 @@ distribution are likewise undecided.
 Heine will not add generic pre-build or post-build hooks. Its first in-Heine
 extension boundary is a renderer adapter: one explicit authored construct or
 declared local input produces one checked rendered replacement and, where
-requested, one primary generated resource. A site may configure any number of
-named renderer profiles. PlantUML, Mermaid, Graphviz DOT, Typst, KaTeX, and
-Pandoc are representative uses; authors configure the programs they need.
+requested, generated resources. Most requests publish one resource; a
+color-scheme picture publishes a light and dark pair. A site may configure any
+number of named renderer profiles. PlantUML, Mermaid, Graphviz DOT, Typst,
+KaTeX, and Pandoc are representative uses; authors configure the programs
+they need.
 
 The host retains source discovery, input checking, ordering, output-path
 allocation, collision detection, publication, caching, watching, and
@@ -53,8 +55,8 @@ checked request and one checked result.
   Rhai is one possible future choice.
 - **Renderer adapter**: a content-transformation capability that accepts one
   explicit renderer request and returns one typed replacement and, when it
-  publishes a resource, the bytes for one primary generated resource. The
-  first implementation uses configured external renderer profiles only.
+  publishes resources, their bytes. The implementation uses configured external
+  renderer profiles.
 - **Renderer profile**: one named, site-owned renderer configuration. Its name
   selects a checked adapter request and fixes the external bridge's process
   protocol, arguments, result shape, limits, and cache identity.
@@ -67,8 +69,8 @@ checked request and one checked result.
 - **Output form**: whether rendered output is embedded in HTML or published as
   a generated resource.
 - **Result shape**: the semantic replacement that a renderer profile may
-  return: an embedded HTML, SVG, or MathML fragment; a generated image; or a
-  generated linked resource.
+  return: an embedded HTML, SVG, or MathML fragment; a generated image; a
+  generated linked resource; or a generated color-scheme picture.
 - **Named renderer source**: a page-owned checked file or source bundle that
   an adapter may consume as the request's input.
 
@@ -160,15 +162,17 @@ workspace profile that does not accept `"body"` must not declare
 `input_extension`. A request that supplies an unsupported input form is a
 checked error at the request.
 
-`result` is one of `"html"`, `"svg"`, `"mathml"`, `"image"`, or `"link"`.
-An `image` or `link` result declares its output `media_type` and file
-`extension`; `svg` has the fixed `image/svg+xml` type and `svg` extension.
+`result` is one of `"html"`, `"svg"`, `"mathml"`, `"image"`, `"link"`, or
+`"picture"`.
+An `image`, `link`, or `picture` result declares its output `media_type` and
+file `extension`; `svg` has the fixed `image/svg+xml` type and `svg` extension.
 Only `svg` may declare `materializations`; its values are the supported subset
 of `"embedded"` and `"resource"`. An SVG profile with both values must declare
 `default_output`; it must not declare one when only one value is supported.
 HTML and MathML always embed. Image and link results always publish one
-resource. A link profile may therefore produce a PDF without making PDF a
-special configuration category.
+resource. A picture result publishes a light and dark image pair. A link
+profile may therefore produce a PDF without making PDF a special configuration
+category.
 
 The profile owns all tool-specific switches. For example, the KaTeX variants
 above fix display mode without exposing a Markdown option that could alter the
@@ -297,10 +301,11 @@ adapter-name (space option-name "=" TOML-scalar)*
 Renderer and option names are simple identifiers. Option values use TOML scalar
 literals, allowing strings, booleans, and numbers without inventing another
 value grammar. The current version recognizes `source`, `output`, `alt`,
-`label`, `caption`, `class`, `width`, and `height`. Tool-specific switches stay
-fixed in the named renderer profile; an author selects a separately configured
-profile when a different tool mode is needed. A malformed header, duplicate
-option, or unsupported option is a checked error at the header span.
+`label`, `caption`, `class`, `width`, `height`, and `licensing_record`.
+Tool-specific switches stay fixed in the named renderer profile; an author
+selects a separately configured profile when a different tool mode is needed.
+A malformed header, duplicate option, or unsupported option is a checked error
+at the header span.
 
 `source` and `label` are non-empty strings. `source` names one declared
 renderer input and is valid only in a block request. `alt` is a string and may
@@ -421,20 +426,22 @@ extension is an unprefixed safe filename extension. These checks identify a
 wrong result category or malformed bridge configuration; they do not sanitize
 trusted HTML or inspect arbitrary resource formats.
 
-For embedded SVG and MathML, Heine parses the XML and emits only its document
-element. The XML declaration and doctype are dropped before the element enters
-the HTML page. For output that becomes a resource, Heine writes the
-validated bytes unchanged. Heine does not rewrite element IDs, URL references,
-CSS, scripts, or HTML markup. An embedded profile must therefore produce a
+For embedded SVG and MathML, Heine parses the XML and emits its document
+element along with surrounding comments and processing instructions. It also
+preserves whitespace after the document element. The XML declaration and
+doctype are dropped before the fragment enters the HTML page. For output that
+becomes a resource, Heine writes the validated bytes unchanged. Heine does not
+rewrite element IDs, URL references, CSS, scripts, or HTML markup. An embedded profile must therefore produce a
 fragment that is safe for its declared placement and does not conflict with
 the surrounding page. A resource profile is the appropriate choice when a
 renderer cannot make that promise.
 
 The XML transformation uses an event-based parser and writer, never textual
 replacement. It preserves element structure, text, CDATA, comments, processing
-instructions, and namespace declarations while omitting only declaration and
-doctype events. This keeps declaration removal from changing unrelated XML
-content.
+instructions, and namespace declarations while omitting declaration and
+doctype events. Non-whitespace text, CDATA, and entity references outside the
+document element are rejected. This keeps declaration removal from changing
+unrelated XML content.
 
 The first implementation accepts one primary generated resource per request.
 Tools can produce several files in some modes, for example a multi-page Typst

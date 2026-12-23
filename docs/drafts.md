@@ -40,7 +40,12 @@ ready.
 
 `heine serve --drafts` writes to the configured output directory. Before
 deployment, run a normal complete `heine` build. Its
-staged publication replaces preview output and removes draft files.
+staged publication replaces preview output and removes draft pages.
+
+Heine reserves files declared in the draft's `[content]` table. Other eligible
+files beside the draft, such as notes and images that are not reserved as
+inputs, are copied as assets during an ordinary build. Keep private material
+outside `content/` until it is ready to publish.
 
 `heine --quick` remains an incomplete local update. After changing `draft`,
 run a full build: a quick build can retain old page files and relationships
@@ -50,9 +55,7 @@ from before that publication change.
 
 Drafts may be incomplete. In an ordinary build, Heine still
 checks source-root safety, TOML syntax, the `draft` declaration, directory
-policy, copied assets, deployment files, and licensing. It also reserves paths
-named by a draft's `[content]` table, so an unfinished source file is not
-mistakenly copied as a public asset.
+policy, copied assets, deployment files, and licensing.
 
 The page's template, declared content files, Markdown, metadata requirements,
 and relationships are checked when the draft is included in a `--drafts`

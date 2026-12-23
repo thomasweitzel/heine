@@ -114,6 +114,7 @@ pub(crate) fn parse_selection_extra(source: &str) -> Result<ExtraSchema, ValueEr
 /// The root and fixed subdirectories belonging to one selected kit.
 #[derive(Debug, Clone)]
 pub(crate) struct Paths {
+    kits: PathBuf,
     root: PathBuf,
     manifest: PathBuf,
     templates: PathBuf,
@@ -125,8 +126,10 @@ pub(crate) struct Paths {
 
 impl Paths {
     pub(crate) fn below_site_root(site_root: &Path, name: &KitName) -> Self {
-        let root = site_root.join("kits").join(name.as_str());
+        let kits = site_root.join("kits");
+        let root = kits.join(name.as_str());
         Self {
+            kits,
             manifest: root.join(MANIFEST_FILE),
             templates: root.join(TEMPLATES_DIRECTORY),
             assets: root.join(ASSETS_DIRECTORY),
@@ -143,6 +146,10 @@ impl Paths {
 
     fn root(&self) -> &Path {
         &self.root
+    }
+
+    fn kits(&self) -> &Path {
+        &self.kits
     }
 
     pub(crate) fn templates(&self) -> &Path {
@@ -566,6 +573,14 @@ pub(crate) struct HeineVersionMismatchDiagnostic {
 
 #[derive(Debug, Diagnostic, Error)]
 pub(crate) enum Error {
+    #[error("kits directory {path} is a symbolic link")]
+    KitsDirectorySymlink { path: PathBuf },
+    #[error("could not inspect kits directory {path}")]
+    InspectKitsDirectory {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
     #[error("selected kit directory {path} is missing")]
     MissingPackageRoot { path: PathBuf },
     #[error("could not inspect selected kit directory {path}")]

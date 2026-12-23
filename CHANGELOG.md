@@ -32,8 +32,13 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-23
+
 ### Fixed
 
+- **Kit directory safety.** Reject a symbolic link at the selected kit's
+  `kits/` parent directory. **Migration:** Install kits in an ordinary
+  directory below the site root.
 - **Starter-site home pages.** Render authored HTML as markup in the starter
   kit's home template. Update an existing starter kit to version 0.4.3 to
   restore its home pages when using Heine 0.16.2 or later.

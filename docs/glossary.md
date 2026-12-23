@@ -306,9 +306,10 @@ collections.
 
 ### Template
 
-A Tera2 file below `templates/` that renders a page or another named
-generated resource. Its logical template name is its path below `templates/`,
-such as `post.tera`.
+A Tera2 file that renders a page or another named generated resource. A root
+template below `templates/` uses its path there as its logical name, such as
+`post.tera`. A selected kit can also provide templates under its `kit/<name>/`
+namespace.
 
 ### Versioned asset
 

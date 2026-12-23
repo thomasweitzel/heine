@@ -473,8 +473,8 @@ cleanup when deciding which state can be reused.
    state, and output edited or removed outside Heine. An in-memory first
    milestone need not implement persistent CLI state.
 5. Specify publication and cache recovery, including concurrent invocations,
-   interrupted builds, and cleanup failures. Preserve the existing two-rename
-   publication limitations, including its two-rename replacement.
+   interrupted builds, and cleanup failures. Preserve the existing limitations
+   of two-rename publication.
 6. Decide the user-facing relationship to `--quick` and `serve` only after the
    guarantees and costs are known. An incomplete quick update must not be
    relabeled as a complete incremental build.

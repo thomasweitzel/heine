@@ -50,9 +50,8 @@ Use ordinary Markdown images when there is one source:
 ![Portrait of Heinrich Heine](asset:assets/images/heine-light.jpg)
 ```
 
-Use two ordinary images when the alternatives communicate different
-information. A color-scheme picture is for the same image in two visual forms,
-not for changing the document's meaning with the selected scheme.
+Use a color-scheme picture for two visual forms of the same information. Use
+two ordinary images when the alternatives communicate different information.
 
 ## Dimensions and layout
 

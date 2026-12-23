@@ -64,12 +64,12 @@ kits/paper/
 Other top-level files, such as a `README.md`, changelog, or test support files,
 are package metadata. Heine ignores them.
 
-`site/` has the ordinary root shape. It may contain `heine.toml`, `content/`,
-`data/`, `templates/`, `locales/`, `deploy/`, `LICENSES/`, and any applicable
-subdirectories. Its templates are root-owned adapters or site-specific
-templates; every file below `site/` belongs to the reference site. Heine loads
-the kit's runtime templates, assets, messages, and license texts from their
-respective kit directories.
+`site/` has the ordinary root shape and requires `heine.toml`. It may also
+contain `content/`, `data/`, `templates/`, `locales/`, `deploy/`, `LICENSES/`,
+and any applicable subdirectories. Its templates are root-owned adapters or
+site-specific templates; every file below `site/` belongs to the reference
+site. Heine loads the kit's runtime templates, assets, messages, and license
+texts from their respective kit directories.
 
 A site without a kit has its existing ordinary layout unchanged:
 
@@ -184,7 +184,7 @@ substitutes prior output.
 ```toml
 name = "paper"
 version = "1.0.0"
-heine = ">=0.10.0, <0.11.0"
+heine = ">=0.16.0, <0.17.0"
 message_prefix = "paper-"
 
 [public]
