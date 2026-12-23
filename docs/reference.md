@@ -359,7 +359,8 @@ template.
 `_directory.toml` cannot declare `draft` because publication state is local to
 one page. A draft's declared content paths remain reserved from copied assets,
 but their files, metadata, template, and Markdown are checked only in that
-preview.
+preview. Undeclared notes and images beside the draft are copied as assets in
+ordinary builds.
 
 `published` and `updated` must include both a calendar date and a clock time,
 without a UTC offset. A bare TOML date and an offset-bearing timestamp are

@@ -230,6 +230,28 @@ fn draft_declarations_are_checked_while_incomplete_draft_details_wait_for_previe
 }
 
 #[test]
+fn ordinary_build_reserves_declared_draft_content_but_copies_adjacent_assets() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "content/en/draft/index.page",
+        "draft = true\ncontent.main = 'main.md'\n",
+    );
+    fixture.write("content/en/draft/main.md", "Unfinished article");
+    fixture.write("content/en/draft/notes.md", "Unpublished notes");
+    fixture.write("content/en/draft/image.png", "image bytes");
+
+    build_at(fixture.path(), BuildMode::Full).expect("ordinary build succeeds");
+    let output = fixture.path().join("public/draft");
+    assert!(!output.join("index.html").exists());
+    assert!(!output.join("main.md").exists());
+    assert_eq!(
+        fs::read_to_string(output.join("notes.md")).unwrap(),
+        "Unpublished notes"
+    );
+    assert_eq!(fs::read(output.join("image.png")).unwrap(), b"image bytes");
+}
+
+#[test]
 fn rejects_false_and_descriptor_draft_settings_at_the_authored_field() {
     let fixture = Fixture::new();
     fixture.write("content/en/index.page", "draft = false\n");
