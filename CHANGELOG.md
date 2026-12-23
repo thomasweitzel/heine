@@ -32,6 +32,8 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-23
+
 ### Fixed
 
 - **Kit directory safety.** Reject a symbolic link at the selected kit's
