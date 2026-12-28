@@ -37,58 +37,61 @@ pub(super) fn resolve(
             }
             let input = &page.markdown_sources[plan.content()];
             let authored = input.text(&page.content[plan.content()]);
-            let mut targets = BTreeMap::new();
-            let mut latest_dependency: Option<SystemTime> = None;
-            for reference in plan.pending() {
-                if targets.contains_key(&reference.destination) {
-                    continue;
-                }
-                let error = |message: String| {
-                    Error::Equations(Box::new(EquationDiagnostic::external(
-                        &input.display_path,
-                        authored,
-                        reference.span.clone(),
-                        message,
-                    )))
-                };
-                let target = links
-                    .resolve(reference.page(), None)
+            let (targets, latest_dependency) = super::numbered::resolve_references(
+                plan.pending(),
+                |reference| {
+                    let error = |message: String| {
+                        Error::Equations(Box::new(EquationDiagnostic::external(
+                            &input.display_path,
+                            authored,
+                            reference.span.clone(),
+                            message,
+                        )))
+                    };
+                    let (target, href) = super::numbered::resolve_page(
+                        &links,
+                        page_id,
+                        reference,
+                        "__heine-equation-",
+                    )
                     .map_err(|e| error(e.to_string()))?;
-                let target_page = &local_pages[&target.id];
-                let target_plan = target_page.equations.as_ref().ok_or_else(|| {
-                    error(format!(
-                        "page {:?} has no selected equation input",
-                        reference.page()
-                    ))
-                })?;
-                let anchor = format!("#__heine-equation-{}", reference.label());
-                let href = if target.id == *page_id {
-                    anchor
-                } else {
-                    format!("{}{anchor}", target.url)
-                };
-                let target_reference =
-                    target_plan.target(reference.label(), href).ok_or_else(|| {
-                        let label = reference.label();
-                        let hint = label
-                            .strip_prefix("eq-")
-                            .filter(|short| target_plan.contains_label(short))
-                            .map(|short| format!("; use label {short:?} without the declaration's eq- prefix"))
-                            .unwrap_or_default();
+                    let target_page = &local_pages[&target.id];
+                    let target_plan = target_page.equations.as_ref().ok_or_else(|| {
                         error(format!(
-                            "equation label {label:?} is not declared on page {:?} in locale {locale}{hint}",
+                            "page {:?} has no selected equation input",
                             reference.page()
                         ))
                     })?;
-                targets.insert(reference.destination.clone(), target_reference);
-                if target.id != *page_id {
-                    let time = latest
-                        .get(&(locale, &target.id))
-                        .expect("rendered target has an authored task");
-                    latest_dependency =
-                        Some(latest_dependency.map_or(*time, |latest| latest.max(*time)));
-                }
-            }
+                    let target_reference = target_plan
+                        .target(reference.label(), href)
+                        .ok_or_else(|| {
+                            let label = reference.label();
+                            let hint = label
+                                .strip_prefix("eq-")
+                                .filter(|short| target_plan.contains_label(short))
+                                .map(|short| {
+                                    format!(
+                                        "; use label {short:?} without the declaration's eq- prefix"
+                                    )
+                                })
+                                .unwrap_or_default();
+                            error(format!(
+                                "equation label {label:?} is not declared on page {:?} in locale {locale}{hint}",
+                                reference.page()
+                            ))
+                        })?;
+                    let modified = if target.id != *page_id {
+                        Some(
+                            *latest
+                                .get(&(locale, &target.id))
+                                .expect("rendered target has an authored task"),
+                        )
+                    } else {
+                        None
+                    };
+                    Ok::<_, Error>((target_reference, modified))
+                },
+            )?;
             if let Some(time) = latest_dependency {
                 dependencies
                     .entry(locale.clone())

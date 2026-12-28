@@ -102,6 +102,7 @@ pub(super) fn register(
                 || content.has_components
                 || content.citations.is_some()
                 || content.equations.is_some();
+            let source_aware = source_aware || content.statements.is_some();
             if let Some(prepared) = markdown_content_runtime.prepared_markdown(name)? {
                 let prepared = if source_aware {
                     markdown_content_runtime.record_source_aware_render(name)?;
@@ -131,6 +132,7 @@ pub(super) fn register(
                         replacements: content.replacements,
                         citations: content.citations.map_or(&[], |value| &value.replacements),
                         equations: content.equations,
+                        statements: content.statements,
                     },
                     footnotes.plan(),
                     &labels,
@@ -146,6 +148,7 @@ pub(super) fn register(
                     content.replacements,
                     content.citations.map_or(&[], |value| &value.replacements),
                     content.equations,
+                    content.statements,
                 )
             };
             let output = rendered.map_err(|error| tera::Error::message(error.to_string()))?;

@@ -48,8 +48,8 @@ similar component that may hide its body declares:
 
 Do not add this metadata to an ordinary component. When present, the value must
 be literal `true`; `false` is an error. A body for a component that may hide
-it cannot contain headings, because table-of-contents and search links should
-not lead readers into hidden content.
+it must keep headings and labeled equation or statement targets outside the
+body, so links lead readers to visible content.
 
 The component must preserve `{{ body }}` exactly once. Heine checks that
 contract during the build. It does not inspect the component's HTML, so the
@@ -61,7 +61,8 @@ it creates.
 Heine analyzes the body together with the surrounding Markdown before it
 renders the component. `page:` and `asset:` links, heading IDs, ordinary
 footnotes, selected margin footnotes, search text, word count, and reading
-time therefore use the same page-wide rules as surrounding prose. A footnote
+time therefore use the same page-wide rules as surrounding prose. Labeled
+equations and statements also work in visible component bodies. A footnote
 definition itself must stay outside the component body.
 
 Render a source containing a block component with `markdown(content="…")`.

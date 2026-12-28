@@ -94,8 +94,14 @@ pub(super) fn load(inputs: Inputs<'_>) -> Result<LocalizedContent, Error> {
             });
         }
         let entries = loader::content_entries(&root)?;
-        let descriptors =
-            loader::load_descriptors(&root, &entries, collections, sitemap_enabled, diagnostics)?;
+        let descriptors = loader::load_descriptors(
+            &root,
+            &entries,
+            collections,
+            sitemap_enabled,
+            markdown,
+            diagnostics,
+        )?;
         let math_root = content_root.parent().unwrap_or(content_root).join("math");
         let directory_macros = loader::check_macro_descriptors(
             &descriptors,

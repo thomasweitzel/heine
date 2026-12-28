@@ -665,6 +665,8 @@ A page can override the math mode for each declared Markdown input and use
 source facts to decide which resources to link. See the [math guide](math.md)
 for the configuration and template examples. It also shows how to number
 display equations and reference them from the same page or another page.
+The guide also introduces [statements](glossary.md#statement), such as
+theorems, and shows how to share their numbering with equations.
 
 Ordinary Markdown tables work with the `tables` extension alone. To opt into
 responsive, keyboard-scrollable table regions, add this setting and its label

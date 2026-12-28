@@ -17,7 +17,7 @@ main = "article.md"
 
 The function renders the named input on the current page and uses its effective
 math mode. It also supports source-aware features, including tables of contents,
-margin footnotes, citations, equation references, block components, and
+margin footnotes, citations, equation references, statements, block components, and
 renderer directives.
 
 The `markdown` filter renders text values, including the segments shown below.
@@ -98,8 +98,8 @@ same-role text parts. The [reference](reference.md#declared-content-files)
 defines the marker syntax and value shape.
 
 Segments divide the authored text into values before Markdown parsing. A table
-of contents, margin footnotes, citations, equation references, block components,
+of contents, margin footnotes, citations, equation references, statements, block components,
 and renderer directives need an unsegmented source rendered with
 `markdown(content="…")`. Place the result intact exactly once when the source
-is selected for a table of contents, margin footnotes, citations, or equations,
+is selected for a table of contents, margin footnotes, citations, equations, or statements,
 or contains block components.

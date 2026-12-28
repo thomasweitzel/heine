@@ -28,11 +28,15 @@ pub(crate) mod equation;
 mod highlighting;
 pub(crate) mod margin_footnotes;
 mod math;
+pub(crate) mod numbered;
+pub(crate) mod numbered_plan;
+pub(crate) mod numbering_config;
 pub(crate) mod picture;
 pub(crate) mod rebase;
 pub(crate) mod render;
 mod renderer_request;
 mod search_text;
+pub(crate) mod statement;
 mod toc;
 mod transform;
 pub(crate) use analysis::MarkdownFacts;
@@ -478,6 +482,26 @@ pub(crate) enum RenderError {
     RendererOffsets { span: Range<usize> },
     #[error("Markdown block component error: {message}")]
     Component { message: String, span: Range<usize> },
+    #[error("Markdown statement error: {message}")]
+    Statement { message: String, span: Range<usize> },
+    #[error("Markdown statement message error: {message}")]
+    StatementMessage {
+        message: String,
+        span: Range<usize>,
+        origin: Option<(std::path::PathBuf, String, miette::SourceSpan)>,
+    },
+    #[error("duplicate numbered-item display value {value:?}")]
+    NumberedCollision {
+        value: String,
+        first: Range<usize>,
+        second: Range<usize>,
+    },
+    #[error("duplicate statement label {label:?}")]
+    DuplicateStatementLabel {
+        label: String,
+        first: Range<usize>,
+        second: Range<usize>,
+    },
     #[error("{kind} cannot occur in segmented Markdown")]
     SegmentedDirective {
         kind: &'static str,
@@ -553,6 +577,7 @@ pub(crate) struct SourceAnalysisInputs<'a> {
     pub(crate) renderer_sources: &'a BTreeMap<String, crate::renderer::Source>,
     pub(crate) citations: Option<&'a mut citation::Collector>,
     pub(crate) equations: Option<&'a equation::EquationPlan>,
+    pub(crate) statements: Option<&'a statement::StatementPlan>,
     pub(crate) scan_renderer_requests: bool,
 }
 
@@ -571,6 +596,7 @@ pub(crate) fn analyze_source_with_links(
             renderer_sources: inputs.renderer_sources,
             citations: inputs.citations,
             equations: inputs.equations,
+            statements: inputs.statements,
             scan_renderer_requests: inputs.scan_renderer_requests,
         },
         inputs.words_per_minute,
@@ -603,6 +629,7 @@ pub(crate) fn analyze_segmented_source(
             renderer_sources: inputs.renderer_sources,
             citations: None,
             equations: None,
+            statements: None,
             scan_renderer_requests: false,
         })
         .map_err(|mut diagnostic| {

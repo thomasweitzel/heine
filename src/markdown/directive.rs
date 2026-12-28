@@ -7,7 +7,7 @@
 
 use std::ops::Range;
 
-use pulldown_cmark::{Event, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
 /// A block-directive form whose surrounding Markdown structure has no current
 /// directive contract, but could reasonably gain one later.
@@ -63,6 +63,72 @@ pub(crate) fn block_directive_opening(line: &str) -> Option<BlockDirectiveOpenin
 pub(crate) fn closing_fence(line: &str) -> Option<usize> {
     let length = colon_run(line);
     (length > 0 && line[length..].trim().is_empty()).then_some(length)
+}
+
+/// Hide directive syntax while preserving line breaks and byte offsets.
+pub(crate) fn blank_non_newlines(input: &mut [u8], range: Range<usize>) {
+    for byte in &mut input[range] {
+        if *byte != b'\n' && *byte != b'\r' {
+            *byte = b' ';
+        }
+    }
+}
+
+/// Separate whitespace-delimited directive arguments for TOML inline-table parsing.
+pub(crate) fn separate_arguments(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    let mut quoted = None;
+    let mut offset = 0;
+    while offset < input.len() {
+        let character = input[offset..]
+            .chars()
+            .next()
+            .expect("offset remains inside UTF-8 input");
+        match (quoted, character) {
+            (Some('"'), '\\') => {
+                output.push(character);
+                offset += character.len_utf8();
+                if let Some(escaped) = input[offset..].chars().next() {
+                    output.push(escaped);
+                    offset += escaped.len_utf8();
+                }
+                continue;
+            }
+            (Some(quote), value) if value == quote => quoted = None,
+            (None, '"' | '\'') => quoted = Some(character),
+            (None, value) if value.is_whitespace() => {
+                let remaining = input[offset..].trim_start();
+                let end = input.len() - remaining.len();
+                if starts_next_argument(remaining) {
+                    output.push(',');
+                } else {
+                    output.push_str(&input[offset..end]);
+                }
+                offset = end;
+                continue;
+            }
+            _ => {}
+        }
+        output.push(character);
+        offset += character.len_utf8();
+    }
+    output
+}
+
+fn starts_next_argument(input: &str) -> bool {
+    let Some(first) = input.chars().next() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == '_') {
+        return false;
+    }
+    let name_end = input
+        .char_indices()
+        .find_map(|(index, character)| {
+            (!(character.is_ascii_alphanumeric() || character == '_')).then_some(index)
+        })
+        .unwrap_or(input.len());
+    input[name_end..].trim_start().starts_with('=')
 }
 
 /// Finds the next unescaped inline role outside Markdown code spans.
@@ -166,10 +232,30 @@ pub(crate) fn is_indented_code_line(line: &str) -> bool {
 /// that accepting directives there would make a later structural contract a
 /// silent behavior change. Other non-block positions remain literal Markdown.
 pub(crate) fn unsupported_block_placement(input: &str) -> Option<UnsupportedBlockPlacement> {
+    unsupported_placement(input, Options::empty(), |line| {
+        block_directive_opening(line).is_some()
+    })
+}
+
+pub(crate) fn unsupported_statement_placement(
+    input: &str,
+    options: Options,
+) -> Option<UnsupportedBlockPlacement> {
+    unsupported_placement(input, options, |line| {
+        let length = colon_run(line);
+        length >= 3 && line[length..].starts_with("statement[")
+    })
+}
+
+fn unsupported_placement(
+    input: &str,
+    options: Options,
+    is_opening: impl Fn(&str) -> bool,
+) -> Option<UnsupportedBlockPlacement> {
     if !input.contains(":::") {
         return None;
     }
-    let starts = directive_starts(input);
+    let starts = directive_starts(input, &is_opening);
     if starts.is_empty() {
         return None;
     }
@@ -178,29 +264,39 @@ pub(crate) fn unsupported_block_placement(input: &str) -> Option<UnsupportedBloc
     let mut quotes = 0;
     let mut paragraph_start = None;
     let mut code_block_depth = 0;
+    let mut footnote_depth = 0;
 
-    for (event, range) in Parser::new(input).into_offset_iter() {
+    for (event, range) in Parser::new_ext(input, options).into_offset_iter() {
         match event {
             Event::Start(Tag::List(_)) => lists += 1,
             Event::Start(Tag::BlockQuote(_)) => quotes += 1,
             Event::End(TagEnd::List(_)) => lists -= 1,
             Event::End(TagEnd::BlockQuote(_)) => quotes -= 1,
+            Event::Start(Tag::FootnoteDefinition(_)) => footnote_depth += 1,
+            Event::End(TagEnd::FootnoteDefinition) => footnote_depth -= 1,
             Event::Start(Tag::Paragraph) => paragraph_start = Some(range.start),
             Event::End(TagEnd::Paragraph) => paragraph_start = None,
             Event::Start(Tag::CodeBlock(_)) => code_block_depth += 1,
             Event::End(TagEnd::CodeBlock) => code_block_depth -= 1,
             Event::Text(_)
                 if code_block_depth == 0
-                    && (paragraph_start.is_some() || lists > 0 || quotes > 0) =>
+                    && (paragraph_start.is_some()
+                        || lists > 0
+                        || quotes > 0
+                        || footnote_depth > 0) =>
             {
                 while starts.peek().is_some_and(|start| **start < range.start) {
                     starts.next();
                 }
                 while let Some(start) = starts.next_if(|start| range.contains(start)) {
                     let continuation = paragraph_start.is_some_and(|paragraph| paragraph != *start);
-                    if lists > 0 || quotes > 0 || continuation {
+                    if lists > 0 || quotes > 0 || continuation || footnote_depth > 0 {
                         return Some(UnsupportedBlockPlacement {
-                            container: container_name(lists > 0, quotes > 0, continuation),
+                            container: if footnote_depth > 0 {
+                                "footnote definition"
+                            } else {
+                                container_name(lists > 0, quotes > 0, continuation)
+                            },
                             span: *start..line_end(input, *start),
                         });
                     }
@@ -260,12 +356,12 @@ fn container_name(in_list: bool, in_quote: bool, in_paragraph_continuation: bool
     }
 }
 
-fn directive_starts(input: &str) -> Vec<usize> {
+fn directive_starts(input: &str, is_opening: &impl Fn(&str) -> bool) -> Vec<usize> {
     let mut starts = Vec::new();
     let mut offset = 0;
     for line in input.split_inclusive('\n') {
         let trimmed = line.trim_end_matches(['\r', '\n']);
-        if let Some(start) = directive_offset_in_line(trimmed) {
+        if let Some(start) = directive_offset_in_line(trimmed, is_opening) {
             starts.push(offset + start);
         }
         offset += line.len();
@@ -273,7 +369,7 @@ fn directive_starts(input: &str) -> Vec<usize> {
     starts
 }
 
-fn directive_offset_in_line(line: &str) -> Option<usize> {
+fn directive_offset_in_line(line: &str, is_opening: &impl Fn(&str) -> bool) -> Option<usize> {
     let mut offset = 0;
     loop {
         offset += line[offset..]
@@ -281,7 +377,7 @@ fn directive_offset_in_line(line: &str) -> Option<usize> {
             .take_while(|byte| matches!(*byte, b' ' | b'\t'))
             .count();
         let remaining = &line[offset..];
-        if block_directive_opening(remaining).is_some() {
+        if is_opening(remaining) {
             return Some(offset);
         }
         if let Some(after_quote) = remaining.strip_prefix('>') {
@@ -322,8 +418,35 @@ fn line_end(input: &str, offset: usize) -> usize {
 mod tests {
     use super::{
         BlockDirectiveKind, BlockDirectiveOpening, block_directive_opening, closing_fence,
-        is_raw_html_at, next_inline_role, raw_html_ranges, unsupported_block_placement,
+        is_raw_html_at, next_inline_role, raw_html_ranges, separate_arguments,
+        unsupported_block_placement,
     };
+
+    #[test]
+    fn separates_arguments_after_toml_literal_strings_ending_in_backslash() {
+        let input = r#"title='path\' label="result""#;
+        let table: toml::Table =
+            toml::from_str(&format!("value = {{ {} }}", separate_arguments(input)))
+                .expect("valid directive arguments");
+        let value = table["value"].as_table().expect("inline table");
+        assert_eq!(value["title"].as_str(), Some("path\\"));
+        assert_eq!(value["label"].as_str(), Some("result"));
+    }
+
+    #[test]
+    fn separates_whitespace_runs_without_changing_quoted_values() {
+        let input = format!(
+            "label  = 'result'{}title = 'two  words'\tnumbered = true",
+            " ".repeat(8192)
+        );
+        let table: toml::Table =
+            toml::from_str(&format!("value = {{ {} }}", separate_arguments(&input)))
+                .expect("valid directive arguments");
+        let value = table["value"].as_table().expect("inline table");
+        assert_eq!(value["label"].as_str(), Some("result"));
+        assert_eq!(value["title"].as_str(), Some("two  words"));
+        assert_eq!(value["numbered"].as_bool(), Some(true));
+    }
 
     #[test]
     fn shares_opening_and_closing_fence_lengths() {

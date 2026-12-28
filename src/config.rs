@@ -93,6 +93,16 @@ impl SiteConfig {
                 span: span.into(),
             }))
         })?;
+        if let Some((name, first, second)) = raw.duplicate_counter_participant() {
+            return Err(Error::NumberingDuplicate(Box::new(
+                crate::markdown::numbering_config::DuplicateParticipant {
+                    name: name.to_owned(),
+                    source_code: diagnostics.named_source(path, source, "TOML"),
+                    first,
+                    second,
+                },
+            )));
+        }
         let config_source = Arc::new(diagnostics.named_source(path, source.clone(), "TOML"));
         let mut config: Self =
             (raw, config_source.clone())
@@ -841,9 +851,90 @@ pub(crate) struct MarkdownConfig {
     tables: Option<Arc<TablesConfig>>,
     margin_footnotes: Option<Arc<MarginFootnotesConfig>>,
     equations: Option<Arc<EquationMessagesConfig>>,
+    statements: Option<Arc<StatementConfig>>,
+    numbering: Arc<crate::markdown::numbering_config::CounterGroups>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct StatementConfig {
+    kinds: BTreeMap<String, StatementKind>,
+    reference_message: Option<MarkdownMessageConfig>,
+    cross_page_reference_message: Option<MarkdownMessageConfig>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct StatementKind {
+    numbered: bool,
+    message: Option<MarkdownMessageConfig>,
+    title_message: Option<MarkdownMessageConfig>,
+    unnumbered_message: Option<MarkdownMessageConfig>,
+    unnumbered_title_message: Option<MarkdownMessageConfig>,
+}
+
+impl StatementConfig {
+    pub(crate) fn kind_names(&self) -> impl Iterator<Item = &String> {
+        self.kinds.keys()
+    }
+    pub(crate) fn reference_message(&self, cross_page: bool) -> Option<&str> {
+        if cross_page {
+            self.cross_page_reference_message.as_ref()
+        } else {
+            self.reference_message.as_ref()
+        }
+        .map(MarkdownMessageConfig::value)
+    }
+    pub(crate) fn kind(&self, name: &str) -> Option<&StatementKind> {
+        self.kinds.get(name)
+    }
+    fn attach_source(&mut self, source: NamedSource<String>) {
+        for message in [
+            &mut self.reference_message,
+            &mut self.cross_page_reference_message,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            message.attach_source(source.clone());
+        }
+        for kind in self.kinds.values_mut() {
+            for message in [
+                &mut kind.message,
+                &mut kind.title_message,
+                &mut kind.unnumbered_message,
+                &mut kind.unnumbered_title_message,
+            ]
+            .into_iter()
+            .flatten()
+            {
+                message.attach_source(source.clone());
+            }
+        }
+    }
+}
+
+impl StatementKind {
+    pub(crate) fn numbered(&self) -> bool {
+        self.numbered
+    }
+
+    pub(crate) fn heading_message(&self, numbered: bool, titled: bool) -> Option<&str> {
+        match (numbered, titled) {
+            (true, false) => self.message.as_ref(),
+            (true, true) => self.title_message.as_ref(),
+            (false, false) => self.unnumbered_message.as_ref(),
+            (false, true) => self.unnumbered_title_message.as_ref(),
+        }
+        .map(MarkdownMessageConfig::value)
+    }
 }
 
 impl MarkdownConfig {
+    pub(crate) fn numbering(&self) -> &crate::markdown::numbering_config::CounterGroups {
+        &self.numbering
+    }
+    pub(crate) fn statements(&self) -> Option<&StatementConfig> {
+        self.statements.as_deref()
+    }
     pub(crate) fn extensions(&self) -> &[MarkdownExtension] {
         &self.extensions
     }
@@ -1194,6 +1285,9 @@ impl SiteConfig {
         if let Some(equations) = &mut self.markdown.equations {
             Arc::make_mut(equations).attach_source(diagnostics.named_source(path, source, "TOML"));
         }
+        if let Some(statements) = &mut self.markdown.statements {
+            Arc::make_mut(statements).attach_source(diagnostics.named_source(path, source, "TOML"));
+        }
         if let Some(highlighting) = &mut self.markdown.highlighting {
             Arc::make_mut(highlighting).stylesheet_source =
                 Some(diagnostics.named_source(path, source, "TOML"));
@@ -1214,6 +1308,9 @@ impl SiteConfig {
 
 #[derive(Debug, Diagnostic, Error)]
 pub(crate) enum Error {
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    NumberingDuplicate(#[from] Box<crate::markdown::numbering_config::DuplicateParticipant>),
     #[error(transparent)]
     #[diagnostic(transparent)]
     MathMacros(#[from] Box<crate::math_macros::Error>),
@@ -1250,6 +1347,31 @@ mod tests {
 
     fn config_from_raw(raw: RawSiteConfig) -> Result<SiteConfig, ConfigValueError> {
         SiteConfig::try_from((raw, Arc::new(NamedSource::new("test.toml", String::new()))))
+    }
+
+    #[test]
+    fn statement_kinds_and_counter_groups_are_checked() {
+        let text = r#"
+[i18n]
+default_locale = "en"
+[i18n.locales.en]
+direction = "ltr"
+[markdown.statements.kinds.theorem]
+message = "theorem"
+[markdown.numbering.groups]
+results = ["equation", "statement:theorem"]
+"#;
+        let raw: RawSiteConfig = toml::from_str(text).expect("valid TOML");
+        let config = config_from_raw(raw).expect("valid configuration");
+        let groups = &config.markdown.numbering;
+        use crate::markdown::numbering_config::Participant;
+        assert_eq!(
+            groups.group(&Participant::Equation),
+            groups.group(&Participant::Statement("theorem".into()))
+        );
+        let invalid = text.replace("statement:theorem", "statement:missing");
+        let raw: RawSiteConfig = toml::from_str(&invalid).expect("valid TOML");
+        assert!(config_from_raw(raw).is_err());
     }
 
     #[test]

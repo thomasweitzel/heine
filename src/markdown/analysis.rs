@@ -71,6 +71,9 @@ fn serialize_macros<S: serde::Serializer>(
 }
 
 impl MarkdownFacts {
+    pub(crate) fn include_math(&mut self, present: bool) {
+        self.math.present |= present;
+    }
     pub(crate) fn math_mode(&self) -> crate::config::MathMode {
         self.math.mode
     }
@@ -143,7 +146,7 @@ pub(crate) fn analyze(
         (fragments, collect_search_sections),
         None,
         None,
-        None,
+        (None, None),
     )
     .expect("analysis without checked relationships cannot fail")
 }
@@ -161,7 +164,7 @@ pub(crate) fn observe_citations(
         (None, false),
         None,
         Some(citations),
-        None,
+        (None, None),
     )
 }
 
@@ -175,6 +178,7 @@ pub(super) struct ValidationInputs<'a> {
     pub(super) renderer_sources: &'a std::collections::BTreeMap<String, crate::renderer::Source>,
     pub(super) citations: Option<&'a mut super::citation::Collector>,
     pub(super) equations: Option<&'a super::equation::EquationPlan>,
+    pub(super) statements: Option<&'a super::statement::StatementPlan>,
     pub(super) scan_renderer_requests: bool,
 }
 
@@ -211,7 +215,7 @@ pub(super) fn analyze_and_validate(
             },
         }),
         validation.citations,
-        validation.equations,
+        (validation.equations, validation.statements),
     )
 }
 
@@ -230,8 +234,12 @@ fn analyze_inner(
     search: (Option<&[String]>, bool),
     validation: Option<Validation<'_>>,
     mut citations: Option<&mut super::citation::Collector>,
-    equations: Option<&super::equation::EquationPlan>,
+    numbered: (
+        Option<&super::equation::EquationPlan>,
+        Option<&super::statement::StatementPlan>,
+    ),
 ) -> Result<MarkdownAnalysis, RenderError> {
+    let (equations, statements) = numbered;
     let (fragments, collect_search_sections) = search;
     let renderer_requests = if validation.is_none_or(|validation| validation.scan_renderer_requests)
     {
@@ -262,8 +270,27 @@ fn analyze_inner(
     let mut request_index = 0;
     let mut math_present = false;
     let mut equation_reference = None;
+    let mut statement_reference = None;
+    let mut statement_titles = collect_search_sections.then(|| {
+        statements
+            .into_iter()
+            .flat_map(|plan| plan.search_titles(config))
+            .peekable()
+    });
 
     while let Some((event, span)) = events.next() {
+        if let Some(titles) = &mut statement_titles {
+            while titles
+                .peek()
+                .is_some_and(|(offset, _)| *offset <= span.start)
+            {
+                if let Some((_, title)) = titles.next() {
+                    append_boundary(&mut section.text);
+                    section.text.push_str(&title);
+                    append_boundary(&mut section.text);
+                }
+            }
+        }
         while request_index < renderer_requests.len()
             && renderer_requests[request_index].span().end <= span.start
         {
@@ -276,14 +303,20 @@ fn analyze_inner(
         if !inside_request && let Some(plan) = equations {
             match &event {
                 Event::Start(Tag::Link { dest_url, .. }) => {
-                    equation_reference = dest_url
-                        .strip_prefix("eq:")
-                        .and_then(|label| plan.reference_value(label))
-                        .map(|number| (number, true));
+                    equation_reference = super::equation::equation_destination(dest_url).and_then(
+                        |(label, number_only)| {
+                            plan.reference_value(label)
+                                .map(|number| (number, true, number_only))
+                        },
+                    );
                 }
                 Event::End(TagEnd::Link) => {
-                    if let Some((number, true)) = equation_reference.take() {
-                        let number = format!("({number})");
+                    if let Some((number, true, number_only)) = equation_reference.take() {
+                        let number = if number_only {
+                            number.to_string()
+                        } else {
+                            format!("({number})")
+                        };
                         text.push(&number);
                         if collect_search_sections {
                             section.text.push_str(&number);
@@ -294,13 +327,32 @@ fn analyze_inner(
                     }
                 }
                 _ => {
-                    if let Some((_, empty)) = &mut equation_reference {
+                    if let Some((_, empty, _)) = &mut equation_reference {
                         *empty = false;
                     }
                 }
             }
             if plan.is_label_event(&span) {
                 continue;
+            }
+        }
+        if !inside_request && let Some(plan) = statements {
+            match &event {
+                Event::Start(Tag::Link { dest_url, .. }) => {
+                    statement_reference = plan.reference_text(dest_url).map(|text| (text, true));
+                }
+                Event::End(TagEnd::Link) => {
+                    if let Some((text, true)) = statement_reference.take()
+                        && let Some(collector) = &mut citations
+                    {
+                        collector.observe(input, &Event::Text(text.to_owned().into()), &span);
+                    }
+                }
+                _ => {
+                    if let Some((_, empty)) = &mut statement_reference {
+                        *empty = false;
+                    }
+                }
             }
         }
         let is_math = matches!(event, Event::InlineMath(_) | Event::DisplayMath(_));
@@ -425,6 +477,13 @@ fn analyze_inner(
         collector.finish();
     }
     if collect_search_sections {
+        if let Some(titles) = statement_titles {
+            for (_, title) in titles {
+                append_boundary(&mut section.text);
+                section.text.push_str(&title);
+                append_boundary(&mut section.text);
+            }
+        }
         section.finish_into(&mut sections);
     }
     let word_count = text.value.unicode_words().count() as u64;

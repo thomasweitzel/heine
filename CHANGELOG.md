@@ -32,6 +32,20 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Added
+
+- **Numbered statements.** Define localized statement kinds, share counters
+  with equations, and reference results within or across pages. Statements can
+  have titles and custom tags; `stmt-number:` and `eq-number:` links show a
+  value without a kind or parentheses. See the [math guide](docs/math.md#number-and-reference-statements).
+
+### Changed
+
+- **Starter kit stylesheet.** Starter kit 0.4.4 publishes its updated stylesheet
+  as `assets/css/styles.v4.css`. **Migration:** When updating an existing
+  starter kit, replace `assets/css/styles.v3.css` with the new path in any
+  licensing group or other explicit asset references.
+
 ## [0.16.3] - 2026-12-23
 
 ### Fixed

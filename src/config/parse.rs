@@ -31,8 +31,8 @@ use super::{
     MarginFootnotesConfig, MarkdownConfig, MarkdownExtension, MarkdownMessageConfig, MathMode,
     MissingLanguage, OutputDirectory, ReadingTimeConfig, SearchConfig, SearchDefinition,
     SearchName, SeriesConfig, SeriesDefinition, SeriesName, SiteConfig, SiteSettings,
-    SitemapConfig, TablesConfig, TaxonomiesConfig, TaxonomyDefinition, TaxonomyName,
-    TermCounterpart, TermCounterpartGroup,
+    SitemapConfig, StatementConfig, StatementKind, TablesConfig, TaxonomiesConfig,
+    TaxonomyDefinition, TaxonomyName, TermCounterpart, TermCounterpartGroup,
 };
 
 #[derive(Debug, Deserialize)]
@@ -64,6 +64,19 @@ pub(super) struct RawSiteConfig {
     #[serde(default)]
     renderers: BTreeMap<toml::Spanned<String>, renderer::RawProfile>,
     kit: Option<RawKitSelection>,
+}
+
+impl RawSiteConfig {
+    pub(super) fn duplicate_counter_participant(&self) -> Option<(&str, SourceSpan, SourceSpan)> {
+        let groups = &self.markdown.numbering.as_ref()?.groups;
+        crate::markdown::numbering_config::duplicate_participant(groups.values().flat_map(
+            |members| {
+                members
+                    .iter()
+                    .map(|member| (member.get_ref().as_str(), member.span().into()))
+            },
+        ))
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -231,6 +244,8 @@ struct RawMarkdownConfig {
     tables: Option<RawTablesConfig>,
     margin_footnotes: Option<RawMarginFootnotesConfig>,
     equations: Option<RawEquationMessagesConfig>,
+    statements: Option<RawStatementsConfig>,
+    numbering: Option<RawNumberingConfig>,
 }
 
 impl Default for RawMarkdownConfig {
@@ -243,8 +258,36 @@ impl Default for RawMarkdownConfig {
             tables: None,
             margin_footnotes: None,
             equations: None,
+            statements: None,
+            numbering: None,
         }
     }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawStatementsConfig {
+    #[serde(default)]
+    kinds: BTreeMap<toml::Spanned<String>, RawStatementKind>,
+    reference_message: Option<toml::Spanned<String>>,
+    cross_page_reference_message: Option<toml::Spanned<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawStatementKind {
+    numbered: Option<bool>,
+    message: Option<toml::Spanned<String>>,
+    title_message: Option<toml::Spanned<String>>,
+    unnumbered_message: Option<toml::Spanned<String>>,
+    unnumbered_title_message: Option<toml::Spanned<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawNumberingConfig {
+    #[serde(default)]
+    groups: BTreeMap<toml::Spanned<String>, Vec<toml::Spanned<String>>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -617,6 +660,92 @@ impl TryFrom<(RawSiteConfig, Arc<NamedSource<String>>)> for SiteConfig {
                 })
             })
             .transpose()?;
+        let statements = raw.markdown.statements.map(|raw| {
+            let mut kinds = BTreeMap::new();
+            for (name, kind) in raw.kinds {
+                if !crate::markdown::numbered::valid_label(name.get_ref()) {
+                    return Err(ConfigValueError { span: name.span().into(), message: "statement kind must start with an ASCII letter and contain only ASCII letters, digits, underscores, or hyphens".into() });
+                }
+                let message = |value: Option<toml::Spanned<String>>, field| {
+                    value.map(|value| MarkdownMessageConfig::parse(value, field)).transpose()
+                };
+                kinds.insert(name.into_inner(), StatementKind {
+                    numbered: kind.numbered.unwrap_or(true),
+                    message: message(kind.message, "markdown.statements.kinds.message")?,
+                    title_message: message(kind.title_message, "markdown.statements.kinds.title_message")?,
+                    unnumbered_message: message(kind.unnumbered_message, "markdown.statements.kinds.unnumbered_message")?,
+                    unnumbered_title_message: message(kind.unnumbered_title_message, "markdown.statements.kinds.unnumbered_title_message")?,
+                });
+            }
+            Ok::<_, ConfigValueError>(StatementConfig {
+                kinds,
+                reference_message: raw.reference_message.map(|value| MarkdownMessageConfig::parse(value, "markdown.statements.reference_message")).transpose()?,
+                cross_page_reference_message: raw.cross_page_reference_message.map(|value| MarkdownMessageConfig::parse(value, "markdown.statements.cross_page_reference_message")).transpose()?,
+            })
+        }).transpose()?;
+        let mut group_sources = BTreeMap::new();
+        let mut group_values = BTreeMap::new();
+        if let Some(numbering) = raw.markdown.numbering {
+            for (name, members) in numbering.groups {
+                group_sources.insert(
+                    name.get_ref().clone(),
+                    (
+                        name.span(),
+                        members
+                            .iter()
+                            .map(|member| (member.get_ref().clone(), member.span()))
+                            .collect::<Vec<_>>(),
+                    ),
+                );
+                group_values.insert(
+                    name.into_inner(),
+                    members.into_iter().map(toml::Spanned::into_inner).collect(),
+                );
+            }
+        }
+        let kinds = statements
+            .as_ref()
+            .map(|config| config.kinds.keys().cloned().collect())
+            .unwrap_or_default();
+        let numbering =
+            crate::markdown::numbering_config::CounterGroups::parse(&kinds, &group_values)
+                .map_err(|error| {
+                    use crate::markdown::numbering_config::GroupError;
+                    let (span, message) = match error {
+                        GroupError::InvalidName(name) => (
+                            group_sources[&name].0.clone(),
+                            format!("invalid counter group name {name:?}"),
+                        ),
+                        GroupError::UnknownParticipant(name) => {
+                            let span = group_sources
+                                .values()
+                                .flat_map(|(_, members)| members)
+                                .find(|(member, _)| member == &name)
+                                .map(|(_, span)| span.clone())
+                                .unwrap_or_default();
+                            (span, format!("unknown counter participant {name:?}"))
+                        }
+                        GroupError::DuplicateParticipant(name) => {
+                            let span = group_sources
+                                .values()
+                                .flat_map(|(_, members)| members)
+                                .filter(|(member, _)| member == &name)
+                                .nth(1)
+                                .map(|(_, span)| span.clone())
+                                .unwrap_or_default();
+                            (
+                                span,
+                                format!(
+                                    "counter participant {name:?} belongs to more than one group"
+                                ),
+                            )
+                        }
+                    };
+                    ConfigValueError {
+                        span: span.into(),
+                        message,
+                    }
+                })?;
         let mut collections = BTreeMap::new();
         for (name, definition) in raw.collections {
             let span = name.span();
@@ -670,6 +799,8 @@ impl TryFrom<(RawSiteConfig, Arc<NamedSource<String>>)> for SiteConfig {
                 tables: tables.map(std::sync::Arc::new),
                 margin_footnotes: margin_footnotes.map(std::sync::Arc::new),
                 equations: equations.map(std::sync::Arc::new),
+                statements: statements.map(std::sync::Arc::new),
+                numbering: std::sync::Arc::new(numbering),
             },
             reading_time,
             i18n: I18nConfig {

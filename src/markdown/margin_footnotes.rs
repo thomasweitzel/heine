@@ -42,6 +42,7 @@ pub(crate) struct RenderContext<'a> {
     pub(crate) replacements: &'a [super::RendererReplacement],
     pub(crate) citations: &'a [super::citation::Replacement],
     pub(crate) equations: Option<&'a super::equation::EquationPlan>,
+    pub(crate) statements: Option<&'a super::statement::StatementPlan>,
 }
 
 #[derive(Debug, Clone)]
@@ -566,6 +567,10 @@ fn transformed_events(
     let events = super::citation::replace_events(events, context.citations)?;
     let events = match context.equations {
         Some(plan) => plan.apply(events),
+        None => events,
+    };
+    let events = match context.statements {
+        Some(plan) => plan.apply(events)?,
         None => events,
     };
     let mut in_definition = 0usize;

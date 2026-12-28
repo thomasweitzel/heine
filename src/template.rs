@@ -356,6 +356,18 @@ enum RelatedTemplateSource {
     #[error(transparent)]
     #[diagnostic(transparent)]
     Publication(#[from] PublicationSource),
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    HiddenTarget(#[from] HiddenComponentTarget),
+}
+
+#[derive(Debug, Diagnostic, Error)]
+#[error("target in a potentially hidden component")]
+struct HiddenComponentTarget {
+    #[source_code]
+    source_code: miette::NamedSource<String>,
+    #[label("target declared here")]
+    span: miette::SourceSpan,
 }
 
 #[derive(Debug, Diagnostic, Error)]
@@ -449,6 +461,10 @@ impl TemplateEngine {
                     .unwrap_or_default(),
                 context.page.as_ref().and_then(|page| page.page.citations()),
                 context.page.as_ref().and_then(|page| page.page.equations()),
+                context
+                    .page
+                    .as_ref()
+                    .and_then(|page| page.page.statements()),
             )
             .map_err(|message| {
                 Error::source_aware_render_error(template, rendering, &self.sources, None, message)
@@ -654,6 +670,7 @@ impl TemplateEngine {
                             .filter(|citation| citation.content == name)
                             .map_or(&[], |citation| &citation.replacements),
                         equations: page.equations().filter(|plan| plan.content() == name),
+                        statements: page.statements().filter(|plan| plan.content == name),
                     },
                     footnotes.plan(),
                     &labels,
@@ -675,6 +692,7 @@ impl TemplateEngine {
                             .filter(|citation| citation.content == name)
                             .map_or(&[], |citation| &citation.replacements),
                         equations: page.equations().filter(|plan| plan.content() == name),
+                        statements: page.statements().filter(|plan| plan.content == name),
                     },
                     plan.calls(),
                     |call, body| self.render_markdown_component(call, body, context),
@@ -738,6 +756,11 @@ impl TemplateEngine {
                     "component {:?} may hide its body, which cannot contain Markdown headings",
                     call.name
                 )),
+            );
+        }
+        if may_hide && let Some(span) = &call.target_span {
+            return Err(
+                crate::markdown::component::ComponentRenderFailure::HiddenTarget(span.clone()),
             );
         }
         if call.arguments.contains_key("body")
@@ -848,6 +871,19 @@ impl Error {
                     span: call.header_span.into(),
                 };
                 match *failure {
+                    crate::markdown::component::ComponentRenderFailure::HiddenTarget(span) => {
+                        Self::Detailed(Box::new(TemplateDiagnostic {
+                            stage: "render",
+                            rendering: format!(" (while rendering {rendering})"),
+                            template: source.display_path.display().to_string(),
+                            message: "a component that may hide its body cannot contain statement or equation targets".into(),
+                            source_code: call_location.source_code.clone(),
+                            label: "component used here".into(),
+                            span: call_location.span,
+                            help: Some("move the target outside the potentially hidden body".into()),
+                            related: vec![HiddenComponentTarget { source_code: call_location.source_code.clone(), span: span.into() }.into()],
+                        }))
+                    }
                     crate::markdown::component::ComponentRenderFailure::Contract(message) => {
                         Self::Detailed(Box::new(TemplateDiagnostic {
                             stage: "render",

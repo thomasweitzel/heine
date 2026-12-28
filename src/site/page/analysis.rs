@@ -118,9 +118,6 @@ impl Page {
                     ))
                 })?
             };
-            let input = component_plan
-                .as_ref()
-                .map_or(authored, crate::markdown::ComponentPlan::normalized);
             let fragments = self
                 .toc
                 .as_ref()
@@ -130,7 +127,32 @@ impl Page {
                 .equations
                 .as_ref()
                 .filter(|plan| plan.content() == name);
-            let needs_heading_texts = equation_plan.is_some() && fragments.is_some();
+            if let Some(component) = &mut component_plan {
+                if let Some(plan) = equation_plan {
+                    component.record_targets(plan.target_spans());
+                }
+                if let Some(plan) = self
+                    .statements
+                    .as_ref()
+                    .filter(|plan| plan.content == *name)
+                {
+                    component.record_targets(plan.target_spans());
+                }
+            }
+            let base = component_plan
+                .as_ref()
+                .map_or(authored, crate::markdown::ComponentPlan::normalized);
+            let input = self
+                .statements
+                .as_ref()
+                .filter(|plan| plan.content == *name)
+                .map_or(base, |plan| plan.normalized(base));
+            let needs_heading_texts = (equation_plan.is_some()
+                || self
+                    .statements
+                    .as_ref()
+                    .is_some_and(|plan| plan.content == *name))
+                && fragments.is_some();
             let mut citation_collector = if self
                 .citations
                 .as_ref()
@@ -156,6 +178,10 @@ impl Page {
                 renderer_sources: &self.renderer_sources,
                 citations: citation_collector.as_mut(),
                 equations: equation_plan,
+                statements: self
+                    .statements
+                    .as_ref()
+                    .filter(|plan| plan.content == *name),
                 scan_renderer_requests: !segmented,
             };
             let analysis = if segmented {
@@ -302,7 +328,11 @@ impl Page {
                 || self
                     .equations
                     .as_ref()
-                    .is_some_and(|plan| plan.content() == name);
+                    .is_some_and(|plan| plan.content() == name)
+                || self
+                    .statements
+                    .as_ref()
+                    .is_some_and(|plan| plan.content == *name);
             let renderer_source = analysis
                 .renderer_requests
                 .iter()
@@ -552,6 +582,22 @@ impl Page {
                         ))
                     })?;
                 }
+                if let Some(plan) = self
+                    .statements
+                    .as_mut()
+                    .filter(|plan| plan.content == *name)
+                {
+                    plan.rebase(&offsets).map_err(|span| {
+                        Box::new(crate::markdown::source_error(
+                            &source.display_path,
+                            authored,
+                            crate::markdown::RenderError::Statement {
+                                message: "renderer directive crosses a statement boundary".into(),
+                                span,
+                            },
+                        ))
+                    })?;
+                }
                 if let Some(plan) = self.citations.as_mut().filter(|plan| plan.content == *name) {
                     plan.rebase(&offsets).map_err(|span| {
                         Box::new(crate::markdown::source_error(
@@ -604,6 +650,13 @@ impl Page {
                 );
             }
             let mut input_facts = analysis.facts;
+            if let Some(plan) = self
+                .statements
+                .as_ref()
+                .filter(|plan| plan.content == *name)
+            {
+                input_facts.include_math(plan.title_has_math());
+            }
             input_facts.set_math_macros(self.markdown_macros[name].clone());
             facts.insert(name.clone(), input_facts);
             renderer_requests.insert(name.clone(), analysis.renderer_requests);

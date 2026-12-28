@@ -31,6 +31,7 @@ pub(super) struct MarkdownContent<'a> {
     pub(super) has_components: bool,
     pub(super) citations: Option<&'a crate::site::CitationView>,
     pub(super) equations: Option<&'a crate::markdown::equation::EquationPlan>,
+    pub(super) statements: Option<&'a crate::markdown::statement::StatementPlan>,
 }
 
 /// The only bridge from Tera's dynamic render state back to validated Heine
@@ -128,6 +129,7 @@ pub(super) enum SourceAwareRenderKind {
     MarkdownComponents,
     Citations,
     Equations,
+    Statements,
 }
 
 impl SourceAwareRenderKind {
@@ -138,6 +140,7 @@ impl SourceAwareRenderKind {
             Self::MarkdownComponents => "block-component",
             Self::Citations => "citation",
             Self::Equations => "equation",
+            Self::Statements => "statement",
         }
     }
 }
@@ -583,6 +586,7 @@ impl TemplateRuntime {
             footnotes,
             has_components: components.is_some(),
             equations: page.equations().filter(|plan| plan.content() == name),
+            statements: page.statements().filter(|plan| plan.content == name),
             citations: page
                 .citations()
                 .filter(|citations| citations.content == name),
@@ -621,7 +625,12 @@ impl TemplateRuntime {
             .equations()
             .and_then(|plan| page.content_markdown(plan.content()))
             .is_some_and(|(content, _, _)| content == input);
-        Ok(selected_toc
+        let selected_statements = page
+            .statements()
+            .and_then(|plan| page.content_markdown(&plan.content))
+            .is_some_and(|(content, _, _)| content == input);
+        Ok(selected_statements
+            || selected_toc
             || selected_footnotes
             || selected_component
             || selected_citations
@@ -665,6 +674,7 @@ impl TemplateRuntime {
         components: impl IntoIterator<Item = String>,
         citations: Option<&crate::site::CitationView>,
         equations: Option<&crate::markdown::equation::EquationPlan>,
+        statements: Option<&crate::markdown::statement::StatementPlan>,
     ) -> Result<(), String> {
         self.source_aware_outputs
             .lock()
@@ -700,6 +710,13 @@ impl TemplateRuntime {
             current.push(SourceAwareRender {
                 kind: SourceAwareRenderKind::Equations,
                 content: equations.content().to_owned(),
+                calls: 0,
+            });
+        }
+        if let Some(statements) = statements {
+            current.push(SourceAwareRender {
+                kind: SourceAwareRenderKind::Statements,
+                content: statements.content.clone(),
                 calls: 0,
             });
         }

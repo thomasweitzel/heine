@@ -19,6 +19,7 @@ use thiserror::Error;
 
 mod fluent;
 pub(crate) mod number;
+mod required_argument;
 mod resources;
 pub(crate) mod temporal;
 

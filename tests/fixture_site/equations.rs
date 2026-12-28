@@ -1,5 +1,63 @@
 use super::*;
 
+#[test]
+fn equation_number_only_references_keep_explicit_link_text() {
+    let fixture = fixture_for(
+        "katex",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\nprefix='2'\n",
+        "See ([](eq-number:a)) and [the result](eq-number:a).\n\n$$x$$ {#eq-a}\n",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("number-only references build");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("#__heine-equation-a\">2.1</a>"), "{output}");
+    assert!(
+        output.contains("#__heine-equation-a\">the result</a>"),
+        "{output}"
+    );
+}
+
+#[test]
+fn equation_number_only_reference_in_heading_reaches_toc() {
+    let fixture = fixture_for(
+        "mathml",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n[toc]\ncontent='main'\n",
+        "## Formula [](eq-number:a)\n\n$$x$$ {#eq-a}\n",
+    );
+    fixture.write(
+        "templates/page.tera",
+        "{% for h in page.toc.headings %}[{{ h.text }}]{% endfor %}{{ markdown(content='main') }}",
+    );
+    build_at(fixture.path(), BuildMode::Full).expect("number in heading builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("[Formula 1]"), "{output}");
+}
+
+#[test]
+fn cross_page_number_only_equation_reference_uses_accessible_message() {
+    let fixture = fixture_for(
+        "mathml",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        "See [](eq-number:chapter/index#a) and [details](eq-number:chapter/index#a).\n",
+    );
+    fixture.write("heine.toml", "[markdown]\nmath='mathml'\n[markdown.equations]\nreference_message='equation'\ncross_page_reference_message='equation-page'\n");
+    fixture.write(
+        "locales/en/site.ftl",
+        "equation = Equation { $value }\nequation-page = Equation { $value } in { $title }\n",
+    );
+    fixture.write("content/en/chapter/index.page", "template='page.tera'\ntitle='A & B'\ncontent.main='main.md'\n[equations]\ncontent='main'\nprefix='2'\n");
+    fixture.write("content/en/chapter/main.md", "$$x$$ {#eq-a}\n");
+    build_at(fixture.path(), BuildMode::Full).expect("cross-page number-only reference builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(
+        output.contains("aria-label=\"Equation ") && output.contains("A &amp; B"),
+        "{output}"
+    );
+    assert!(
+        output.contains(">2.1</a>") && output.contains(">details</a>"),
+        "{output}"
+    );
+}
+
 fn fixture_for(mode: &str, page: &str, markdown: &str) -> Fixture {
     let fixture = Fixture::new();
     fixture.write("heine.toml", &format!("[markdown]\nmath = '{mode}'\n"));
@@ -430,6 +488,52 @@ fn quick_build_updates_every_paginated_cross_page_reference() {
             "{path}: {output}"
         );
     }
+}
+
+#[test]
+fn quick_build_updates_references_to_multiple_equation_targets() {
+    let fixture = fixture_for(
+        "katex",
+        "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
+        "See [](eq:first/index#value), [](eq:second/index#value), and [again](eq:first/index#value).\n",
+    );
+    for name in ["first", "second"] {
+        fixture.write(
+            format!("content/en/{name}/index.page"),
+            "template='page.tera'\ncontent.main='main.md'\n[equations]\ncontent='main'\n",
+        );
+        fixture.write(format!("content/en/{name}/main.md"), "$$x$$ {#eq-value}\n");
+    }
+    build_at(fixture.path(), BuildMode::Full).expect("initial build");
+    let output_path = fixture.path().join("public/index.html");
+    let output_time = fs::metadata(&output_path).unwrap().modified().unwrap();
+    let earlier = output_time - Duration::from_secs(2);
+    for source in ["content/en/first/index.page", "content/en/first/main.md"] {
+        fs::File::open(fixture.path().join(source))
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(earlier))
+            .unwrap();
+    }
+    let second = "content/en/second/main.md";
+    fixture.write(second, "$$y$$ {#eq-earlier}\n\n$$x$$ {#eq-value}\n");
+    fs::File::open(fixture.path().join(second))
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(output_time + Duration::from_secs(2)))
+        .unwrap();
+    build_at(fixture.path(), BuildMode::Quick).expect("quick build after target edit");
+    let output = fs::read_to_string(output_path).unwrap();
+    for (name, value) in [("first", 1), ("second", 2)] {
+        assert!(
+            output.contains(&format!(
+                "/{name}/index.html#__heine-equation-value\">({value})</a>"
+            )),
+            "{name}: {output}"
+        );
+    }
+    assert!(
+        output.contains("/first/index.html#__heine-equation-value\">again</a>"),
+        "{output}"
+    );
 }
 
 #[test]
@@ -1138,7 +1242,7 @@ fn equation_references_in_headings_match_the_table_of_contents() {
 }
 
 #[test]
-fn references_work_in_component_bodies_and_labels_are_restricted_to_top_level() {
+fn references_and_equation_targets_work_in_visible_component_bodies() {
     let fixture = fixture_for(
         "katex",
         "template='page.tera'\ncontent.main='index.md'\n[equations]\ncontent='main'\n",
@@ -1158,9 +1262,16 @@ fn references_work_in_component_bodies_and_labels_are_restricted_to_top_level() 
         "content/en/index.md",
         ":::component[site.note]\n$$x$$ {#eq-a}\n:::\n",
     );
+    build_at(fixture.path(), BuildMode::Full).expect("component equation builds");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains("id=\"__heine-equation-a\""), "{output}");
+    fixture.write(
+        "templates/components.tera",
+        "{% component site.note() {\"heine.body_may_hide\": true} %}<details>{{ body }}</details>{% endcomponent site.note %}",
+    );
     let error =
-        build_at(fixture.path(), BuildMode::Full).expect_err("component label is unsupported");
-    assert!(format!("{error:?}").contains("top-level"));
+        build_at(fixture.path(), BuildMode::Full).expect_err("hidden target is unsupported");
+    assert!(format!("{error:?}").contains("cannot contain statement or equation targets"));
 }
 
 #[test]

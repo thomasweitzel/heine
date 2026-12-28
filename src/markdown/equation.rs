@@ -2,7 +2,6 @@
 
 use std::{
     collections::{BTreeMap, btree_map::Entry},
-    fmt,
     ops::Range,
     path::{Path, PathBuf},
 };
@@ -12,84 +11,33 @@ use thiserror::Error;
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
-/// An authored component of an equation number, checked for safe output.
+use super::numbered::{
+    CounterGroup, Counters, NumberPrefix, NumberTag, NumberedDisplay, NumberedTarget,
+    NumberedValue, PendingReference, duplicate_value, valid_label,
+};
+
+/// Distinguishes equation targets from other numbered-content namespaces.
 #[derive(Debug, Clone)]
-pub(crate) struct EquationPrefix(String);
+pub(crate) enum EquationReference {}
 
-impl EquationPrefix {
-    pub(crate) fn parse(value: &str) -> Option<Self> {
-        let bytes = value.as_bytes();
-        if bytes.first().is_some_and(u8::is_ascii_alphanumeric)
-            && bytes.last().is_some_and(u8::is_ascii_alphanumeric)
-            && bytes
-                .iter()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
-        {
-            Some(Self(value.to_owned()))
-        } else {
-            None
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum EquationValue<'a> {
-    Automatic {
-        prefix: Option<&'a EquationPrefix>,
-        number: usize,
-    },
-    Custom(&'a str),
-}
-
-impl fmt::Display for EquationValue<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Custom(value) => formatter.write_str(value),
-            Self::Automatic { prefix, number } => {
-                if let Some(prefix) = prefix {
-                    write!(formatter, "{}.", prefix.0)?;
-                }
-                number.fmt(formatter)
-            }
-        }
-    }
+pub(super) fn equation_destination(value: &str) -> Option<(&str, bool)> {
+    value
+        .strip_prefix("eq:")
+        .map(|label| (label, false))
+        .or_else(|| value.strip_prefix("eq-number:").map(|label| (label, true)))
 }
 
 /// Resolved equation labels for one declared Markdown input.
 #[derive(Debug, Clone)]
 pub(crate) struct EquationPlan {
     content: String,
-    prefix: Option<EquationPrefix>,
-    equations: Vec<Equation>,
+    pub(super) prefix: Option<NumberPrefix>,
+    pub(super) equations: Vec<Equation>,
     indices: BTreeMap<String, usize>,
-    pending: Vec<PendingReference>,
-    external: BTreeMap<String, ResolvedReference>,
+    pending: Vec<PendingReference<EquationReference>>,
+    external: BTreeMap<String, NumberedTarget>,
     empty_references: BTreeMap<String, Range<usize>>,
     accessible_names: BTreeMap<String, String>,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct PendingReference {
-    pub(crate) destination: String,
-    separator: usize,
-    pub(crate) span: Range<usize>,
-}
-
-impl PendingReference {
-    pub(crate) fn page(&self) -> &str {
-        &self.destination[..self.separator]
-    }
-
-    pub(crate) fn label(&self) -> &str {
-        &self.destination[self.separator + 1..]
-    }
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct ResolvedReference {
-    href: String,
-    prefix: Option<EquationPrefix>,
-    display: EquationDisplay,
 }
 
 pub(crate) enum EquationPlanError {
@@ -98,18 +46,62 @@ pub(crate) enum EquationPlanError {
 }
 
 impl EquationPlan {
+    pub(crate) fn set_prefix(&mut self, prefix: Option<NumberPrefix>) {
+        self.prefix = prefix;
+    }
+
+    pub(crate) fn prefix(&self) -> Option<&NumberPrefix> {
+        self.prefix.as_ref()
+    }
+
+    pub(crate) fn check_display_values(
+        &self,
+        path: &Path,
+        authored: &str,
+    ) -> Result<(), EquationPlanError> {
+        if self
+            .equations
+            .iter()
+            .any(|item| matches!(item.display, NumberedDisplay::Custom(_)))
+            && let Some((value, first, second)) =
+                duplicate_value(self.equations.iter().map(|item| {
+                    (
+                        CounterGroup::Equation,
+                        item.value(self.prefix.as_ref()),
+                        &item.label_span,
+                    )
+                }))
+        {
+            return Err(EquationPlanError::Equation(Box::new(
+                EquationDiagnostic::new(
+                    path,
+                    authored,
+                    Problem::DuplicateValue {
+                        value,
+                        first: first.clone(),
+                        second: second.clone(),
+                    },
+                ),
+            )));
+        }
+        Ok(())
+    }
     pub(crate) fn content(&self) -> &str {
         &self.content
     }
 
+    pub(crate) fn target_spans(&self) -> impl Iterator<Item = &Range<usize>> {
+        self.equations.iter().map(|equation| &equation.label_span)
+    }
+
     pub(crate) fn resolve(
         content: String,
-        prefix: Option<EquationPrefix>,
+        prefix: Option<NumberPrefix>,
         path: &Path,
         input: &str,
         authored: &str,
         config: &crate::config::MarkdownConfig,
-        components: &[super::component::ComponentCall],
+        defer_collisions: bool,
     ) -> Result<Self, EquationPlanError> {
         let requests = super::renderer_request::parse(input).map_err(|error| {
             EquationPlanError::Markdown(Box::new(super::source_error(
@@ -126,7 +118,6 @@ impl EquationPlan {
         } = plan_inner(
             input,
             super::options(config),
-            components,
             &requests,
             config.equations().is_some(),
         )
@@ -148,32 +139,30 @@ impl EquationPlan {
                 ),
             )));
         }
-        if equations
-            .iter()
-            .any(|equation| matches!(equation.display, EquationDisplay::Custom(_)))
+        if !defer_collisions
+            && equations
+                .iter()
+                .any(|equation| matches!(equation.display, NumberedDisplay::Custom(_)))
+            && let Some((value, first, second)) =
+                duplicate_value(equations.iter().map(|equation| {
+                    (
+                        CounterGroup::Equation,
+                        equation.value(prefix.as_ref()),
+                        &equation.label_span,
+                    )
+                }))
         {
-            let mut displayed = BTreeMap::new();
-            for equation in &equations {
-                let value = equation.value(prefix.as_ref()).to_string();
-                match displayed.entry(value) {
-                    Entry::Vacant(entry) => {
-                        entry.insert(equation.label_span.clone());
-                    }
-                    Entry::Occupied(entry) => {
-                        return Err(EquationPlanError::Equation(Box::new(
-                            EquationDiagnostic::new(
-                                path,
-                                authored,
-                                Problem::DuplicateValue {
-                                    value: entry.key().clone(),
-                                    first: entry.get().clone(),
-                                    second: equation.label_span.clone(),
-                                },
-                            ),
-                        )));
-                    }
-                }
-            }
+            return Err(EquationPlanError::Equation(Box::new(
+                EquationDiagnostic::new(
+                    path,
+                    authored,
+                    Problem::DuplicateValue {
+                        value,
+                        first: first.clone(),
+                        second: second.clone(),
+                    },
+                ),
+            )));
         }
         Ok(Self {
             content,
@@ -191,7 +180,7 @@ impl EquationPlan {
         self.indices.contains_key(label)
     }
 
-    pub(crate) fn reference_value(&self, destination: &str) -> Option<EquationValue<'_>> {
+    pub(crate) fn reference_value(&self, destination: &str) -> Option<NumberedValue<'_>> {
         if let Some(target) = self.external.get(destination) {
             Some(target.value())
         } else {
@@ -201,26 +190,18 @@ impl EquationPlan {
         }
     }
 
-    pub(crate) fn pending(&self) -> &[PendingReference] {
+    pub(crate) fn pending(&self) -> &[PendingReference<EquationReference>] {
         &self.pending
     }
 
-    pub(crate) fn target(&self, label: &str, href: String) -> Option<ResolvedReference> {
+    pub(crate) fn target(&self, label: &str, href: String) -> Option<NumberedTarget> {
         self.indices
             .get(label)
             .map(|&index| &self.equations[index])
-            .map(|equation| ResolvedReference {
-                href,
-                prefix: if matches!(equation.display, EquationDisplay::Automatic(_)) {
-                    self.prefix.clone()
-                } else {
-                    None
-                },
-                display: equation.display.clone(),
-            })
+            .map(|equation| NumberedTarget::new(href, &equation.display, self.prefix.as_ref()))
     }
 
-    pub(crate) fn set_external(&mut self, references: BTreeMap<String, ResolvedReference>) {
+    pub(crate) fn set_external(&mut self, references: BTreeMap<String, NumberedTarget>) {
         self.external = references;
         self.pending = Vec::new();
     }
@@ -430,40 +411,16 @@ impl EquationDiagnostic {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Equation {
+pub(super) struct Equation {
     label: String,
-    span: Range<usize>,
-    label_span: Range<usize>,
-    display: EquationDisplay,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum EquationDisplay {
-    Automatic(usize),
-    Custom(Box<str>),
-}
-
-impl EquationDisplay {
-    fn value<'a>(&'a self, prefix: Option<&'a EquationPrefix>) -> EquationValue<'a> {
-        match self {
-            Self::Automatic(number) => EquationValue::Automatic {
-                prefix,
-                number: *number,
-            },
-            Self::Custom(value) => EquationValue::Custom(value),
-        }
-    }
+    pub(super) span: Range<usize>,
+    pub(super) label_span: Range<usize>,
+    pub(super) display: NumberedDisplay,
 }
 
 impl Equation {
-    fn value<'a>(&'a self, prefix: Option<&'a EquationPrefix>) -> EquationValue<'a> {
+    pub(super) fn value<'a>(&'a self, prefix: Option<&'a NumberPrefix>) -> NumberedValue<'a> {
         self.display.value(prefix)
-    }
-}
-
-impl ResolvedReference {
-    fn value(&self) -> EquationValue<'_> {
-        self.display.value(self.prefix.as_ref())
     }
 }
 
@@ -514,19 +471,19 @@ enum Problem {
 #[cfg(test)]
 fn plan(source: &str) -> Result<Vec<Equation>, Problem> {
     let requests = super::renderer_request::parse(source).unwrap_or_default();
-    plan_inner(source, Options::ENABLE_MATH, &[], &requests, false).map(|plan| plan.equations)
+    plan_inner(source, Options::ENABLE_MATH, &requests, false).map(|plan| plan.equations)
 }
 
 struct PlannedEquations {
     equations: Vec<Equation>,
     indices: BTreeMap<String, usize>,
-    pending: Vec<PendingReference>,
+    pending: Vec<PendingReference<EquationReference>>,
     empty_references: BTreeMap<String, Range<usize>>,
 }
 
 struct Candidate {
     label: String,
-    tag: Option<String>,
+    tag: Option<NumberTag>,
     label_span: Range<usize>,
     math_span: Range<usize>,
 }
@@ -534,7 +491,6 @@ struct Candidate {
 fn plan_inner(
     source: &str,
     options: Options,
-    components: &[super::component::ComponentCall],
     requests: &[super::renderer_request::Request],
     collect_empty_references: bool,
 ) -> Result<PlannedEquations, Problem> {
@@ -549,7 +505,7 @@ fn plan_inner(
     let mut paragraph_clean = false;
     let mut pending = None;
     let mut candidate: Option<Candidate> = None;
-    let mut automatic_number = 0;
+    let mut counters = Counters::default();
     // Renderer bodies are inputs to another tool. Their Markdown-shaped text
     // does not declare equations or references in this document.
     let mut request_index = 0;
@@ -599,8 +555,10 @@ fn plan_inner(
             });
         }
         match event {
-            Event::Start(Tag::Link { ref dest_url, .. }) if dest_url.starts_with("eq:") => {
-                if let Some(label) = dest_url.strip_prefix("eq:") {
+            Event::Start(Tag::Link { ref dest_url, .. })
+                if equation_destination(dest_url).is_some() =>
+            {
+                if let Some((label, _)) = equation_destination(dest_url) {
                     if collect_empty_references
                         && image_depth == 0
                         && matches!(events.peek(), Some((Event::End(TagEnd::Link), _)))
@@ -609,18 +567,14 @@ fn plan_inner(
                             .entry(label.to_owned())
                             .or_insert_with(|| span.clone());
                     }
-                    if let Some((page, target_label)) = label.rsplit_once('#') {
-                        if page.is_empty() || !valid_label(target_label) {
-                            return Err(Problem::InvalidReference {
-                                destination: label.to_owned(),
-                                span,
-                            });
-                        }
-                        pending_references.push(PendingReference {
+                    let reference = PendingReference::parse(label, &span).map_err(|_| {
+                        Problem::InvalidReference {
                             destination: label.to_owned(),
-                            separator: page.len(),
-                            span,
-                        });
+                            span: span.clone(),
+                        }
+                    })?;
+                    if let Some(reference) = reference {
+                        pending_references.push(reference);
                         pending = None;
                         paragraph_clean = false;
                         candidate = None;
@@ -652,14 +606,6 @@ fn plan_inner(
                     math_span,
                 }) = candidate.take()
                 {
-                    let component_index = components
-                        .partition_point(|component| component.body_span.end <= math_span.start);
-                    if components
-                        .get(component_index)
-                        .is_some_and(|component| component.body_span.contains(&math_span.start))
-                    {
-                        return Err(Problem::UnsupportedPlacement { span: label_span });
-                    }
                     if !valid_label(&label) {
                         return Err(Problem::InvalidLabel {
                             label,
@@ -678,13 +624,7 @@ fn plan_inner(
                             });
                         }
                     }
-                    let display = match tag {
-                        Some(tag) => EquationDisplay::Custom(tag.into_boxed_str()),
-                        None => {
-                            automatic_number += 1;
-                            EquationDisplay::Automatic(automatic_number)
-                        }
-                    };
+                    let display = counters.assign(CounterGroup::Equation, tag);
                     equations.push(Equation {
                         label,
                         span: math_span.start..label_span.end,
@@ -757,18 +697,10 @@ fn plan_inner(
                     else {
                         return Err(Problem::InvalidTag { span: label_span });
                     };
-                    if value.is_empty()
-                        || value.starts_with(' ')
-                        || value.ends_with(' ')
-                        || value.contains("  ")
-                        || !value.bytes().all(|b| {
-                            b.is_ascii_alphanumeric()
-                                || matches!(b, b' ' | b'.' | b'_' | b'+' | b'-' | b'*')
-                        })
-                    {
+                    let Ok(tag) = NumberTag::parse(value) else {
                         return Err(Problem::InvalidTag { span: label_span });
-                    }
-                    (label, Some(value.to_owned()))
+                    };
+                    (label, Some(tag))
                 } else {
                     (inner, None)
                 };
@@ -806,19 +738,13 @@ fn plan_inner(
     })
 }
 
-fn valid_label(label: &str) -> bool {
-    let mut chars = label.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
-}
-
 /// Applies a checked plan before the common Markdown event transformation.
 fn apply<'a>(
     events: impl IntoIterator<Item = (Event<'a>, Range<usize>)>,
     equations: &[Equation],
     indices: &BTreeMap<String, usize>,
-    prefix: Option<&EquationPrefix>,
-    external: &BTreeMap<String, ResolvedReference>,
+    prefix: Option<&NumberPrefix>,
+    external: &BTreeMap<String, NumberedTarget>,
     accessible_names: &BTreeMap<String, String>,
 ) -> Vec<(Event<'a>, Range<usize>)> {
     let events = events.into_iter();
@@ -874,8 +800,9 @@ fn apply<'a>(
                 dest_url,
                 title,
                 id,
-            }) if dest_url.starts_with("eq:") => {
-                let destination = &dest_url[3..];
+            }) if equation_destination(&dest_url).is_some() => {
+                let (destination, number_only) =
+                    equation_destination(&dest_url).expect("matching equation destination");
                 let target = external.get(destination);
                 let resolved = target
                     .map(|target| (target.href.clone(), target.value()))
@@ -888,8 +815,12 @@ fn apply<'a>(
                         })
                     });
                 if let Some((href, number)) = resolved {
-                    empty_reference =
-                        Some((span.clone(), number, accessible_names.get(destination)));
+                    empty_reference = Some((
+                        span.clone(),
+                        number,
+                        accessible_names.get(destination),
+                        number_only,
+                    ));
                     output.push((
                         Event::Start(Tag::Link {
                             link_type,
@@ -912,7 +843,7 @@ fn apply<'a>(
                 }
             }
             Event::End(TagEnd::Link) if empty_reference.is_some() => {
-                if let Some((opening, number, name)) = empty_reference.take()
+                if let Some((opening, number, name, number_only)) = empty_reference.take()
                     && output.last().is_some_and(|(event, event_span)| {
                         matches!(event, Event::Start(Tag::Link { .. })) && *event_span == opening
                     })
@@ -935,11 +866,21 @@ fn apply<'a>(
                         super::push_html_attribute(name, &mut html);
                         html.push_str("\">");
                         output.push((Event::Html(html.into()), opening));
-                        output.push((Event::Text(format!("({number})").into()), span.clone()));
+                        let text = if number_only {
+                            number.to_string()
+                        } else {
+                            format!("({number})")
+                        };
+                        output.push((Event::Text(text.into()), span.clone()));
                         output.push((Event::Html("</a>".into()), span));
                         continue;
                     }
-                    output.push((Event::Text(format!("({number})").into()), span.clone()));
+                    let text = if number_only {
+                        number.to_string()
+                    } else {
+                        format!("({number})")
+                    };
+                    output.push((Event::Text(text.into()), span.clone()));
                 }
                 output.push((Event::End(TagEnd::Link), span));
             }

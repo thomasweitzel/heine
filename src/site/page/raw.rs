@@ -28,6 +28,8 @@ pub(in crate::site) struct RawPage {
     pub(in crate::site) footnotes: Option<toml::Spanned<toml::Value>>,
     pub(in crate::site) citations: Option<toml::Spanned<toml::Value>>,
     pub(in crate::site) equations: Option<toml::Spanned<toml::Value>>,
+    pub(in crate::site) statements: Option<toml::Spanned<toml::Value>>,
+    pub(in crate::site) numbering: Option<toml::Spanned<super::super::loader::RawNumbering>>,
     pub(in crate::site) extra: Option<toml::Spanned<toml::Value>>,
     #[serde(default)]
     pub(in crate::site) content: BTreeMap<String, toml::Spanned<String>>,

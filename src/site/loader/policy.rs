@@ -244,7 +244,7 @@ pub(super) fn parse_content_selection(
                             "equations.prefix must be a string",
                         )
                     })?;
-                    Some(crate::markdown::equation::EquationPrefix::parse(prefix).ok_or_else(|| {
+                    Some(crate::markdown::numbered::NumberPrefix::parse(prefix).ok_or_else(|| {
                         invalid(
                             path,
                             source,
@@ -445,6 +445,8 @@ struct RawPagePolicy {
     footnotes: Option<toml::Spanned<toml::Value>>,
     citations: Option<toml::Spanned<toml::Value>>,
     equations: Option<toml::Spanned<toml::Value>>,
+    statements: Option<toml::Spanned<toml::Value>>,
+    numbering: Option<toml::Spanned<RawNumbering>>,
     metadata: Option<RawMetadataPolicy>,
 }
 
@@ -465,6 +467,8 @@ pub(in crate::site) struct DirectoryDescriptor {
     pub(super) toc: Option<TocPolicy>,
     pub(super) footnotes: Option<ContentSelectionPolicy>,
     pub(super) equations: Option<ContentSelectionPolicy>,
+    pub(super) statements: Option<ContentSelectionPolicy>,
+    pub(super) numbering: Option<NumberingSettings>,
     pub(super) citations: Option<crate::site::citation_inputs::policy::Policy>,
     pub(super) modified: SystemTime,
 }
@@ -499,9 +503,226 @@ pub(in crate::site) enum ContentSelectionPolicy {
 #[derive(Debug, Clone)]
 pub(in crate::site) struct ContentSelectionSettings {
     pub(super) content: String,
-    pub(super) prefix: Option<crate::markdown::equation::EquationPrefix>,
+    pub(super) prefix: Option<crate::markdown::numbered::NumberPrefix>,
     pub(super) content_span: SourceSpan,
     pub(super) span: SourceSpan,
+}
+
+#[derive(Debug, Clone)]
+pub(in crate::site) struct NumberingSettings {
+    pub(super) prefix: Option<crate::markdown::numbered::NumberPrefix>,
+    pub(super) prefixes: Vec<NumberingGroupPrefix>,
+    pub(super) groups: Option<crate::markdown::numbering_config::CounterGroups>,
+}
+
+#[derive(Debug, Clone)]
+pub(in crate::site) struct NumberingGroupPrefix {
+    pub(super) group: NumberingGroup,
+    pub(super) value: Option<crate::markdown::numbered::NumberPrefix>,
+    pub(super) value_span: SourceSpan,
+}
+
+#[derive(Debug, Clone)]
+pub(in crate::site) enum NumberingGroup {
+    Explicit(String),
+    Equation,
+    Statement(String),
+}
+
+impl NumberingGroup {
+    pub(super) fn as_group(&self) -> crate::markdown::numbered::CounterGroup<'_> {
+        use crate::markdown::numbered::CounterGroup;
+        match self {
+            Self::Explicit(name) => CounterGroup::Explicit(name),
+            Self::Equation => CounterGroup::Equation,
+            Self::Statement(kind) => CounterGroup::Statement(kind),
+        }
+    }
+}
+
+struct NumberingGroupSource {
+    groups: BTreeMap<String, Vec<String>>,
+    spans: BTreeMap<String, (SourceSpan, Vec<SourceSpan>)>,
+    span: SourceSpan,
+}
+
+impl NumberingGroupSource {
+    pub(super) fn duplicate_participant(&self) -> Option<(&str, SourceSpan, SourceSpan)> {
+        crate::markdown::numbering_config::duplicate_participant(self.groups.iter().flat_map(
+            |(name, members)| {
+                members
+                    .iter()
+                    .zip(&self.spans[name].1)
+                    .map(|(member, span)| (member.as_str(), *span))
+            },
+        ))
+    }
+
+    pub(super) fn group_error_span(
+        &self,
+        error: &crate::markdown::numbering_config::GroupError,
+    ) -> SourceSpan {
+        use crate::markdown::numbering_config::GroupError;
+        if let GroupError::InvalidName(name) = error {
+            return self.spans.get(name).map_or(self.span, |(span, _)| *span);
+        }
+        let (name, occurrence) = match error {
+            GroupError::UnknownParticipant(name) => (name, 0),
+            GroupError::DuplicateParticipant(name) => (name, 1),
+            GroupError::InvalidName(_) => unreachable!(),
+        };
+        self.groups
+            .iter()
+            .flat_map(|(group, members)| members.iter().zip(&self.spans[group].1))
+            .filter(|(member, _)| *member == name)
+            .nth(occurrence)
+            .map_or(self.span, |(_, span)| *span)
+    }
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::site) struct RawNumbering {
+    prefix: Option<toml::Spanned<toml::Value>>,
+    prefixes: Option<toml::Spanned<BTreeMap<toml::Spanned<String>, toml::Spanned<toml::Value>>>>,
+    groups: Option<RawNumberingGroups>,
+}
+
+type RawNumberingGroups =
+    toml::Spanned<BTreeMap<toml::Spanned<String>, Vec<toml::Spanned<String>>>>;
+
+pub(super) fn parse_numbering(
+    raw: toml::Spanned<RawNumbering>,
+    path: &Path,
+    source: &str,
+    markdown: &crate::config::MarkdownConfig,
+) -> Result<NumberingSettings, Error> {
+    let span: SourceSpan = raw.span().into();
+    let raw = raw.into_inner();
+    let parse_prefix =
+        |value: toml::Spanned<toml::Value>| -> Result<crate::markdown::numbered::NumberPrefix, Error> {
+            value.get_ref().as_str().and_then(crate::markdown::numbered::NumberPrefix::parse)
+            .ok_or_else(|| invalid(path, source, value.span().into(), "numbering prefix must start and end with an ASCII letter or digit and contain only ASCII letters, digits, dots, or hyphens"))
+        };
+    let prefix = raw.prefix.map(&parse_prefix).transpose()?;
+    let mut raw_prefixes = Vec::new();
+    if let Some(values) = raw.prefixes {
+        for (name, value) in values.into_inner() {
+            let name_span = name.span().into();
+            let value_span = value.span().into();
+            let prefix = if value.get_ref() == &toml::Value::Boolean(false) {
+                None
+            } else {
+                Some(parse_prefix(value)?)
+            };
+            raw_prefixes.push((name.into_inner(), prefix, name_span, value_span));
+        }
+    }
+    let groups = raw
+        .groups
+        .map(|groups| {
+            let mut spans = BTreeMap::new();
+            let groups = groups
+                .into_inner()
+                .into_iter()
+                .map(|(name, members)| {
+                    let name_span = name.span().into();
+                    let name = name.into_inner();
+                    let member_spans = members.iter().map(|member| member.span().into()).collect();
+                    spans.insert(name.clone(), (name_span, member_spans));
+                    (
+                        name,
+                        members.into_iter().map(toml::Spanned::into_inner).collect(),
+                    )
+                })
+                .collect();
+            let authored = NumberingGroupSource {
+                groups,
+                spans,
+                span,
+            };
+            let kinds = markdown
+                .statements()
+                .map(|config| config.kind_names().cloned().collect())
+                .unwrap_or_default();
+            crate::markdown::numbering_config::CounterGroups::parse(&kinds, &authored.groups)
+                .map_err(|error| {
+                    if let crate::markdown::numbering_config::GroupError::DuplicateParticipant(_) =
+                        &error
+                        && let Some((name, first, second)) = authored.duplicate_participant()
+                    {
+                        return Error::NumberingDuplicate(Box::new(
+                            crate::markdown::numbering_config::DuplicateParticipant {
+                                name: name.to_owned(),
+                                source_code: crate::source_diagnostic::named_source_at_display_path(
+                                    path,
+                                    source.to_owned(),
+                                    "TOML",
+                                ),
+                                first,
+                                second,
+                            },
+                        ));
+                    }
+                    invalid(
+                        path,
+                        source,
+                        authored.group_error_span(&error),
+                        format!("invalid numbering groups: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
+    let effective_groups = groups.as_ref().unwrap_or_else(|| markdown.numbering());
+    let prefixes = raw_prefixes
+        .into_iter()
+        .map(|(name, value, name_span, value_span)| {
+            let group =
+                numbering_prefix_group(&name, effective_groups, markdown).ok_or_else(|| {
+                    invalid(
+                        path,
+                        source,
+                        name_span,
+                        format!("unknown numbering group {name:?}"),
+                    )
+                })?;
+            Ok(NumberingGroupPrefix {
+                group,
+                value,
+                value_span,
+            })
+        })
+        .collect::<Result<_, Error>>()?;
+    Ok(NumberingSettings {
+        prefix,
+        prefixes,
+        groups,
+    })
+}
+
+fn numbering_prefix_group(
+    name: &str,
+    groups: &crate::markdown::numbering_config::CounterGroups,
+    markdown: &crate::config::MarkdownConfig,
+) -> Option<NumberingGroup> {
+    use crate::markdown::{numbered::CounterGroup, numbering_config::Participant};
+    if let Some(name) = name.strip_prefix("group:") {
+        groups
+            .contains_explicit(name)
+            .then(|| NumberingGroup::Explicit(name.to_owned()))
+    } else if name == "equation" {
+        (groups.group(&Participant::Equation) == CounterGroup::Equation)
+            .then_some(NumberingGroup::Equation)
+    } else if let Some(kind) = name.strip_prefix("statement:") {
+        (markdown
+            .statements()
+            .and_then(|config| config.kind(kind))
+            .is_some()
+            && groups.statement_group(kind) == CounterGroup::Statement(kind))
+        .then(|| NumberingGroup::Statement(kind.to_owned()))
+    } else {
+        None
+    }
 }
 
 pub(in crate::site) struct ContentSelectionRef<'a> {
@@ -534,6 +755,7 @@ pub(in crate::site) fn load_descriptors(
     entries: &[DirEntry],
     collection_config: &CollectionsConfig,
     sitemap_enabled: bool,
+    markdown: &crate::config::MarkdownConfig,
     diagnostics: &crate::source_diagnostic::DiagnosticPaths,
 ) -> Result<BTreeMap<PathBuf, DirectoryDescriptor>, Error> {
     let mut descriptors = BTreeMap::new();
@@ -628,6 +850,16 @@ pub(in crate::site) fn load_descriptors(
                 parse_content_selection(value, path, &text, "pages.equations", "equations")
             })
             .transpose()?;
+        let statements = page_policy
+            .statements
+            .map(|value| {
+                parse_content_selection(value, path, &text, "pages.statements", "statements")
+            })
+            .transpose()?;
+        let numbering = page_policy
+            .numbering
+            .map(|value| parse_numbering(value, path, &text, markdown))
+            .transpose()?;
         let citations = page_policy
             .citations
             .map(|value| parse_citations(value, path, &text, true))
@@ -667,6 +899,8 @@ pub(in crate::site) fn load_descriptors(
                 toc,
                 footnotes,
                 equations,
+                statements,
+                numbering,
                 citations,
                 modified: metadata_modified(source_path)?,
             },
@@ -764,6 +998,24 @@ pub(in crate::site) fn load_descriptors(
                     &descriptor.text,
                     span,
                     "pages.equations = false requires an otherwise effective inherited equations setting",
+                ));
+            }
+        }
+        if let Some(ContentSelectionPolicy::Disabled(span)) = descriptor.statements {
+            let ancestors = descriptor_ancestors(&descriptor.relative, &descriptors);
+            let inherited = ancestors
+                .iter()
+                .rev()
+                .find(|ancestor| {
+                    ancestor.relative != descriptor.relative && ancestor.statements.is_some()
+                })
+                .and_then(|ancestor| ancestor.statements.as_ref());
+            if !matches!(inherited, Some(ContentSelectionPolicy::Enabled(_))) {
+                return Err(invalid(
+                    &descriptor.path,
+                    &descriptor.text,
+                    span,
+                    "pages.statements = false requires an otherwise effective inherited statements setting",
                 ));
             }
         }
@@ -951,5 +1203,87 @@ pub(super) fn parse_template(
             span,
             "field `template` must be a template name or `false`",
         )),
+    }
+}
+
+#[cfg(test)]
+mod numbering_tests {
+    use std::path::Path;
+
+    use super::{RawNumbering, parse_numbering};
+    use crate::{config::MarkdownConfig, site::Error};
+
+    #[derive(serde::Deserialize)]
+    struct Input {
+        numbering: toml::Spanned<RawNumbering>,
+    }
+
+    #[test]
+    fn group_errors_point_to_the_invalid_name_or_member() {
+        for (source, expected) in [
+            (
+                "[numbering.groups]\n\"bad name\" = ['equation']\n",
+                "\"bad name\"",
+            ),
+            (
+                "[numbering.groups]\nresults = ['statement:missing']\n",
+                "'statement:missing'",
+            ),
+            (
+                "[numbering.groups]\nresults = ['equation', 'equation']\n",
+                "'equation'",
+            ),
+        ] {
+            let input: Input = toml::from_str(source).expect("valid TOML");
+            let error = parse_numbering(
+                input.numbering,
+                Path::new("test.page"),
+                source,
+                &MarkdownConfig::default(),
+            )
+            .expect_err("invalid group");
+            let span = match error {
+                Error::InvalidPage(error) => error.span,
+                Error::NumberingDuplicate(error) => error.second,
+                error => panic!("unexpected error: {error}"),
+            };
+            assert_eq!(&source[span.offset()..span.offset() + span.len()], expected);
+            if source.contains("'equation', 'equation'") {
+                assert_eq!(span.offset(), source.rfind("'equation'").unwrap());
+            }
+        }
+    }
+
+    #[test]
+    fn group_prefix_retains_the_key_and_value_locations() {
+        let source = "[numbering.prefixes]\n'equation' = false\n";
+        let input: Input = toml::from_str(source).expect("valid TOML");
+        let settings = parse_numbering(
+            input.numbering,
+            Path::new("test.page"),
+            source,
+            &MarkdownConfig::default(),
+        )
+        .expect("numbering syntax");
+        let prefix = &settings.prefixes[0];
+        let slice = |span: miette::SourceSpan| &source[span.offset()..span.offset() + span.len()];
+        assert_eq!(slice(prefix.value_span), "false");
+
+        let source = "[numbering.prefixes]\n'group:missing' = false\n";
+        let input: Input = toml::from_str(source).expect("valid TOML");
+        let error = parse_numbering(
+            input.numbering,
+            Path::new("test.page"),
+            source,
+            &MarkdownConfig::default(),
+        )
+        .expect_err("unknown group");
+        let Error::InvalidPage(error) = error else {
+            panic!("expected invalid page")
+        };
+        assert_eq!(
+            &source[error.span.offset()..error.span.offset() + error.span.len()],
+            "'group:missing'"
+        );
     }
 }
