@@ -127,9 +127,6 @@ cross_page_reference_message = "starter-equation-reference-on-page"
 message = "starter-theorem"
 title_message = "starter-theorem-title"
 
-[markdown.numbering.groups]
-results = ["equation", "statement:theorem"]
-
 [markdown.highlighting]
 stylesheet = "css/highlighting.css"
 

@@ -18,8 +18,8 @@ $$
 $$ {#eq-sum}
 :::
 
-You can refer to [](stmt:basel) and its equation by their labels. They share a
-counter, and both links stay correct when an earlier result is added.
+You can refer to [](stmt:basel) and its equation by their labels. Both links
+stay correct when an earlier result is added.
 
 ## Localized values
 
