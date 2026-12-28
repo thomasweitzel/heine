@@ -11,6 +11,9 @@ math_macros = ["notation.toml"]
 [equations]
 content = "main"
 
+[statements]
+content = "main"
+
 [toc]
 content = "main"
 min_level = 2

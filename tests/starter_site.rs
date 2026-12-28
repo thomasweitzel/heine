@@ -86,6 +86,17 @@ fn builds_the_documented_starter_site() {
         copy_tree(&source.join(directory), &root.join(directory));
     }
 
+    let configuration = fs::read_to_string(root.join("heine.toml")).expect("starter configuration");
+    let previous_configuration = configuration
+        .replace("^0.4.4", "^0.4.3")
+        .replace("assets/css/styles.v4.css", "assets/css/styles.v3.css");
+    fs::write(root.join("heine.toml"), previous_configuration)
+        .expect("previous starter configuration");
+    let error =
+        build_at(root, BuildMode::Full).expect_err("old stylesheet declaration needs migration");
+    assert!(format!("{error:?}").contains("assets/css/styles.v3.css"));
+    fs::write(root.join("heine.toml"), configuration).expect("migrated starter configuration");
+
     build_at(root, BuildMode::Full).expect("starter site builds");
 
     let output = root.join("public/my-project");
@@ -245,10 +256,10 @@ fn assert_site_shell_and_search(output: &Path) {
         "ordinary starter-site output must not contain its draft post"
     );
 
-    assert!(output.join("assets/css/styles.v3.css").is_file());
+    assert!(output.join("assets/css/styles.v4.css").is_file());
     assert!(!output.join("assets/css/styles.v2.css").exists());
     assert!(
-        index.contains("href=\"/my-project/assets/css/styles.v3.css\" integrity=\"sha384-"),
+        index.contains("href=\"/my-project/assets/css/styles.v4.css\" integrity=\"sha384-"),
         "{index}"
     );
     assert!(output.join("assets/js/search.js").is_file());
@@ -372,7 +383,7 @@ fn assert_starter_pagination_contract(source: &Path) {
         assert!(components.contains(item), "{components}");
     }
 
-    let styles = fs::read_to_string(source.join("kits/starter/assets/css/styles.v3.css"))
+    let styles = fs::read_to_string(source.join("kits/starter/assets/css/styles.v4.css"))
         .expect("starter stylesheet");
     for selector in [
         ".pagination {",
@@ -602,9 +613,10 @@ fn assert_authored_pages_and_legal_output(output: &Path) {
     let post = fs::read_to_string(output.join("blog/mathml-audio/index.html")).expect("post page");
     assert!(post.contains("assets/katex/katex.css"), "{post}");
     assert!(
-        post.contains("aria-label=\"Equation (\u{2068}1\u{2069})\""),
+        post.contains("aria-label=\"Equation (\u{2068}2\u{2069})\""),
         "{post}"
     );
+    assert!(post.contains("id=\"__heine-statement-basel\""), "{post}");
     assert!(!index.contains("assets/katex/katex.css"), "{index}");
     assert!(
         post.contains("href=\"../../blog/explicit-composition/index.html\""),
@@ -918,7 +930,7 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
     assert!(output.join("index.html").is_file());
     assert!(output.join("404.html").is_file());
     assert!(output.join("de/404.html").is_file());
-    assert!(output.join("assets/css/styles.v3.css").is_file());
+    assert!(output.join("assets/css/styles.v4.css").is_file());
     assert!(output.join("LICENSES/OFL-1.1.txt").is_file());
     for path in ["about/index.html", "de/about/index.html"] {
         let about = fs::read_to_string(output.join(path)).expect("reference-site About page");
@@ -959,7 +971,7 @@ fn starter_kit_reference_site_materializes_as_an_ordinary_site() {
     assert!(post.contains("assets/css/mathmlfixes.css"), "{post}");
     assert!(output.join("assets/css/mathmlfixes.css").is_file());
     let stylesheet =
-        fs::read_to_string(output.join("assets/css/styles.v3.css")).expect("starter stylesheet");
+        fs::read_to_string(output.join("assets/css/styles.v4.css")).expect("starter stylesheet");
     assert!(
         stylesheet
             .contains(".prose math:not(.katex math) {\n    font-family: \"STIX Two Math\", math;"),

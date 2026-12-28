@@ -9,7 +9,7 @@ direction = "ltr"
 
 [kit]
 name = "starter"
-version = "^0.4.3"
+version = "^0.4.4"
 
 [site]
 base_path = "/my-project/"
@@ -43,7 +43,7 @@ de = 260
 
 [[licensing.groups]]
 assets = [
-  "assets/css/styles.v3.css",
+  "assets/css/styles.v4.css",
   "assets/favicon.svg",
   "assets/images/flags/english.svg",
   "assets/images/flags/german.svg",
@@ -122,6 +122,13 @@ marker_message = "starter-footnote-marker"
 [markdown.equations]
 reference_message = "starter-equation-reference"
 cross_page_reference_message = "starter-equation-reference-on-page"
+
+[markdown.statements.kinds.theorem]
+message = "starter-theorem"
+title_message = "starter-theorem-title"
+
+[markdown.numbering.groups]
+results = ["equation", "statement:theorem"]
 
 [markdown.highlighting]
 stylesheet = "css/highlighting.css"

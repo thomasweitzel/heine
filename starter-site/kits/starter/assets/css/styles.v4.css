@@ -958,6 +958,10 @@ a:focus-visible {
     padding: 0;
 }
 
+.prose .heine-statement-heading {
+    font-weight: 600;
+}
+
 .prose .heine-equation {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
