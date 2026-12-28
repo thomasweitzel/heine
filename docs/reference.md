@@ -558,47 +558,57 @@ The function reads from the current page. Content obtained from another page
 must not contain renderer directives when passed to the filter.
 
 For [equation references](math.md#number-and-reference-equations), the selected
-input may contain display math followed by `{#eq-label}` on the same
-line as its closing `$$`, as well as links with `eq:label` or `eq:page-id#label`
-destinations. Labeled equations require `katex` or `mathml`; reference-only
-inputs may also use `off` or `tex`. The last `#` separates a qualified
-reference's page ID from its label. Heine resolves the page in the current
-locale, requiring a rendered page with the labeled equation. Percent escapes
-in the authored page ID remain literal. A self-qualified reference uses a
-local fragment URL. A label-shaped string on the following line remains
-ordinary Markdown text.
-Labels begin with an ASCII letter and continue with
-ASCII letters, digits, `_`, or `-`; they are case-sensitive and unique per
-input. Heine assigns automatic numbers in source order to untagged equations,
+input may contain display math followed by `{#eq-label}` on the same line as
+its closing `$$`. Links use `eq:label` or `eq-number:label`; both also accept
+`page-id#label` as a cross-page target. Labeled equations require `katex` or
+`mathml`; reference-only inputs may also use `off` or `tex`. The last `#`
+separates a qualified reference's page ID from its label. Heine resolves the
+page in the current locale, requiring a rendered page with the labeled
+equation. Percent escapes in the authored page ID remain literal. A
+self-qualified reference uses a local fragment URL. A label-shaped string on
+the following line remains ordinary Markdown text. Labels begin with an ASCII
+letter and continue with ASCII letters, digits, `_`, or `-`; they are
+case-sensitive and unique per input. Heine assigns automatic numbers in source
+order to untagged equations,
 resolves forward references, and reports missing or duplicate labels. An
-optional `tag="value"` follows the
-label after one or more ASCII spaces, with no spaces around `=` or after the
-closing quote. The nonempty value permits ASCII letters, digits, spaces, and
-`.`, `_`, `+`, `-`, or `*`; it cannot start or end with a space or contain
-consecutive spaces. Tags do not advance the automatic counter or inherit the
-page prefix. Heine rejects duplicate displayed values within the equation's
-counter group, including collisions between tags and prefixed numbers. A tag
-without an equation label remains ordinary Markdown text. Empty links show the
-number or tag in parentheses; other links retain their text. Generated targets
-use `__heine-equation-` plus the label. An optional prefix is followed by a dot and the input-local number
-in equations and automatic references. A nearer equation selection replaces
-the complete inherited selection, including its prefix. A labeled expression
-must omit its own TeX tag or automatic numbering; Heine does not check for a
-conflict. Templates and trusted raw HTML must avoid the reserved target prefix.
+optional `tag="value"` follows the label after one or more ASCII spaces, with
+no spaces around `=` or after the closing quote. The nonempty value permits
+ASCII letters, digits, spaces, and `.`, `_`, `+`, `-`, or `*`; it cannot start
+or end with a space or contain consecutive spaces. Tags do not advance the
+automatic counter or inherit the page prefix. Heine rejects duplicate
+displayed values within the equation's counter group, including collisions
+between tags and prefixed numbers. A tag without an equation label remains
+ordinary Markdown text. Empty `eq:` links
+show the number or tag in parentheses; empty `eq-number:` links show the value
+alone. Links with explicit text retain it. Generated targets use
+`__heine-equation-` plus the label. An optional prefix is followed by a dot
+and the input-local number in equations and automatic references. A nearer
+equation selection replaces the complete inherited selection, including its
+prefix. A labeled expression must omit its own TeX tag or automatic numbering;
+Heine does not check for a conflict. Templates and trusted raw HTML must avoid
+the reserved target prefix.
 
 A [statement](math.md#number-and-reference-statements) uses
 `:::statement[kind ...]` and a matching colon fence. Kinds and labels start
 with an ASCII letter and continue with ASCII letters, digits, `_`, or `-`.
 The optional `label`, `tag`, and `title` arguments are strings; `numbered` is
-a boolean. Labels are unique among statements in the selected input. A
-numbered statement advances its group's counter even without a label. Custom
-tags use the equation tag grammar and do not advance the counter. A tag on an
-unnumbered statement is an error. Empty `stmt:` links display the localized
-kind and, for a numbered statement, its value. Empty `stmt-number:` links display
-the value alone. Qualified links
-use `page-id#label` and resolve in the current locale. Number-only links
-require a numbered target. The target ID is `__heine-statement-` followed by
-the label.
+a boolean. Titles support inline text, emphasis, strong emphasis, code, and
+math under the input's effective math mode and macros. Labels are unique
+among statements in the selected input. A numbered statement advances its
+group's counter even without a label. Custom tag values follow the equation
+tag character and whitespace rules and do not advance the counter. A tag on
+an unnumbered statement is an error. Empty `stmt:` links display the localized
+kind and, for a numbered statement, its value. Empty `stmt-number:` links
+display the value alone. Qualified links use `page-id#label` and resolve in
+the current locale. Number-only links require a numbered target. The target ID
+is `__heine-statement-` followed by the label. Outside the selected input,
+`stmt:` and `stmt-number:` destinations retain ordinary Markdown behavior.
+
+A statement can appear at the top level or inside a block component. A
+component that may hide its body cannot contain a labeled statement. Statements
+cannot nest or appear inside lists, block quotes, tables, footnote definitions,
+or segmented inputs. A statement body cannot contain block components or
+footnote definitions; footnote references can point to definitions outside it.
 
 Each participant has an independent counter unless a group lists it.
 `[numbering]` selects a default `prefix`; `[numbering.prefixes]` maps an

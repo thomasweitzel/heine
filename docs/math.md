@@ -299,8 +299,8 @@ locale, so the target must exist in that locale. Select the input on the
 referring page even when it contains references alone. Outside a selected input,
 these destinations retain their ordinary Markdown behavior.
 
-Statements receive numbers even without labels. A label starts with an ASCII
-letter and continues with ASCII letters, digits, underscores, or hyphens.
+Numbered statements receive numbers even without labels. A label starts with
+an ASCII letter and continues with ASCII letters, digits, underscores, or hyphens.
 Labels are case-sensitive and must be unique across statement kinds in the
 selected input.
 
@@ -384,7 +384,8 @@ The result holds for every positive integer.
 ```
 
 Statements are block directives: they cannot nest, appear inside lists or
-block quotes, or contain components. See [Markdown block
+block quotes, or contain components. Footnote references can appear in a
+statement, with their definitions outside its body. See [Markdown block
 components](markdown-components.md) for component setup.
 
 ### Style statements
