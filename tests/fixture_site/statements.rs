@@ -336,9 +336,15 @@ fn statement_references_use_localized_names_and_checked_page_urls() {
 #[test]
 fn cross_page_statement_references_resolve_in_the_current_locale() {
     let fixture = Fixture::new();
-    fixture.write("heine.toml", "[i18n]\ndefault_locale='en'\n[i18n.locales.en]\ndirection='ltr'\n[i18n.locales.de]\ndirection='ltr'\n[markdown.statements.kinds.theorem]\nmessage='theorem'\n");
-    fixture.write("locales/en/site.ftl", "theorem = Theorem { $value }\n");
-    fixture.write("locales/de/site.ftl", "theorem = Satz { $value }\n");
+    fixture.write("heine.toml", "[i18n]\ndefault_locale='en'\n[i18n.locales.en]\ndirection='ltr'\n[i18n.locales.de]\ndirection='ltr'\n[markdown.statements.kinds.theorem]\nmessage='theorem'\n[markdown.statements.kinds.lemma]\nmessage='lemma'\n[markdown.numbering.groups]\nresults=['statement:theorem', 'statement:lemma']\n");
+    fixture.write(
+        "locales/en/site.ftl",
+        "theorem = Theorem { $value }\nlemma = Lemma { $value }\n",
+    );
+    fixture.write(
+        "locales/de/site.ftl",
+        "theorem = Satz { $value }\nlemma = Lemma { $value }\n",
+    );
     fixture.write("templates/page.tera", "{{ markdown(content='main') }}");
     for locale in ["en", "de"] {
         fixture.write(
@@ -355,12 +361,34 @@ fn cross_page_statement_references_resolve_in_the_current_locale() {
         );
         fixture.write(
             format!("content/{locale}/chapter/main.md"),
-            ":::statement[theorem label=\"result\"]\nBody.\n:::\n",
+            if locale == "de" {
+                ":::statement[lemma]\nEarlier result.\n:::\n\n:::statement[theorem label=\"result\"]\nBody.\n:::\n"
+            } else {
+                ":::statement[theorem label=\"result\"]\nBody.\n:::\n"
+            },
         );
     }
     build_at(fixture.path(), BuildMode::Full).expect("localized targets build");
-    let output = fs::read_to_string(fixture.path().join("public/de/index.html")).unwrap();
-    assert!(output.contains("Satz"), "{output}");
+    for (path, target, label) in [
+        (
+            "public/index.html",
+            "/chapter/index.html",
+            "Theorem \u{2068}1\u{2069}",
+        ),
+        (
+            "public/de/index.html",
+            "/de/chapter/index.html",
+            "Satz \u{2068}2\u{2069}",
+        ),
+    ] {
+        let output = fs::read_to_string(fixture.path().join(path)).unwrap();
+        assert!(
+            output.contains(&format!(
+                "href=\"{target}#__heine-statement-result\">{label}</a>"
+            )),
+            "{output}"
+        );
+    }
     fixture.write(
         "content/de/chapter/main.md",
         "No target in this translation.\n",
