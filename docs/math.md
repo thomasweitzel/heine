@@ -332,11 +332,13 @@ participants in a [counter group](glossary.md#counter-group) in `heine.toml`:
 results = ["equation", "statement:theorem"]
 ```
 
-Items in a shared group are numbered in source order. If a page has both
-numbered statements and labeled equations in the same group, their selections
-must name the same input. Set `prefix = "2"` under `[numbering]` on the page
-to prefix automatic values. `[numbering.prefixes]` can replace it for a group
-or set a group to `false` to clear it:
+Groups in `heine.toml` are defaults for all locales. Each page starts its
+automatic counters at 1, so translations are numbered independently. Items in
+a shared group are numbered in source order. If a page has both numbered
+statements and labeled equations in the same group, their selections must name
+the same input. Set `prefix = "2"` under `[numbering]` on the page to prefix
+automatic values. `[numbering.prefixes]` can replace it for a group or set a
+group to `false` to clear it:
 
 ```toml
 [numbering]
