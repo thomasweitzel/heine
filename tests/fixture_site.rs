@@ -71,6 +71,8 @@ mod series;
 mod site_data;
 #[path = "fixture_site/sitemap.rs"]
 mod sitemap;
+#[path = "fixture_site/statements.rs"]
+mod statements;
 #[path = "fixture_site/taxonomy.rs"]
 mod taxonomy;
 #[path = "fixture_site/template.rs"]

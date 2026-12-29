@@ -39,11 +39,12 @@ pub(crate) use memberships::{DuplicateSeriesMembership, DuplicateTaxonomyTerm};
 use memberships::{series_for, taxonomies_for};
 use pagination::pagination_for;
 pub(crate) use policy::DuplicateCollectionMembership;
+pub(super) use policy::RawNumbering;
 pub(super) use policy::load_descriptors;
 use policy::{
     ContentSelectionPolicy, DirectoryDescriptor, authors_for, collections_for,
     content_selection_for, descriptor_ancestors, effective_footnotes, parse_content_selection,
-    parse_toc, template_for, toc_for,
+    parse_numbering, parse_toc, template_for, toc_for,
 };
 use renderer_sources::renderer_sources_for;
 
@@ -410,6 +411,48 @@ pub(super) fn load_page(
         "equations",
         |descriptor| descriptor.equations.as_ref(),
     )?;
+    let page_statements = raw
+        .statements
+        .map(|value| parse_content_selection(value, path, &text, "statements", "statements"))
+        .transpose()?;
+    let statements_config = content_selection_for(
+        page_statements.as_ref(),
+        &ancestors,
+        path,
+        &text,
+        "statements",
+        |descriptor| descriptor.statements.as_ref(),
+    )?;
+    let page_numbering = raw
+        .numbering
+        .map(|value| parse_numbering(value, path, &text, context.markdown))
+        .transpose()?;
+    let numbering_settings = page_numbering
+        .as_ref()
+        .map(|settings| (settings, path.as_path(), text.as_str()))
+        .or_else(|| {
+            ancestors.iter().rev().find_map(|descriptor| {
+                descriptor.numbering.as_ref().map(|settings| {
+                    (
+                        settings,
+                        descriptor.path.as_path(),
+                        descriptor.text.as_str(),
+                    )
+                })
+            })
+        });
+    let groups = numbering_settings
+        .and_then(|(settings, _, _)| settings.groups.as_ref())
+        .unwrap_or_else(|| context.markdown.numbering());
+    let mut group_prefixes = BTreeMap::new();
+    let mut group_prefix_spans = BTreeMap::new();
+    if let Some((settings, _, _)) = numbering_settings {
+        for prefix in &settings.prefixes {
+            let group = prefix.group.as_group();
+            group_prefixes.insert(group, prefix.value.as_ref());
+            group_prefix_spans.insert(group, prefix.value_span);
+        }
+    }
     if let Some(toc) = &toc_config
         && template.is_none()
     {
@@ -697,7 +740,34 @@ pub(super) fn load_page(
     } else {
         None
     };
-    let equation_input = if let Some(config) = equations_config {
+    let statement_content = if let Some(config) = statements_config {
+        let settings = config.settings;
+        if template.is_none() {
+            return Err(invalid(
+                config.path,
+                config.source,
+                settings.span,
+                "statements require a page template",
+            ));
+        }
+        if !markdown_sources.contains_key(&settings.content)
+            || !content.get(&settings.content).is_some_and(Value::is_string)
+        {
+            return Err(invalid(
+                config.path,
+                config.source,
+                settings.content_span,
+                format!(
+                    "statements.content {:?} must name a declared unsegmented Markdown file on page {id:?}",
+                    settings.content
+                ),
+            ));
+        }
+        Some(settings.content.clone())
+    } else {
+        None
+    };
+    let equation_input = if let Some(config) = &equations_config {
         let settings = config.settings;
         if template.is_none() {
             return Err(invalid(
@@ -800,11 +870,55 @@ pub(super) fn load_page(
     {
         component_plans.insert(settings.content.clone(), plan);
     }
+    let statements = statement_content
+        .map(|name| {
+            let source = &markdown_sources[&name];
+            let authored = source.text(&content[&name]);
+            if !component_plans.contains_key(&name)
+                && let Some(plan) = crate::markdown::ComponentPlan::parse_for_planning(authored)
+                    .map_err(|error| {
+                        Error::Markdown(Box::new(crate::markdown::source_error(
+                            &source.display_path,
+                            authored,
+                            error,
+                        )))
+                    })?
+            {
+                component_plans.insert(name.clone(), plan);
+            }
+            let input = component_plans
+                .get(&name)
+                .map_or(authored, |plan| plan.normalized());
+            let plan = crate::markdown::statement::StatementPlan::resolve(
+                name.clone(),
+                input,
+                context.markdown,
+            )
+            .and_then(|plan| {
+                if let Some(components) = component_plans.get(&name) {
+                    plan.check_component_nesting(components.calls())?;
+                }
+                Ok(plan)
+            })
+            .map_err(|error| {
+                Error::Markdown(Box::new(crate::markdown::source_error(
+                    &source.display_path,
+                    authored,
+                    error,
+                )))
+            })?;
+            Ok::<_, Error>(plan)
+        })
+        .transpose()?;
     let equations = equation_input
         .map(|(settings, source, authored, mode)| {
             let config = context.markdown.with_math(mode);
             let component = component_plans.get(&settings.content);
-            let input = component.map_or(authored, |plan| plan.normalized());
+            let base = component.map_or(authored, |plan| plan.normalized());
+            let input = statements
+                .as_ref()
+                .filter(|plan| plan.content == settings.content)
+                .map_or(base, |plan| plan.normalized(base));
             crate::markdown::equation::EquationPlan::resolve(
                 settings.content.clone(),
                 settings.prefix.clone(),
@@ -812,7 +926,10 @@ pub(super) fn load_page(
                 input,
                 authored,
                 &config,
-                component.map_or(&[], |plan| plan.calls()),
+                numbering_settings.is_some()
+                    || statements
+                        .as_ref()
+                        .is_some_and(|plan| plan.content == settings.content),
             )
             .map_err(|error| match error {
                 crate::markdown::equation::EquationPlanError::Equation(error) => {
@@ -825,6 +942,131 @@ pub(super) fn load_page(
         })
         .transpose()?;
 
+    let mut equations = equations;
+    let mut statements = statements;
+    if let (Some(equations), Some(statements)) = (&equations, &statements)
+        && equations.content() != statements.content
+        && equations.target_spans().next().is_some()
+    {
+        use crate::markdown::numbering_config::Participant;
+        let equation_group = groups.group(&Participant::Equation);
+        for (kind, span) in statements.numbered_kinds() {
+            let participant = Participant::Statement(kind.to_owned());
+            if groups.group(&participant) == equation_group {
+                let source = &markdown_sources[&statements.content];
+                let authored = source.text(&content[&statements.content]);
+                let equation_source = &markdown_sources[equations.content()];
+                let equation_text = equation_source.text(&content[equations.content()]);
+                return Err(Error::NumberingInputs(Box::new(
+                    super::NumberingInputConflict {
+                        statement_source: crate::source_diagnostic::named_source_at_display_path(
+                            &source.display_path,
+                            authored.to_owned(),
+                            "Markdown",
+                        ),
+                        statement_span: span.clone().into(),
+                        equations: vec![super::NumberingEquationLocation {
+                            source_code: crate::source_diagnostic::named_source_at_display_path(
+                                &equation_source.display_path,
+                                equation_text.to_owned(),
+                                "Markdown",
+                            ),
+                            span: equations
+                                .target_spans()
+                                .next()
+                                .expect("active equation exists")
+                                .clone()
+                                .into(),
+                        }],
+                    },
+                )));
+            }
+        }
+    }
+    if let Some(plan) = &mut equations {
+        use crate::markdown::numbering_config::Participant;
+        let equation_group = groups.group(&Participant::Equation);
+        let explicit = equations_config
+            .as_ref()
+            .and_then(|config| config.settings.prefix.as_ref());
+        let override_prefix = group_prefixes.get(&equation_group).copied();
+        if let Some(override_prefix) = override_prefix
+            && explicit.is_some()
+            && explicit != override_prefix
+        {
+            let (_, numbering_path, numbering_source) =
+                numbering_settings.expect("an override has numbering settings");
+            let equation = equations_config
+                .as_ref()
+                .expect("an explicit prefix has a selection");
+            return Err(Error::NumberingPrefix(Box::new(
+                super::NumberingPrefixConflict {
+                    numbering_source: crate::source_diagnostic::named_source_at_display_path(
+                        numbering_path,
+                        numbering_source.to_owned(),
+                        "TOML",
+                    ),
+                    numbering_span: group_prefix_spans[&equation_group],
+                    equation: vec![super::NumberingEquationPrefix {
+                        source_code: crate::source_diagnostic::named_source_at_display_path(
+                            equation.path,
+                            equation.source.to_owned(),
+                            "TOML",
+                        ),
+                        span: equation.settings.span,
+                    }],
+                },
+            )));
+        }
+        let default = numbering_settings.and_then(|(settings, _, _)| settings.prefix.as_ref());
+        plan.set_prefix(
+            explicit
+                .or_else(|| override_prefix.unwrap_or(default))
+                .cloned(),
+        );
+        if numbering_settings.is_some()
+            && statements
+                .as_ref()
+                .is_none_or(|statements| statements.content != plan.content())
+        {
+            let source = &markdown_sources[plan.content()];
+            let authored = source.text(&content[plan.content()]);
+            plan.check_display_values(&source.display_path, authored)
+                .map_err(|error| match error {
+                    crate::markdown::equation::EquationPlanError::Equation(error) => {
+                        Error::Equations(error)
+                    }
+                    crate::markdown::equation::EquationPlanError::Markdown(error) => {
+                        Error::Markdown(error)
+                    }
+                })?;
+        }
+    }
+    if let Some(plan) = &mut statements {
+        let source = &markdown_sources[&plan.content];
+        let authored = source.text(&content[&plan.content]);
+        let equation_prefix = equations
+            .as_ref()
+            .map(|equation| equation.prefix().cloned());
+        let equation = equations
+            .as_mut()
+            .filter(|equation| equation.content() == plan.content);
+        crate::markdown::numbered_plan::assign_shared_numbers(
+            equation,
+            plan,
+            groups,
+            numbering_settings.and_then(|(settings, _, _)| settings.prefix.as_ref()),
+            &group_prefixes,
+            equation_prefix.as_ref().map(Option::as_ref),
+        )
+        .map_err(|error| {
+            Error::Markdown(Box::new(crate::markdown::source_error(
+                &source.display_path,
+                authored,
+                error,
+            )))
+        })?;
+    }
     let mut shared_footnotes = None;
     let toc = toc_input.map(|(settings, markdown)| {
         let mode = markdown_modes
@@ -832,9 +1074,13 @@ pub(super) fn load_page(
             .copied()
             .unwrap_or(context.markdown.math());
         let markdown_config = context.markdown.with_math(mode);
-        let input = component_plans
+        let base = component_plans
             .get(&settings.content)
             .map_or(markdown, |plan| plan.normalized());
+        let input = statements
+            .as_ref()
+            .filter(|plan| plan.content == settings.content)
+            .map_or(base, |plan| plan.normalized(base));
         if let Some((_, source, authored, marker)) = footnote_input
             .as_ref()
             .filter(|(footnotes, _, _, _)| footnotes.content == settings.content)
@@ -866,9 +1112,13 @@ pub(super) fn load_page(
             .copied()
             .unwrap_or(context.markdown.math());
         let markdown_config = context.markdown.with_math(mode);
-        let input = component_plans
+        let base = component_plans
             .get(&settings.content)
             .map_or(authored, |plan| plan.normalized());
+        let input = statements
+            .as_ref()
+            .filter(|plan| plan.content == settings.content)
+            .map_or(base, |plan| plan.normalized(base));
         Some(
             match shared_footnotes {
                 Some(result) => result,
@@ -1008,6 +1258,7 @@ pub(super) fn load_page(
         footnotes,
         citations,
         equations,
+        statements,
         draft,
         metadata,
         translationid,

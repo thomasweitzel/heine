@@ -275,6 +275,18 @@ An author-chosen identifier attached to a display equation in one selected
 Markdown input. Heine checks references to the equation and displays an
 automatic number or an author-supplied tag. See [equation references](math.md#number-and-reference-equations).
 
+### Statement
+
+A Markdown block for a configured kind of result, such as a theorem or lemma.
+It can have a localized heading, number, title, tag, and label. See
+[numbered statements](math.md#number-and-reference-statements).
+
+### Counter group
+
+A set of equation and statement kinds that share one page-local numbering
+sequence. Each unlisted kind has its own counter. See
+[statement counters](math.md#number-and-reference-statements).
+
 ### Margin footnote
 
 An optional, page-owned presentation of ordinary Markdown footnotes from one

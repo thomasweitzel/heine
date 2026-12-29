@@ -55,6 +55,7 @@ impl Page {
             toc: self.toc,
             footnotes: self.footnotes.map(FootnotesView::from),
             equations: self.equations,
+            statements: self.statements,
             citations: self
                 .citations
                 .and_then(crate::site::citation_inputs::PagePlan::into_view),
@@ -97,6 +98,8 @@ pub(crate) struct PageView {
     footnotes: Option<FootnotesView>,
     #[serde(skip)]
     equations: Option<crate::markdown::equation::EquationPlan>,
+    #[serde(skip)]
+    statements: Option<crate::markdown::statement::StatementPlan>,
     #[serde(skip)]
     citations: Option<crate::site::citation_inputs::CitationView>,
     draft: bool,
@@ -160,6 +163,10 @@ impl PageView {
 
     pub(crate) fn equations(&self) -> Option<&crate::markdown::equation::EquationPlan> {
         self.equations.as_ref()
+    }
+
+    pub(crate) fn statements(&self) -> Option<&crate::markdown::statement::StatementPlan> {
+        self.statements.as_ref()
     }
 
     pub(crate) fn citations(&self) -> Option<&crate::site::citation_inputs::CitationView> {

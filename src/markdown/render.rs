@@ -23,6 +23,7 @@ pub(crate) struct ComponentRenderContext<'a> {
     pub(crate) replacements: &'a [super::RendererReplacement],
     pub(crate) citations: &'a [super::citation::Replacement],
     pub(crate) equations: Option<&'a super::equation::EquationPlan>,
+    pub(crate) statements: Option<&'a super::statement::StatementPlan>,
 }
 
 #[cfg(test)]
@@ -89,6 +90,7 @@ pub(crate) fn render_with_citations(
     replacements: &[super::RendererReplacement],
     citations: &[super::citation::Replacement],
     equations: Option<&super::equation::EquationPlan>,
+    statements: Option<&super::statement::StatementPlan>,
 ) -> Result<String, RenderError> {
     let events = transformed_events_with_citations(
         input,
@@ -100,6 +102,7 @@ pub(crate) fn render_with_citations(
         replacements,
         citations,
         equations,
+        statements,
     )?;
     let mut output = String::new();
     html::push_html(&mut output, events.into_iter().map(|(event, _)| event));
@@ -131,6 +134,7 @@ where
         context.replacements,
         context.citations,
         context.equations,
+        context.statements,
     )
     .map_err(super::component::ComponentRenderError::Markdown)?;
     let events = replace_component_bodies(events, components, render_component)?;
@@ -239,6 +243,7 @@ pub(super) fn transformed_events_with_links_anchors(
         replacements,
         &[],
         None,
+        None,
     )
 }
 
@@ -256,6 +261,7 @@ fn transformed_events_with_citations(
     replacements: &[super::RendererReplacement],
     citations: &[super::citation::Replacement],
     equations: Option<&super::equation::EquationPlan>,
+    statements: Option<&super::statement::StatementPlan>,
 ) -> Result<Vec<(Event<'static>, std::ops::Range<usize>)>, RenderError> {
     let events: Vec<_> = Parser::new_ext(input, options(renderer.config()))
         .into_offset_iter()
@@ -287,6 +293,10 @@ fn transformed_events_with_citations(
     let events = super::citation::replace_events(events, citations)?;
     let events = match equations {
         Some(plan) => plan.apply(events),
+        None => events,
+    };
+    let events = match statements {
+        Some(plan) => plan.apply(events)?,
         None => events,
     };
     let mut footnote_definition_depth = 0usize;

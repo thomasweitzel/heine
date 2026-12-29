@@ -24,12 +24,12 @@ pub(crate) struct SourceError {
     #[help]
     help: String,
     #[related]
-    definitions: Vec<MacroDefinitionDiagnostic>,
+    definitions: Vec<RelatedMarkdownDiagnostic>,
 }
 
 #[derive(Debug, Diagnostic, Error)]
 #[error("{message}")]
-struct MacroDefinitionDiagnostic {
+struct RelatedMarkdownDiagnostic {
     #[source_code]
     source_code: NamedSource<String>,
     #[label("{label}")]
@@ -163,6 +163,25 @@ pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError)
             "use a top-level :::component[name key = value] block with a non-empty Markdown body".into(),
             span.clone(),
         ),
+        RenderError::Statement { message, span } => (
+            "statement",
+            message.clone(),
+            "check the statement kind, attributes, and placement".into(),
+            span.clone(),
+        ),
+        RenderError::StatementMessage { message, span, .. } => (
+            "statement", message.clone(), "correct the selected Fluent message".into(), span.clone(),
+        ),
+        RenderError::NumberedCollision { value, second, .. } => (
+            "numbering",
+            format!("display value {value:?} is repeated here"),
+            "choose a distinct tag or change the numbering prefix".into(),
+            second.clone(),
+        ),
+        RenderError::DuplicateStatementLabel { label, second, .. } => (
+            "statement", format!("statement label {label:?} is repeated here"),
+            "choose a distinct label in this input".into(), second.clone(),
+        ),
         RenderError::SegmentedDirective { kind, span } => (
             "directive",
             format!("{kind} in segmented Markdown"),
@@ -204,7 +223,7 @@ pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError)
             RenderError::Math {
                 origin: Some(origin),
                 ..
-            } => vec![MacroDefinitionDiagnostic {
+            } => vec![RelatedMarkdownDiagnostic {
                 source_code: origin.source(),
                 span: origin.span(),
                 message: "math macro defined here".into(),
@@ -212,13 +231,44 @@ pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError)
             }],
             RenderError::Math { configured, .. } => configured
                 .iter()
-                .map(|(name, origin)| MacroDefinitionDiagnostic {
+                .map(|(name, origin)| RelatedMarkdownDiagnostic {
                     source_code: origin.source(),
                     span: origin.span(),
                     message: format!("configured definition of {name}"),
                     label: "configured here".into(),
                 })
                 .collect(),
+            RenderError::NumberedCollision { first, .. } => vec![RelatedMarkdownDiagnostic {
+                source_code: crate::source_diagnostic::named_source_at_display_path(
+                    display_path,
+                    input,
+                    "Markdown",
+                ),
+                span: first.clone().into(),
+                message: "first numbered item with this display value".into(),
+                label: "first used here".into(),
+            }],
+            RenderError::DuplicateStatementLabel { first, .. } => vec![RelatedMarkdownDiagnostic {
+                source_code: crate::source_diagnostic::named_source_at_display_path(
+                    display_path,
+                    input,
+                    "Markdown",
+                ),
+                span: first.clone().into(),
+                message: "first declaration of this statement label".into(),
+                label: "first declared here".into(),
+            }],
+            RenderError::StatementMessage {
+                origin: Some((path, source, span)),
+                ..
+            } => vec![RelatedMarkdownDiagnostic {
+                source_code: crate::source_diagnostic::named_source_at_display_path(
+                    path, source, "Fluent",
+                ),
+                span: *span,
+                message: "configured Fluent message".into(),
+                label: "message selected here".into(),
+            }],
             _ => Vec::new(),
         },
     }

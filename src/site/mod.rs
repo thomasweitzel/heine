@@ -17,12 +17,14 @@ mod links;
 mod loader;
 mod locales;
 mod metadata;
+mod numbered;
 mod page;
 mod pagination;
 mod render;
 mod search;
 mod series;
 mod sitemap;
+mod statements;
 mod taxonomy;
 
 use std::{
@@ -151,6 +153,15 @@ impl BuildOptions {
 pub(crate) enum Error {
     #[error(transparent)]
     #[diagnostic(transparent)]
+    NumberingDuplicate(#[from] Box<crate::markdown::numbering_config::DuplicateParticipant>),
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    NumberingInputs(#[from] Box<NumberingInputConflict>),
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    NumberingPrefix(#[from] Box<NumberingPrefixConflict>),
+    #[error(transparent)]
+    #[diagnostic(transparent)]
     MathMacros(#[from] Box<crate::math_macros::Error>),
     #[error("content directory {0} does not exist or is not a directory")]
     MissingContent(PathBuf),
@@ -269,6 +280,48 @@ pub(crate) enum Error {
     #[error(transparent)]
     #[diagnostic(transparent)]
     Search(Box<search::Error>),
+}
+
+#[derive(Debug, Diagnostic, Error)]
+#[error("shared counter participants select different Markdown inputs")]
+#[diagnostic(code(heine::markdown::numbering_inputs))]
+pub(crate) struct NumberingInputConflict {
+    #[source_code]
+    statement_source: miette::NamedSource<String>,
+    #[label("numbered statement here")]
+    statement_span: miette::SourceSpan,
+    #[related]
+    equations: Vec<NumberingEquationLocation>,
+}
+
+#[derive(Debug, Diagnostic, Error)]
+#[error("equation in the same counter group")]
+struct NumberingEquationLocation {
+    #[source_code]
+    source_code: miette::NamedSource<String>,
+    #[label("numbered equation here")]
+    span: miette::SourceSpan,
+}
+
+#[derive(Debug, Diagnostic, Error)]
+#[error("equation prefix conflicts with its counter group prefix")]
+#[diagnostic(code(heine::markdown::numbering_prefix))]
+pub(crate) struct NumberingPrefixConflict {
+    #[source_code]
+    numbering_source: miette::NamedSource<String>,
+    #[label("counter group prefix configured here")]
+    numbering_span: miette::SourceSpan,
+    #[related]
+    equation: Vec<NumberingEquationPrefix>,
+}
+
+#[derive(Debug, Diagnostic, Error)]
+#[error("equation prefix configured here")]
+struct NumberingEquationPrefix {
+    #[source_code]
+    source_code: miette::NamedSource<String>,
+    #[label("conflicting equation prefix")]
+    span: miette::SourceSpan,
 }
 
 #[derive(Debug, Diagnostic, Error)]
@@ -475,6 +528,39 @@ impl Site {
         if let Some(config) = markdown_renderer.config().equations() {
             let equation_links = validation_pages.with_base_path(site_settings.base_path().clone());
             equations::localize(&mut pages, &equation_links, config, &localization)?;
+        }
+        if pages.values().flat_map(BTreeMap::values).any(|page| {
+            page.statements
+                .as_ref()
+                .is_some_and(|plan| !plan.pending().is_empty())
+        }) {
+            let statement_links =
+                validation_pages.with_base_path(site_settings.base_path().clone());
+            statements::resolve(&mut pages, &statement_links, &mut tasks)?;
+        }
+        for (locale, local_pages) in &mut pages {
+            for page in local_pages.values_mut() {
+                if let Some(plan) = &mut page.statements {
+                    let source = &page.markdown_sources[&plan.content];
+                    let authored = source.text(&page.content[&plan.content]);
+                    let mode = page
+                        .markdown_modes
+                        .get(&plan.content)
+                        .copied()
+                        .unwrap_or(markdown_renderer.config().math());
+                    let renderer = markdown_renderer.with_math(mode);
+                    let renderer =
+                        renderer.with_math_macros(page.markdown_macros[&plan.content].clone());
+                    plan.localize(markdown_renderer.config(), &localization, locale, &renderer)
+                        .map_err(|error| {
+                            Error::Markdown(Box::new(crate::markdown::source_error(
+                                &source.display_path,
+                                authored,
+                                error,
+                            )))
+                        })?;
+                }
+            }
         }
         let collections = collection::resolve(&pages, collection_config)?;
         let search_selections = search::Selections::resolve(&collections, search_config);

@@ -106,6 +106,14 @@ fields use the following defaults.
 | `markdown.math`                                   | string               | `"off"`                               | `"off"`, `"katex"`, `"mathml"`, `"tex"`                                                                                                                                    | Selects ordinary Markdown, KaTeX HTML and MathML, native MathML, or escaped TeX passthrough            |
 | `markdown.equations.reference_message`            | string               | absent                                | Nonempty Fluent message identifier; receives `$value` as text | Accessible name for an empty local equation reference and cross-page fallback |
 | `markdown.equations.cross_page_reference_message` | string               | absent                                | Nonempty Fluent message identifier; receives `$value` and `$title` as text | Accessible name for an empty cross-page equation reference with a nonblank target title |
+| `markdown.statements.kinds.<kind>.numbered` | boolean | `true` | Default numbering for the kind; individual directives may override it | Selects numbered or unnumbered statements |
+| `markdown.statements.kinds.<kind>.message` | string | absent | Nonempty Fluent identifier; numbered, untitled form receives `$value` | Statement heading and empty reference |
+| `markdown.statements.kinds.<kind>.title_message` | string | absent | Nonempty Fluent identifier; receives `$value` and `$title` | Titled numbered statement heading |
+| `markdown.statements.kinds.<kind>.unnumbered_message` | string | absent | Nonempty Fluent identifier | Unnumbered heading and empty reference |
+| `markdown.statements.kinds.<kind>.unnumbered_title_message` | string | absent | Nonempty Fluent identifier; receives `$title` | Titled unnumbered statement heading |
+| `markdown.statements.reference_message` | string | absent | Nonempty Fluent identifier; receives `$reference` and `$full_reference` | Accessible name for an empty statement reference |
+| `markdown.statements.cross_page_reference_message` | string | absent | Nonempty Fluent identifier; also receives `$title` | Accessible name when the target page has a nonblank title |
+| `markdown.numbering.groups.<group>` | array of strings | absent | `equation` and configured `statement:<kind>` participants; each participant occurs in at most one group | Shares a page-local counter |
 | `markdown.math_macros`                            | array of strings     | absent                                | Nonempty ordered list of paths below `math/`; site-level files contain string definitions | Defines site-wide math macros; see [math](math.md#share-macro-definitions) |
 | `markdown.margin_footnotes.marker_message`        | string               | absent                                | Non-empty Fluent message identifier; Heine supplies `$number` when formatting it; requires at least one effective page or directory footnote setting                       | Localized accessible name for margin-footnote controls                                                 |
 | `markdown.highlighting.stylesheet`                | string               | absent                                | Safe site-output-relative path ending in `.css`; cannot use [`__heine/`](glossary.md#heine-reserved-namespace)                                                             | Generated class-based syntax stylesheet                                                                |
@@ -301,6 +309,9 @@ required = ["title", "published", "extra.author"]
 | `pages.equations.content` | string | absent | Simple declared-content name for one unsegmented `.md` input; labeled equations require `katex` or `mathml` | Recursive default equation source |
 | `pages.equations.prefix` | string | absent | Starts and ends with an ASCII letter or digit; contains only ASCII letters, digits, dots, and hyphens | Prefix and dot before equation numbers |
 | `pages.equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that default for this subtree |
+| `pages.statements.content` | string | absent | Declared unsegmented Markdown input | Recursive default statement source |
+| `pages.statements` | boolean | absent | Only `false`; requires an effective inherited statement setting | Suppresses that default for this subtree |
+| `pages.numbering` | table | absent | Optional `prefix`, `prefixes`, and `groups` | Recursive default numbering settings |
 | `pages.metadata.required` | array of strings  | `[]`        | `title`, `description`, `summary`, `authors`, `published`, `updated`, or `extra.<name>`                                                     | Adds requirements for descendant pages                                                             |
 
 Requirements accumulate from `content/<locale>/_directory.toml` to a page or nested descriptor. A page template overrides its inherited default; `template = false` explicitly disables rendering.
@@ -330,6 +341,9 @@ Each `.page` defines a page. Its ID is its path below its `content/<locale>/` tr
 | `equations.content` | string | absent | Rendered page; one declared unsegmented Markdown input; labeled equations require `katex` or `mathml` | Selects the page-local equation source |
 | `equations.prefix` | string | absent | Starts and ends with an ASCII letter or digit; contains only ASCII letters, digits, dots, and hyphens | Prefix and dot before equation numbers |
 | `equations` | boolean | absent | Only `false`; requires an effective inherited equation setting | Suppresses that directory default for this page |
+| `statements.content` | string | absent | Rendered page; one declared unsegmented Markdown input | Selects the page-local statement source |
+| `statements` | boolean | absent | Only `false`; requires an effective inherited statement setting | Suppresses that directory default for this page |
+| `numbering` | table | absent | Optional `prefix`, `prefixes`, and `groups`; replaces the nearest directory setting | Selects page-local numbering settings |
 | `taxonomies.<name>`            | non-empty array of strings | absent                   | `<name>` must be configured, the page must belong to its source collection, and terms are literal portable filename components           | `page.taxonomies.<name>` term links                                          |
 | `weight`                       | integer or boolean         | `0`, except index pages  | Integer, or exactly `false` on a non-index page                                                                                          | `page.weight`; `false` excludes a non-index page from sibling ordering       |
 | `suffix`                       | string                     | `".html"`                | Non-empty extension without `/`, `\`, NUL, `.`, or `..`                                                                                  | Rendered filename extension                                                  |
@@ -536,40 +550,95 @@ the site default. The `markdown(content="…")` function reads one named,
 unsegmented Markdown declaration from the current authored page and uses its
 effective mode. Use the function for a page's selected
 [table of contents](table-of-contents.md), [margin footnotes](margin-footnotes.md),
-[citations](citations.md), or [equation references](math.md#number-and-reference-equations),
+[citations](citations.md), [equation references](math.md#number-and-reference-equations), or
+[statements](math.md#number-and-reference-statements),
 and for inputs containing [block components](markdown-components.md) or renderer
 directives. This applies the page's source-aware plans and renderer results.
 The function reads from the current page. Content obtained from another page
 must not contain renderer directives when passed to the filter.
 
 For [equation references](math.md#number-and-reference-equations), the selected
-input may contain top-level display math followed by `{#eq-label}` on the same
-line as its closing `$$`, as well as links with `eq:label` or `eq:page-id#label`
-destinations. Labeled equations require `katex` or `mathml`; reference-only
-inputs may also use `off` or `tex`. The last `#` separates a qualified
-reference's page ID from its label. Heine resolves the page in the current
-locale, requiring a rendered page with the labeled equation. Percent escapes
-in the authored page ID remain literal. A self-qualified reference uses a
-local fragment URL. A label-shaped string on the following line remains
-ordinary Markdown text.
-Labels begin with an ASCII letter and continue with
-ASCII letters, digits, `_`, or `-`; they are case-sensitive and unique per
-input. Heine assigns automatic numbers in source order to untagged equations,
+input may contain display math followed by `{#eq-label}` on the same line as
+its closing `$$`. Links use `eq:label` or `eq-number:label`; both also accept
+`page-id#label` as a cross-page target. Labeled equations require `katex` or
+`mathml`; reference-only inputs may also use `off` or `tex`. The last `#`
+separates a qualified reference's page ID from its label. Heine resolves the
+page in the current locale, requiring a rendered page with the labeled
+equation. Percent escapes in the authored page ID remain literal. A
+self-qualified reference uses a local fragment URL. A label-shaped string on
+the following line remains ordinary Markdown text. Labels begin with an ASCII
+letter and continue with ASCII letters, digits, `_`, or `-`; they are
+case-sensitive and unique per input. Heine assigns automatic numbers in source
+order to untagged equations,
 resolves forward references, and reports missing or duplicate labels. An
-optional `tag="value"` follows the
-label after one or more ASCII spaces, with no spaces around `=` or after the
-closing quote. The nonempty value permits ASCII letters, digits, spaces, and
-`.`, `_`, `+`, `-`, or `*`; it cannot start or end with a space or contain
-consecutive spaces. Tags do not advance the automatic counter or inherit the
-page prefix. Heine rejects duplicate displayed values within the input,
-including collisions between tags and prefixed numbers. A tag without an
-equation label remains ordinary Markdown text. Empty links show the number or tag in parentheses;
-other links retain their text. Generated targets use `__heine-equation-` plus
-the label. An optional prefix is followed by a dot and the input-local number
-in equations and automatic references. A nearer equation selection replaces
-the complete inherited selection, including its prefix. A labeled expression
-must omit its own TeX tag or automatic numbering; Heine does not check for a
-conflict. Templates and trusted raw HTML must avoid the reserved target prefix.
+optional `tag="value"` follows the label after one or more ASCII spaces, with
+no spaces around `=` or after the closing quote. The nonempty value permits
+ASCII letters, digits, spaces, and `.`, `_`, `+`, `-`, or `*`; it cannot start
+or end with a space or contain consecutive spaces. Tags do not advance the
+automatic counter or inherit the page prefix. Heine rejects duplicate
+displayed values within the equation's counter group, including collisions
+between tags and prefixed numbers. A tag without an equation label remains
+ordinary Markdown text. Empty `eq:` links
+show the number or tag in parentheses; empty `eq-number:` links show the value
+alone. Links with explicit text retain it. Generated targets use
+`__heine-equation-` plus the label. An optional prefix is followed by a dot
+and the input-local number in equations and automatic references. A nearer
+equation selection replaces the complete inherited selection, including its
+prefix. A labeled expression must omit its own TeX tag or automatic numbering;
+Heine does not check for a conflict. Templates and trusted raw HTML must avoid
+the reserved target prefix.
+
+A [statement](math.md#number-and-reference-statements) uses
+`:::statement[kind ...]` and a matching colon fence. Kinds and labels start
+with an ASCII letter and continue with ASCII letters, digits, `_`, or `-`.
+The optional `label`, `tag`, and `title` arguments are strings; `numbered` is
+a boolean. Titles support inline text, emphasis, strong emphasis, code, and
+math under the input's effective math mode and macros. Labels are unique
+among statements in the selected input. A numbered statement advances its
+group's counter even without a label. Custom tag values follow the equation
+tag character and whitespace rules and do not advance the counter. A tag on
+an unnumbered statement is an error. Empty `stmt:` links display the localized
+kind and, for a numbered statement, its value. Empty `stmt-number:` links
+display the value alone. Qualified links use `page-id#label` and resolve in
+the current locale. Number-only links require a numbered target. The target ID
+is `__heine-statement-` followed by the label. Outside the selected input,
+`stmt:` and `stmt-number:` destinations retain ordinary Markdown behavior.
+
+A statement can appear at the top level or inside a block component. A
+component that may hide its body cannot contain a labeled statement. Statements
+cannot nest or appear inside lists, block quotes, tables, footnote definitions,
+or segmented inputs. A statement body cannot contain block components or
+footnote definitions; footnote references can point to definitions outside it.
+
+Each participant has an independent counter unless a group lists it.
+`[numbering]` selects a default `prefix`; `[numbering.prefixes]` maps an
+independent participant or `group:<name>` to a prefix or `false`. A prefix
+uses the equation prefix grammar. `[numbering.groups]` replaces the site group
+table for that selection. A nearer selection replaces the complete earlier
+numbering setting. An equation's explicit prefix takes precedence over the
+default; a conflicting override for its group is an error. Automatic values
+within a group are unique, and custom tags are checked against those values.
+Active participants sharing a group must select the same input.
+
+Group and kind names follow the statement-label grammar. Group membership is
+checked against configured kinds; an unknown or repeated participant is an
+error. Prefix keys name an effective group, including an explicit group with
+no active participants. A group-specific prefix replaces the default, and
+`false` clears it. Custom tags supply the complete display value without a
+prefix. Duplicate display values are checked within their counter group.
+
+Optional statement reference messages provide accessible names for empty
+references. `$reference` is the visible link text and `$full_reference` is
+the localized kind and, for a numbered statement, its value. The cross-page
+message also receives the target page's plain-text `$title`. When the cross-page message or a nonblank target
+title is unavailable, the general message is used if configured. Each used
+message must format to a nonempty name; whitespace and Unicode isolation
+characters U+2066 through U+2069 do not count toward that check. Explicit
+link text is unchanged.
+
+A numbered statement's selected kind message must insert `$value`; a titled
+statement's message must insert `$title` directly, exactly once. A Fluent
+variant selected by `$value` must insert the value when that variant is used.
 
 Optional equation reference messages supply an accessible name only for an
 empty reference. The cross-page message is used when configured and the target
@@ -804,7 +873,7 @@ letters, digits, hyphens, and underscores:
 ## Template contract
 
 When a Markdown input is selected for a table of contents, margin footnotes,
-citations, equations, or contains block components, call `markdown(content="…")` once
+citations, equations, statements, or contains block components, call `markdown(content="…")` once
 and place the returned HTML intact once in the rendered page. Capturing the
 result in a variable is permitted; discarding, duplicating, or changing it is
 a template error.
@@ -878,7 +947,7 @@ namespace. See [Kits](kits.md).
 | `bibliography`         | `bibliography()`                                                                                      | Trusted HTML for the current page’s cited works. A page with citations must place it exactly once; Heine checks that the output remains intact. See [citations](#citations).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `page`                 | `page(id="guide/install")`                                                                            | A rendered page in the current locale, including its render-facing metadata, content, `url`, `relative_url`, and `absolute_url` when configured.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `page`                 | `page(locale="de", id="hilfe/installieren")`                                                          | An exact rendered page in the named configured locale; this never guesses a translation counterpart.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `markdown`             | `markdown(content="main")`                                                                            | Trusted HTML from the named declared, unsegmented Markdown content of the current authored page. It applies matching heading IDs, checked local margin-footnote structure, citations, equation references, and planned Markdown block components.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `markdown`             | `markdown(content="main")`                                                                            | Trusted HTML from the named declared, unsegmented Markdown content of the current authored page. It applies matching heading IDs, checked local margin-footnote structure, citations, equation references, statements, and planned Markdown block components.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `page_exists`          | `page_exists(id="guide/index")`                                                                       | Whether a rendered page exists in the current locale. It returns `false` for a missing page, but invalid IDs and locales still fail at the call site.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `collection`           | `collection(name="posts")` or `collection(name="posts", locale="de")`                                 | One configured collection in the current or an exact configured locale, with `name`, `count`, and ordered `page_ids`. Empty configured collections remain available. Invalid names and locales fail at the call site.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `collections`          | `collections()` or `collections(locale="de")`                                                         | Every configured collection in the current or an exact configured locale, in deterministic name order. Each entry has `name`, `count`, and ordered `page_ids`; an empty configuration returns an empty array. Invalid locales fail at the call site.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |

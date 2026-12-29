@@ -1,6 +1,6 @@
 name = "starter"
-version = "0.4.3"
-heine = ">=0.16.1, <0.17.0"
+version = "0.4.4"
+heine = ">=0.16.4, <0.17.0"
 message_prefix = "starter-"
 
 [public]
@@ -20,7 +20,7 @@ templates = [
   "taxonomy-term.tera",
 ]
 assets = [
-  "assets/css/styles.v3.css",
+  "assets/css/styles.v4.css",
   "assets/css/mathmlfixes.css",
   "assets/katex/katex.css",
   "assets/katex/fonts/KaTeX_AMS-Regular.woff2",

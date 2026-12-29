@@ -21,6 +21,7 @@ guides and the [reference](../reference.md) instead.
 - [Markdown facts](markdown-facts.md)
 - [Per-input math modes and Markdown facts](per-input-math.md)
 - [Multilingual sitemap alternates](multilingual-sitemap-alternates.md)
+- [Numbered statements and shared references](numbered-statements.md)
 - [Margin footnotes](margin-footnotes.md)
 - [Search](search.md)
 - [Series](series.md)

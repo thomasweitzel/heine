@@ -7,11 +7,19 @@ Inline mathematics, such as $a^2 + b^2 = c^2$, can stay close to the sentence
 that needs it. The expression $x \in \RR$ uses a shared definition for the
 real numbers. A macro with a parameter writes the indicator function:
 $\indicator{A}(s) = 1$ when $s$ belongs to the set $A$, and zero otherwise.
-The sum in [](eq:sum) is a display formula:
+The Basel problem asks for the sum of the reciprocals of the positive squares.
+Its answer is the identity in [](eq:sum):
+
+:::statement[theorem label="basel" title="Basel problem"]
+The sum of the reciprocal squares is
 
 $$
 \sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}
 $$ {#eq-sum}
+:::
+
+You can refer to [](stmt:basel) and its equation by their labels. Both links
+stay correct when an earlier result is added.
 
 ## Localized values
 

@@ -4,7 +4,8 @@
 
 Implemented. The authoring rules and the checked source relationship are
 described below. The [math guide](../math.md#number-and-reference-equations)
-covers how to use them.
+covers how to use them. The later [numbered statements design](numbered-statements.md)
+extends equation placement and numbering.
 
 ## Problem and scope
 
@@ -95,8 +96,9 @@ follows `eq:` in a reference. A generated target uses the reserved prefix
 footnote IDs cannot collide with it; site templates and trusted raw HTML remain
 responsible for their own IDs.
 
-Labeled equations must be ordinary top-level Markdown blocks. Lists, quotes,
-footnotes, and component bodies need separate investigation.
+The original design limited labeled equations to top-level Markdown blocks.
+The numbered statements design extends this to statements and visible component
+bodies. Lists, quotes, and footnotes remain outside that placement contract.
 
 Existing ordinary `eq:` links keep their Markdown behavior when the feature
 is not selected. With citations enabled, `[@eq-energy]` names a bibliography

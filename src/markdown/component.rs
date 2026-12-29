@@ -12,9 +12,9 @@ use serde_json::Value;
 use super::{
     RenderError,
     directive::{
-        BlockDirectiveKind, block_directive_opening, closing_code_fence, closing_fence,
-        is_indented_code_line, is_raw_html_at, next_line, opening_code_fence, raw_html_ranges,
-        trim_cr, unsupported_block_placement,
+        BlockDirectiveKind, blank_non_newlines, block_directive_opening, closing_code_fence,
+        closing_fence, is_indented_code_line, is_raw_html_at, next_line, opening_code_fence,
+        raw_html_ranges, separate_arguments, trim_cr, unsupported_block_placement,
     },
 };
 
@@ -26,6 +26,7 @@ pub(crate) struct ComponentCall {
     pub(crate) name: String,
     pub(crate) arguments: BTreeMap<String, Value>,
     pub(crate) body_has_headings: bool,
+    pub(crate) target_span: Option<Range<usize>>,
 }
 
 /// A failure while Heine renders one already-planned component body.
@@ -35,6 +36,7 @@ pub(crate) struct ComponentCall {
 #[derive(Debug)]
 pub(crate) enum ComponentRenderFailure {
     Contract(String),
+    HiddenTarget(Range<usize>),
     Tera(tera::Error),
 }
 
@@ -150,6 +152,26 @@ impl ComponentPlan {
     pub(crate) fn calls(&self) -> &[ComponentCall] {
         &self.calls
     }
+
+    pub(crate) fn record_targets<'a>(
+        &mut self,
+        targets: impl IntoIterator<Item = &'a Range<usize>>,
+    ) {
+        for target in targets {
+            let index = self
+                .calls
+                .partition_point(|call| call.body_span.end <= target.start);
+            if let Some(call) = self.calls.get_mut(index)
+                && call.body_span.contains(&target.start)
+                && call
+                    .target_span
+                    .as_ref()
+                    .is_none_or(|first| target.start < first.start)
+            {
+                call.target_span = Some(target.clone());
+            }
+        }
+    }
 }
 
 fn parse_call(
@@ -226,6 +248,7 @@ fn parse_call(
                     name,
                     arguments,
                     body_has_headings,
+                    target_span: None,
                 },
                 next_line(input, close_end),
             ));
@@ -300,57 +323,6 @@ fn parse_header(
     Ok((name.to_owned(), arguments))
 }
 
-fn separate_arguments(input: &str) -> String {
-    let mut output = String::with_capacity(input.len());
-    let mut quoted = None;
-    let mut offset = 0;
-    while offset < input.len() {
-        let character = input[offset..]
-            .chars()
-            .next()
-            .expect("offset remains inside UTF-8 input");
-        match (quoted, character) {
-            (Some(_), '\\') => {
-                output.push(character);
-                offset += character.len_utf8();
-                if let Some(escaped) = input[offset..].chars().next() {
-                    output.push(escaped);
-                    offset += escaped.len_utf8();
-                }
-                continue;
-            }
-            (Some(quote), value) if value == quote => quoted = None,
-            (None, '"' | '\'') => quoted = Some(character),
-            (None, value) if value.is_whitespace() && starts_next_argument(&input[offset..]) => {
-                output.push(',');
-                offset += value.len_utf8();
-                continue;
-            }
-            _ => {}
-        }
-        output.push(character);
-        offset += character.len_utf8();
-    }
-    output
-}
-
-fn starts_next_argument(input: &str) -> bool {
-    let trimmed = input.trim_start();
-    let Some(first) = trimmed.chars().next() else {
-        return false;
-    };
-    if !(first.is_ascii_alphabetic() || first == '_') {
-        return false;
-    }
-    let name_end = trimmed
-        .char_indices()
-        .find_map(|(index, character)| {
-            (!(character.is_ascii_alphanumeric() || character == '_')).then_some(index)
-        })
-        .unwrap_or(trimmed.len());
-    trimmed[name_end..].trim_start().starts_with('=')
-}
-
 fn contains_footnote_definition(body: &str) -> bool {
     let mut code_fence = None;
     for line in body.lines().map(trim_cr) {
@@ -373,16 +345,6 @@ fn contains_footnote_definition(body: &str) -> bool {
         }
     }
     false
-}
-
-fn blank_non_newlines(input: &mut [u8], range: Range<usize>) {
-    // Directive syntax is ASCII. Replacing every other byte preserves UTF-8
-    // because the range never includes the authored body.
-    for byte in &mut input[range] {
-        if *byte != b'\n' && *byte != b'\r' {
-            *byte = b' ';
-        }
-    }
 }
 
 fn component_fence(line: &str) -> Option<usize> {
@@ -450,6 +412,17 @@ mod tests {
         assert_eq!(call.name, "site.note");
         assert_eq!(call.arguments["kind"], Value::String("warning".into()));
         assert_eq!(&source[call.body_span.clone()], "Body\r");
+    }
+
+    #[test]
+    fn literal_string_ending_in_backslash_does_not_consume_the_next_argument() {
+        let source = ":::component[site.note title='path\\' kind=\"note\"]\nBody\n:::\n";
+        let plan = ComponentPlan::parse(source)
+            .expect("valid component")
+            .expect("component is present");
+        let arguments = &plan.calls()[0].arguments;
+        assert_eq!(arguments["title"], "path\\");
+        assert_eq!(arguments["kind"], "note");
     }
 
     #[test]
