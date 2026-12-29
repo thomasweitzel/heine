@@ -143,8 +143,11 @@ whether to use their short or long forms.
 
 Citation groups use semicolons. Locators accept `p.`, `pp.`, `chap.`, and
 `chapter` in every locale. These identify the kind of locator; the CSL style
-and locale determine its displayed label. A numeric group with a locator
-expands.
+and locale determine its displayed label. A citation with a locator requires a
+CSL citation layout that can render locator values. Heine reports an error when
+the layout has no such rule. Conditional rules can still omit a locator for a
+particular work, so check the rendered citation when using a conditional
+style. A numeric group with a locator expands.
 Other collapsed groups with locators are rejected. Prefixes, suffixes, and
 note styles are not supported. Citation rules that can reach `ibid`,
 `ibid-with-locator`, or `near-note` are rejected. A locator containing periods

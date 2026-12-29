@@ -249,7 +249,18 @@ impl Page {
                         Some((localization, locale)),
                     )
                     .map_err(|error| {
-                        if let Some(span) = error.configuration_span() {
+                        if let crate::site::citation_inputs::processor::Error::LocatorNotRendered {
+                            ref span,
+                        } = error
+                        {
+                            Box::new(crate::markdown::source_error(
+                                &source.display_path,
+                                authored,
+                                crate::markdown::RenderError::CitationLocatorNotRendered {
+                                    span: span.clone(),
+                                },
+                            ))
+                        } else if let Some(span) = error.configuration_span() {
                             Box::new(crate::markdown::citation_configuration_error(
                                 &plan.declaration_path,
                                 &plan.declaration_source,

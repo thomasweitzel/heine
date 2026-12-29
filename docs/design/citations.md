@@ -69,6 +69,10 @@ Note styles and reachable `ibid`, `ibid-with-locator`, and `near-note`
 conditions and duplicate macro names are rejected. A numeric group with a
 locator disables numeric collapse for that request; unsupported collapsed group
 forms are diagnosed.
+A citation with a locator requires a reachable locator-value rule in the CSL
+citation layout. The style check follows citation macros and excludes rules
+used only for sorting or the bibliography. It considers every conditional
+branch, so a reachable rule may still omit a locator for a particular work.
 A locator containing a period is rejected when a reachable style rule can
 strip it. These restrictions address observed processor behavior; see the
 [processor findings](citations-feasibility.md#note-styles-and-position-conditions).

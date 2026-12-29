@@ -432,8 +432,11 @@ authors share a surname. Heine does not currently detect this; see the
 
 The selected input uses `[@key]` or `[@key; @other]`. Page and chapter
 locators use `p.`, `pp.`, `chap.`, or `chapter` in every locale; the CSL style
-and locale determine the displayed label. Numeric groups with locators
-expand; other collapsed groups with locators are rejected. Prefixes, suffixes,
+and locale determine the displayed label. Citations with locators require a
+reachable locator-value rule in the CSL citation layout. Heine rejects a
+style without one; a conditional rule can still omit a locator for a
+particular work. Numeric groups with locators expand; other collapsed groups
+with locators are rejected. Prefixes, suffixes,
 and note styles are not supported. Heine rejects reachable citation position
 conditions `ibid`, `ibid-with-locator`, and `near-note`. A locator containing
 periods is rejected when a reachable citation rule can strip periods from a

@@ -1,6 +1,96 @@
 use super::*;
 
 #[test]
+fn locator_requires_a_rule_in_the_citation_layout() {
+    let fixture = configured_fixture();
+    fixture.write(
+        "templates/page.tera",
+        "{{ markdown(content='main') }}{{ bibliography() }}",
+    );
+    fixture.write("content/en/index.md", "Before.\n\nSee [@work, p. 12].\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("omitted locator fails");
+    let report = format!("{error:?}");
+    assert!(report.contains("cannot render"), "{report}");
+    assert!(report.contains("locator"), "{report}");
+    assert!(report.contains("citation layout"), "{report}");
+    assert!(report.contains("index.md:3:"), "{report}");
+    assert!(report.contains("12"), "{report}");
+
+    fixture.write("content/en/index.page", "template='page.tera'\ncontent.main='index.md'\n[citations]\ncontent='main'\nbibliography=['works.bib']\nstyle='style.csl'\nprose=true\n");
+    fixture.write("content/en/index.md", "See @work [p. 12].\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("prose locator fails");
+    let report = format!("{error:?}");
+    assert!(report.contains("cannot render"), "{report}");
+    assert!(report.contains("locator"), "{report}");
+
+    fixture.write(
+        "citations/works.bib",
+        "@book{work,title={Example}}\n@book{other,title={Other}}\n",
+    );
+    fixture.write("content/en/index.md", "See [@other; @work, p. 12].\n");
+    let error = build_at(fixture.path(), BuildMode::Full).expect_err("grouped locator fails");
+    let report = format!("{error:?}");
+    assert!(report.contains("cannot render"), "{report}");
+    assert!(report.contains("locator"), "{report}");
+
+    fixture.write("content/en/index.md", "See [@work].\n");
+    build_at(fixture.path(), BuildMode::Full).expect("style works without a locator");
+}
+
+#[test]
+fn locator_rule_must_be_reachable_from_rendered_citation_content() {
+    let fixture = configured_fixture();
+    fixture.write(
+        "templates/page.tera",
+        "{{ markdown(content='main') }}{{ bibliography() }}",
+    );
+    fixture.write("content/en/index.md", "See [@work, p. 12].\n");
+    let style = |citation: &str, bibliography: &str| {
+        format!(
+            "<style xmlns='http://purl.org/net/xbiblio/csl' version='1.0' class='in-text'><info><title>Test</title><id>https://example.org/test</id></info><macro name='locator'><text variable='locator'/></macro><macro name='nested'><text macro='locator'/></macro>{citation}{bibliography}</style>"
+        )
+    };
+    let bibliography = "<bibliography><layout><text variable='title'/></layout></bibliography>";
+    for citation in [
+        "<citation><layout><text variable='locator'/></layout></citation>",
+        "<citation><layout><number variable='locator'/></layout></citation>",
+        "<citation><layout><text macro='nested'/></layout></citation>",
+        "<citation><layout><choose><if type='book'><text variable='locator'/></if><else><text variable='title'/></else></choose></layout></citation>",
+    ] {
+        fixture.write("citations/style.csl", &style(citation, bibliography));
+        build_at(fixture.path(), BuildMode::Full).expect("reachable locator rule builds");
+        let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+        assert!(output.contains(">12</a>"), "{output}");
+    }
+    fixture.write("citations/works.bib", "@article{work,title={Example}}\n");
+    build_at(fixture.path(), BuildMode::Full).expect("conditional rule is conservatively accepted");
+    let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
+    assert!(output.contains(">Example</a>"), "{output}");
+    assert!(!output.contains(">12</a>"), "{output}");
+    for (citation, bibliography) in [
+        (
+            "<citation><layout><text variable='title'/></layout></citation>",
+            "<bibliography><layout><text macro='locator'/></layout></bibliography>",
+        ),
+        (
+            "<citation><sort><key macro='locator'/></sort><layout><text variable='title'/></layout></citation>",
+            bibliography,
+        ),
+        (
+            "<citation><layout><text variable='title'/><label variable='locator'/></layout></citation>",
+            bibliography,
+        ),
+    ] {
+        fixture.write("citations/style.csl", &style(citation, bibliography));
+        let error =
+            build_at(fixture.path(), BuildMode::Full).expect_err("locator value is not rendered");
+        let report = format!("{error:?}");
+        assert!(report.contains("cannot render"), "{report}");
+        assert!(report.contains("locator"), "{report}");
+    }
+}
+
+#[test]
 fn prose_citations_are_opt_in_and_unknown_keys_are_checked() {
     let fixture = configured_fixture();
     fixture.write("content/en/index.md", "An @unknown mention and [@work].\n");

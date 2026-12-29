@@ -466,6 +466,8 @@ pub(crate) enum RenderError {
     Citation { message: String, span: Range<usize> },
     #[error("opening bracket makes the citation ambiguous")]
     CitationAmbiguousBracket { span: Range<usize> },
+    #[error("the selected CSL citation layout cannot render a locator")]
+    CitationLocatorNotRendered { span: Range<usize> },
     #[error("footnote reference {label:?} has no definition")]
     Footnote { label: String, span: Range<usize> },
     #[error("could not render margin footnotes: {message}")]

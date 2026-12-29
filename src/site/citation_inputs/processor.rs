@@ -30,6 +30,10 @@ pub(in crate::site) enum Error {
     Position(#[from] super::style::Error),
     #[error("this style can strip periods from a citation locator")]
     LocatorPeriods { span: Range<usize> },
+    #[error(
+        "the selected CSL citation layout cannot render a locator; choose a style that renders locator values"
+    )]
+    LocatorNotRendered { span: Range<usize> },
     #[error("citation group has a locator that cannot yet be formatted reliably")]
     GroupedLocator { span: Range<usize> },
     #[error("citation key {key:?} could not be converted")]
@@ -55,6 +59,7 @@ impl Error {
     pub(in crate::site) fn citation_span(&self) -> Option<Range<usize>> {
         match self {
             Self::LocatorPeriods { span }
+            | Self::LocatorNotRendered { span }
             | Self::GroupedLocator { span }
             | Self::MissingKey { span, .. }
             | Self::ProseWithoutName { span } => Some(span.clone()),
@@ -132,6 +137,13 @@ pub(super) fn format(
     let mut expects_prose_name = Vec::with_capacity(plan.groups.len());
     let mut name_availability = BTreeMap::new();
     for group in &plan.groups {
+        if !style_facts.can_render_locator
+            && let Some(locator) = group.locators.iter().flatten().next()
+        {
+            return Err(Error::LocatorNotRendered {
+                span: locator.span.clone(),
+            });
+        }
         if style_facts.strips_locator_periods
             && group
                 .locators

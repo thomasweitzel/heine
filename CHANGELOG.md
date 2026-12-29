@@ -50,6 +50,12 @@ are corrected only to repair an error or explain a missed material migration.
   starter kit, replace `assets/css/styles.v3.css` with the new path in any
   licensing group or other explicit asset references.
 
+### Fixed
+
+- **Citation locators.** Reject a locator when the CSL citation layout has no
+  reachable rule that renders locator values. **Migration:** Choose or edit a
+  style that renders locators in its citation layout.
+
 ## [0.16.3] - 2026-12-23
 
 ### Fixed
