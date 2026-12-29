@@ -17,6 +17,7 @@ use crate::source_file;
 pub(super) mod bibliography;
 mod catalog;
 pub(crate) use catalog::{PublicationCatalog, PublicationMappingError};
+mod navigation;
 mod output;
 pub(super) mod policy;
 pub(super) mod processor;
@@ -32,6 +33,9 @@ pub(super) struct Settings {
     style: toml::Spanned<String>,
     parent_style: Option<toml::Spanned<String>>,
     locale: Option<toml::Spanned<String>>,
+    #[serde(default)]
+    prose: bool,
+    backlink_message: Option<Box<toml::Spanned<String>>>,
 }
 
 #[derive(Debug)]
@@ -64,6 +68,8 @@ pub(super) struct PagePlan {
     pub(super) content: String,
     inputs: Arc<Inputs>,
     pub(super) groups: Vec<crate::markdown::citation::Group>,
+    pub(super) prose: bool,
+    pub(super) backlink_message: Option<toml::Spanned<String>>,
     formatted: Option<processor::FormattedPage>,
     locale: Option<crate::locale::Locale>,
     pub(super) declaration_path: PathBuf,
@@ -114,8 +120,20 @@ pub(crate) struct CitationView {
 }
 
 impl PagePlan {
-    pub(super) fn format(&mut self, source: &str, locale: &str) -> Result<(), processor::Error> {
-        self.formatted = Some(processor::format(self, source, locale)?);
+    pub(super) fn format(
+        &mut self,
+        source: &str,
+        locale: &str,
+        margin_footnotes: Option<&crate::markdown::MarginFootnotePlan>,
+        localization: Option<(&crate::localization::Localization, &crate::locale::Locale)>,
+    ) -> Result<(), processor::Error> {
+        self.formatted = Some(processor::format(
+            self,
+            source,
+            locale,
+            margin_footnotes,
+            localization,
+        )?);
         Ok(())
     }
 
@@ -141,7 +159,7 @@ impl PagePlan {
     pub(super) fn heading_texts(
         &self,
         headings: &[Vec<(std::ops::Range<usize>, String)>],
-    ) -> Vec<String> {
+    ) -> Result<Vec<String>, std::ops::Range<usize>> {
         let citations: BTreeMap<_, _> = self
             .formatted
             .iter()
@@ -153,19 +171,44 @@ impl PagePlan {
             .map(|parts| {
                 let mut text = String::new();
                 for (span, part) in parts {
-                    if let Some((&start, &(end, plain))) =
-                        citations.range(..=span.start).next_back()
-                        && span.end <= end
-                        && span.start < end
-                    {
-                        if span.start == start {
-                            text.push_str(plain);
+                    if span.len() != part.len() {
+                        if let Some((&start, &(end, plain))) =
+                            citations.range(..=span.start).next_back()
+                            && span.end <= end
+                            && span.start < end
+                        {
+                            if span.start == start {
+                                text.push_str(plain);
+                            }
+                        } else {
+                            text.push_str(part);
                         }
-                    } else {
-                        text.push_str(part);
+                        continue;
+                    }
+                    let mut position = span.start;
+                    while position < span.end {
+                        if let Some((&start, &(end, plain))) =
+                            citations.range(..=position).next_back()
+                            && position < end
+                        {
+                            if position == start {
+                                text.push_str(plain);
+                            }
+                            position = end.min(span.end);
+                            continue;
+                        }
+                        let end = citations
+                            .range(position..span.end)
+                            .next()
+                            .map_or(span.end, |(&start, _)| start);
+                        let fragment = part
+                            .get(position - span.start..end - span.start)
+                            .ok_or_else(|| span.clone())?;
+                        text.push_str(fragment);
+                        position = end;
                     }
                 }
-                text
+                Ok(text)
             })
             .collect()
     }
@@ -196,6 +239,14 @@ impl PagePlan {
 
     pub(super) fn contains_key(&self, key: &str) -> bool {
         self.inputs.bibliography.resolved.get(key).is_some()
+    }
+
+    fn canonical_key<'a>(&'a self, key: &'a str) -> &'a str {
+        self.inputs
+            .bibliography
+            .resolved
+            .get(key)
+            .map_or(key, |entry| entry.key.as_str())
     }
 }
 
@@ -272,6 +323,8 @@ impl InputCache {
         Ok(PagePlan {
             content: name.clone(),
             groups: Vec::new(),
+            prose: settings.prose,
+            backlink_message: settings.backlink_message.as_deref().cloned(),
             formatted: None,
             declaration_path: declaration.0.to_path_buf(),
             declaration_source: Arc::clone(
@@ -744,8 +797,9 @@ mod tests {
             keys: std::iter::once(7..8).collect(),
             locators: vec![None],
             footnote: None,
+            prose: false,
         });
-        plan.format(source, "en").unwrap();
+        plan.format(source, "en", None, None).unwrap();
         let formatted = plan.formatted.unwrap();
         assert_eq!(formatted.citations.len(), 1);
         assert!(formatted.citations[0].1.contains("&lt;script&gt;"));

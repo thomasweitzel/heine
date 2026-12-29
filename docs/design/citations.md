@@ -52,9 +52,11 @@ aliases select the canonical work. Prefixes and suffixes are not supported.
 
 The template places the selected source and `bibliography()` intact once.
 Heine checks both results after template rendering; a call count alone cannot
-detect a discarded or duplicated result. Citations link
-to the bibliography section. The reference list contains cited works and its
-heading belongs to the template. The separate [publication catalog](publication-catalog.md)
+detect a discarded or duplicated result. Single-work citations link to their
+entries; groups link to the bibliography section. Entries link back to citation
+occurrences. The reference list contains cited works and its heading belongs to
+the template. The [citation navigation record](citation-navigation.md) explains
+the targets and prose form. The separate [publication catalog](publication-catalog.md)
 exposes bibliography facts for lists that can include uncited works.
 
 ## Processor boundary

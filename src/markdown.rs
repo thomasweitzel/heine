@@ -464,6 +464,8 @@ pub(crate) enum RenderError {
     },
     #[error("{message}")]
     Citation { message: String, span: Range<usize> },
+    #[error("opening bracket makes the citation ambiguous")]
+    CitationAmbiguousBracket { span: Range<usize> },
     #[error("footnote reference {label:?} has no definition")]
     Footnote { label: String, span: Range<usize> },
     #[error("could not render margin footnotes: {message}")]
@@ -866,7 +868,7 @@ pub(super) fn push_html_text(value: &str, output: &mut String) {
     }
 }
 
-fn push_html_attribute(value: &str, output: &mut String) {
+pub(crate) fn push_html_attribute(value: &str, output: &mut String) {
     for character in value.chars() {
         match character {
             '&' => output.push_str("&amp;"),

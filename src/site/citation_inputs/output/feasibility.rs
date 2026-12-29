@@ -13,6 +13,97 @@ fn citation_html(citation: &hayagriva::RenderedCitation) -> String {
 }
 
 #[test]
+fn prose_citations_preserve_locators_but_lose_an_anonymous_title() {
+    use hayagriva::{
+        BibliographyDriver, BibliographyRequest, CitationItem, CitationRequest, CitePurpose,
+        LocatorPayload, SpecificLocator,
+        archive::{ArchivedStyle, locales},
+        citationberg::{Style, taxonomy::Locator},
+    };
+
+    let Style::Independent(style) = ArchivedStyle::AmericanPsychologicalAssociation.get() else {
+        panic!("independent style");
+    };
+    let bib = hayagriva::io::from_biblatex_str(
+        "@book{named,author={Smith, Jane},title={Named Work},year={2020}}\n\
+         @book{anonymous,title={Anonymous Work},year={2023}}",
+    )
+    .unwrap();
+    let locales = locales();
+    let mut driver = BibliographyDriver::new();
+    let named = CitationItem::with_locator(
+        bib.get("named").unwrap(),
+        Some(SpecificLocator(Locator::Page, LocatorPayload::Str("12"))),
+    )
+    .kind(CitePurpose::Prose);
+    let anonymous = bib.get("anonymous").unwrap();
+    for item in [
+        named,
+        CitationItem::with_entry(anonymous).kind(CitePurpose::Prose),
+        CitationItem::with_entry(anonymous),
+    ] {
+        driver.citation(CitationRequest::new(
+            vec![item],
+            &style,
+            None,
+            &locales,
+            None,
+        ));
+    }
+    let result = driver.finish(BibliographyRequest::new(&style, None, &locales));
+    let values: Vec<_> = result.citations.iter().map(citation_html).collect();
+    assert_eq!(
+        values,
+        [
+            "Smith (2020, p. 12)",
+            "(2023)",
+            "(<em>Anonymous Work</em>, 2023)"
+        ]
+    );
+}
+
+#[test]
+fn collapsed_numeric_range_has_no_rendered_item_for_its_middle_entry() {
+    use hayagriva::{
+        BibliographyDriver, BibliographyRequest, CitationItem, CitationRequest, ElemMeta,
+        archive::locales, citationberg::Style,
+    };
+
+    let Style::Independent(style) = Style::from_xml(r#"<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text"><info><title>Collapsed</title><id>https://example.org/collapsed</id></info><citation collapse="citation-number"><sort><key variable="citation-number"/></sort><layout prefix="[" suffix="]" delimiter=", "><text variable="citation-number"/></layout></citation><bibliography><layout><text variable="title"/></layout></bibliography></style>"#).unwrap() else {
+        panic!("independent style");
+    };
+    let bib = hayagriva::io::from_biblatex_str(
+        "@book{a,title={First}}\n@book{b,title={Second}}\n@book{c,title={Third}}",
+    )
+    .unwrap();
+    let locales = locales();
+    let mut driver = BibliographyDriver::new();
+    for keys in [&["a"][..], &["b"][..], &["c"][..], &["a", "b", "c"][..]] {
+        let items = keys
+            .iter()
+            .map(|key| CitationItem::with_entry(bib.get(key).unwrap()))
+            .collect();
+        driver.citation(CitationRequest::new(items, &style, None, &locales, None));
+    }
+    let result = driver.finish(BibliographyRequest::new(&style, None, &locales));
+    let citation = &result.citations[3];
+    assert_eq!(citation_html(citation), "[1–3]");
+    let item_positions: Vec<_> = citation
+        .citation
+        .0
+        .iter()
+        .filter_map(|child| match child {
+            ElemChild::Elem(elem) => match elem.meta {
+                Some(ElemMeta::Entry(index)) => Some(index),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    assert_eq!(item_positions, [0, 2]);
+}
+
+#[test]
 fn ibid_position_follows_previous_item_inside_and_across_groups() {
     use hayagriva::{
         BibliographyDriver, BibliographyRequest, CitationItem, CitationRequest, archive::locales,

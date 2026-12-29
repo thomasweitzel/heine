@@ -9,6 +9,7 @@ guides and the [reference](../reference.md) instead.
 
 - [Absolute URLs](absolute-urls.md)
 - [Citations](citations.md)
+- [Citation navigation and prose citations](citation-navigation.md)
 - [Copied-asset licensing coverage](asset-licensing-coverage.md)
 - [Cross-page equation references](cross-page-equation-references.md)
 - [Creating a new site](new-site.md)

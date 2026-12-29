@@ -646,6 +646,7 @@ impl Site {
                         resource_base_path: site_settings.base_path().as_str(),
                         licensing_coverage: licensing.coverage(),
                         locale,
+                        localization: &localization,
                     })?;
                 }
             }

@@ -414,6 +414,12 @@ html[dir="rtl"] .navigation-arrow {
     margin-block-start: var(--spacing-s);
 }
 
+.prose :is(.csl-entry, a[id^="__heine-citation-"], .heine-footnote-marker):target {
+    outline: var(--border);
+    outline-offset: calc(var(--spacing-s) / 2);
+    border-radius: var(--radius);
+}
+
 .attribution-list li + li {
     margin-block-start: var(--spacing-s);
 }

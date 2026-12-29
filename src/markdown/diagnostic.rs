@@ -113,6 +113,12 @@ pub(crate) fn source_error(display_path: &Path, input: &str, error: RenderError)
             "correct the citation or its bibliography; escape a literal @ as \\@".into(),
             span.clone(),
         ),
+        RenderError::CitationAmbiguousBracket { span } => (
+            "citation",
+            "opening bracket makes the citation ambiguous".into(),
+            "escape the opening bracket as \\[ if it is literal".into(),
+            span.clone(),
+        ),
         RenderError::Footnote { span, .. } => (
             "footnote",
             "reference without a matching definition".into(),

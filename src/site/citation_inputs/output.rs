@@ -7,6 +7,10 @@ use hayagriva::{
 };
 use pulldown_cmark::{Event, LinkType, Tag, TagEnd, html};
 
+use std::collections::BTreeMap;
+
+use super::navigation::Navigation;
+
 fn formatted<'a>(value: &'a Formatted, events: &mut Vec<Event<'a>>) {
     let f = value.formatting;
     let italic = f.font_style == FontStyle::Italic;
@@ -99,23 +103,86 @@ pub(super) fn nodes<'a>(
     Ok(())
 }
 
-pub(super) fn render_bibliography(bib: &RenderedBibliography) -> Result<String, &'static str> {
+#[cfg(test)]
+fn render_bibliography(bib: &RenderedBibliography) -> Result<String, &'static str> {
+    render_bibliography_with_navigation(bib, None, None)
+}
+
+pub(super) fn render_bibliography_with_navigation(
+    bib: &RenderedBibliography,
+    navigation: Option<&Navigation>,
+    labels: Option<&BTreeMap<String, Vec<String>>>,
+) -> Result<String, &'static str> {
     let alignment = match bib.second_field_align {
         None => "none",
         Some(SecondFieldAlign::Flush) => "flush",
         Some(SecondFieldAlign::Margin) => "margin",
     };
     let mut events = vec![Event::Html(format!("<ul class=\"csl-bibliography\" role=\"list\" data-align=\"{alignment}\" data-hanging=\"{}\" data-line-spacing=\"{}\" data-entry-spacing=\"{}\">", bib.hanging_indent, bib.line_spacing, bib.entry_spacing).into())];
-    for item in &bib.items {
-        events.push(Event::Html("<li class=\"csl-entry\">".into()));
+    for (index, item) in bib.items.iter().enumerate() {
+        events.push(Event::Html(
+            format!(
+                "<li class=\"csl-entry\" id=\"__heine-bibliography-entry-{}\">",
+                index + 1
+            )
+            .into(),
+        ));
         if let Some(first) = &item.first_field {
-            events.push(Event::Html("<span class=\"csl-first\">".into()));
+            events.push(Event::Html(
+                format!(
+                    "<span class=\"csl-first\" id=\"__heine-bibliography-first-{}\">",
+                    index + 1
+                )
+                .into(),
+            ));
             nodes(std::slice::from_ref(first), &mut events, false)?;
             events.push(Event::Html("</span>".into()));
         }
-        events.push(Event::Html("<span class=\"csl-content\">".into()));
+        events.push(Event::Html(
+            format!(
+                "<span class=\"csl-content\" id=\"__heine-bibliography-text-{}\">",
+                index + 1
+            )
+            .into(),
+        ));
         nodes(&item.content.0, &mut events, false)?;
-        events.push(Event::Html("</span></li>".into()));
+        events.push(Event::Html("</span>".into()));
+        if let Some(targets) = navigation.and_then(|nav| nav.backlinks.get(&item.key)) {
+            events.push(Event::Html(" <span class=\"csl-backlinks\">".into()));
+            for (occurrence, target) in targets.iter().enumerate() {
+                let entry = index + 1;
+                let number = occurrence + 1;
+                let target = target.id();
+                let backlink_id = format!("__heine-bibliography-backlink-{entry}-{number}");
+                let number_text = if number == 1 {
+                    String::new()
+                } else {
+                    number.to_string()
+                };
+                let accessible_name = labels
+                    .and_then(|labels| labels.get(&item.key))
+                    .and_then(|labels| labels.get(occurrence));
+                let naming = if let Some(label) = accessible_name {
+                    let mut escaped = String::new();
+                    crate::markdown::push_html_attribute(label, &mut escaped);
+                    format!("aria-label=\"{escaped} ↩{number_text}\"")
+                } else if item.first_field.is_some() {
+                    format!(
+                        "aria-labelledby=\"__heine-bibliography-first-{entry} __heine-bibliography-text-{entry} {backlink_id}\""
+                    )
+                } else {
+                    format!("aria-labelledby=\"__heine-bibliography-text-{entry} {backlink_id}\"")
+                };
+                events.push(Event::Html(format!(
+                    "<a id=\"{backlink_id}\" href=\"#{target}\" role=\"doc-backlink\" {naming}>↩{number_text}</a>"
+                ).into()));
+                if number < targets.len() {
+                    events.push(Event::Text(" ".into()));
+                }
+            }
+            events.push(Event::Html("</span>".into()));
+        }
+        events.push(Event::Html("</li>".into()));
     }
     events.push(Event::Html("</ul>".into()));
     let mut output = String::new();
@@ -242,11 +309,14 @@ fn real_style_layout_and_escaped_title() {
         html.starts_with("<ul class=\"csl-bibliography\" role=\"list\""),
         "{html}"
     );
-    assert!(html.contains("<li class=\"csl-entry\">"), "{html}");
+    assert!(
+        html.contains("<li class=\"csl-entry\" id=\"__heine-bibliography-entry-1\">"),
+        "{html}"
+    );
     assert!(html.ends_with("</li></ul>"), "{html}");
     assert!(html.contains("data-align=\"flush\" data-hanging=\"true\" data-line-spacing=\"2\" data-entry-spacing=\"1\""), "{html}");
     assert!(
-        html.contains("<span class=\"csl-first\">1</span>"),
+        html.contains("<span class=\"csl-first\" id=\"__heine-bibliography-first-1\">1</span>"),
         "{html}"
     );
     assert!(

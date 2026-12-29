@@ -413,6 +413,11 @@ table. Its required `content` names the input, `bibliography` is a nonempty
 ordered array of local BibTeX paths, and `style` names a local CSL style. Paths
 are relative to `citations/`. Optional `parent_style` names the independent
 parent of a dependent style, and `locale` overrides the owning page locale.
+`prose` enables author-in-prose citations and defaults to `false`.
+`backlink_message` optionally selects a Fluent message for return-link
+accessible names; it receives `$number`, `$total`, and `$reference` in the
+page locale. When return links are present, the message must format to
+non-empty text.
 `[pages.citations]` supplies a directory default; the nearest complete table
 wins, and `citations = false` suppresses an inherited setting.
 
@@ -447,10 +452,29 @@ per expanded abbreviation-bearing field.
 A page template must call `markdown(content=...)` for the selected source and
 place its result intact exactly once. It must also place `bibliography()`
 intact exactly once. The generated bibliography owns the `__heine-bibliography` ID.
-It contains a `ul.csl-bibliography` list with `li.csl-entry` items. The list
+When `prose = true`, `@key` and `@key [p. 12]` format one work for prose;
+the optional locator follows the key on the same line. A locator that Markdown
+resolves as a reference link is an error. The key starts with an alphanumeric
+character or `_` and continues with alphanumeric characters, `_`, `-`, `:`,
+`.`, `/`, or `+`. Trailing `.`,
+`:`, `/`, `+`, and `-` remain punctuation; use the bracketed form for a key
+ending with one of those characters. An at sign immediately preceded by an
+alphanumeric character, `_`, `@`, `.`, `+`, `-`, `%`, `/`, or `:` remains
+literal, as do escaped at signs, code, links, and raw HTML.
+When a literal `[` precedes a prose citation and another literal `[` in the
+same paragraph, escape the first bracket as `\[` to avoid an ambiguous
+bracketed citation.
+A work without an author or editor uses the style's ordinary citation form.
+A style that cannot render an available name for prose produces an error.
+Single-work citations link to their entries; groups link to the bibliography
+section. Each entry links back to its citation occurrences. Repeated margin
+notes use their distinct visible markers as targets. Generated target IDs use
+the reserved `__heine-` namespace and can change when citations are reordered.
+The bibliography contains a `ul.csl-bibliography` list with `li.csl-entry` items. The list
 exposes `data-align`, `data-hanging`, `data-line-spacing`, and
 `data-entry-spacing`; entries contain `csl-content` and, when supplied by the
-style, `csl-first` spans. Site CSS controls their presentation.
+style, `csl-first` spans. Entries with return links contain a `csl-backlinks`
+span. Site CSS controls their presentation.
 A table of contents displays formatted citations in heading text; heading IDs
 remain derived from the authored Markdown.
 Changes to inputs or selections require a full build. See the [citations

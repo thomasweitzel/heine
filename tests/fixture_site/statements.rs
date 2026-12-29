@@ -1043,7 +1043,8 @@ fn statement_body_citations_use_the_document_bibliography() {
     build_at(fixture.path(), BuildMode::Full).expect("statement citation builds");
     let output = fs::read_to_string(fixture.path().join("public/index.html")).unwrap();
     assert!(
-        output.contains("heine-statement") && output.contains("role=\"doc-biblioref\">Example</a>"),
+        output.contains("heine-statement")
+            && output.contains("role=\"doc-biblioref\" id=\"__heine-citation-1\">Example</a>"),
         "{output}"
     );
 }

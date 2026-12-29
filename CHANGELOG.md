@@ -34,6 +34,10 @@ are corrected only to repair an error or explain a missed material migration.
 
 ### Added
 
+- **Citation navigation and prose.** Bibliography entries link back to citation
+  occurrences, and single-work citations link to their entries. Enable prose
+  citations with `prose = true`; an optional Fluent message names return links.
+  See the [citations guide](docs/citations.md).
 - **Numbered statements.** Define localized statement kinds, share counters
   with equations, and reference results within or across pages. Statements can
   have titles and custom tags; `stmt-number:` and `eq-number:` links show a
