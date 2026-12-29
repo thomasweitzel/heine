@@ -39,7 +39,7 @@ fn apa_distinct_authors_can_render_ambiguous_citations_in_page_plan() {
     let mut collector = Collector::default();
     markdown::observe_citations(source, config.markdown(), &mut collector).unwrap();
     plan.groups = collector.groups;
-    plan.format(source, "en").unwrap();
+    plan.format(source, "en", None, None).unwrap();
     let view = plan.into_view().unwrap();
     assert_eq!(view.replacements.len(), 2);
     assert!(
@@ -104,11 +104,12 @@ fn chicago_ambiguous_citations_remain_ambiguous_in_both_footnote_modes() {
         plan.inputs
             .positions
             .set(Ok(style::StyleFacts {
-                strips_locator_periods: false
+                strips_locator_periods: false,
+                can_render_locator: true,
             }))
             .is_ok()
     );
-    plan.format(source, "en").unwrap();
+    plan.format(source, "en", None, None).unwrap();
     let view = plan.into_view().unwrap();
     let ordinary = markdown::render::render_with_citations(
         source,
@@ -210,11 +211,12 @@ fn ibid_page_plan_reuses_first_reference_order_in_both_footnote_modes() {
         plan.inputs
             .positions
             .set(Ok(style::StyleFacts {
-                strips_locator_periods: false
+                strips_locator_periods: false,
+                can_render_locator: true,
             }))
             .is_ok()
     );
-    plan.format(source, "en").unwrap();
+    plan.format(source, "en", None, None).unwrap();
     let view = plan.into_view().unwrap();
     let ordinary = markdown::render::render_with_citations(
         source,

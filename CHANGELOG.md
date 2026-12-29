@@ -32,8 +32,14 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-29
+
 ### Added
 
+- **Citation navigation and prose.** Bibliography entries link back to citation
+  occurrences, and single-work citations link to their entries. Enable prose
+  citations with `prose = true`; an optional Fluent message names return links.
+  See the [citations guide](docs/citations.md).
 - **Numbered statements.** Define localized statement kinds, share counters
   with equations, and reference results within or across pages. Statements can
   have titles and custom tags; `stmt-number:` and `eq-number:` links show a
@@ -45,6 +51,12 @@ are corrected only to repair an error or explain a missed material migration.
   as `assets/css/styles.v4.css`. **Migration:** When updating an existing
   starter kit, replace `assets/css/styles.v3.css` with the new path in any
   licensing group or other explicit asset references.
+
+### Fixed
+
+- **Citation locators.** Reject a locator when the CSL citation layout has no
+  reachable rule that renders locator values. **Migration:** Choose or edit a
+  style that renders locators in its citation layout.
 
 ## [0.16.3] - 2026-12-23
 

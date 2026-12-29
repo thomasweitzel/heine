@@ -12,6 +12,7 @@ main = "reading.md"
 content = "main"
 bibliography = ["heine.bib"]
 style = "reading.csl"
+backlink_message = "reading-citation-backlink"
 
 [taxonomies]
 authors = ["Heinrich Heine"]

@@ -52,9 +52,11 @@ aliases select the canonical work. Prefixes and suffixes are not supported.
 
 The template places the selected source and `bibliography()` intact once.
 Heine checks both results after template rendering; a call count alone cannot
-detect a discarded or duplicated result. Citations link
-to the bibliography section. The reference list contains cited works and its
-heading belongs to the template. The separate [publication catalog](publication-catalog.md)
+detect a discarded or duplicated result. Single-work citations link to their
+entries; groups link to the bibliography section. Entries link back to citation
+occurrences. The reference list contains cited works and its heading belongs to
+the template. The [citation navigation record](citation-navigation.md) explains
+the targets and prose form. The separate [publication catalog](publication-catalog.md)
 exposes bibliography facts for lists that can include uncited works.
 
 ## Processor boundary
@@ -67,6 +69,10 @@ Note styles and reachable `ibid`, `ibid-with-locator`, and `near-note`
 conditions and duplicate macro names are rejected. A numeric group with a
 locator disables numeric collapse for that request; unsupported collapsed group
 forms are diagnosed.
+A citation with a locator requires a reachable locator-value rule in the CSL
+citation layout. The style check follows citation macros and excludes rules
+used only for sorting or the bibliography. It considers every conditional
+branch, so a reachable rule may still omit a locator for a particular work.
 A locator containing a period is rejected when a reachable style rule can
 strip it. These restrictions address observed processor behavior; see the
 [processor findings](citations-feasibility.md#note-styles-and-position-conditions).

@@ -1023,7 +1023,12 @@ fn assert_reading_citations(reading: &str) {
         reading.contains("<ul class=\"csl-bibliography\" role=\"list\""),
         "{reading}"
     );
-    assert_eq!(reading.matches("<li class=\"csl-entry\">").count(), 2);
+    assert_eq!(reading.matches("<li class=\"csl-entry\" id=").count(), 2);
+    assert_eq!(reading.matches("role=\"doc-backlink\"").count(), 3);
+    assert!(
+        reading.contains("aria-label=\"Zurück zur Fundstelle"),
+        "{reading}"
+    );
     assert!(
         reading.contains("Zeitung für die elegante Welt"),
         "{reading}"

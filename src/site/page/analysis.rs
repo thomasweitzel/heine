@@ -28,6 +28,7 @@ pub(in crate::site) struct MarkdownAnalysisInputs<'a> {
     pub(in crate::site) resource_base_path: &'a str,
     pub(in crate::site) licensing_coverage: crate::config::LicensingCoverage,
     pub(in crate::site) locale: &'a crate::locale::Locale,
+    pub(in crate::site) localization: &'a crate::localization::Localization,
 }
 
 struct RendererResourceOriginContext<'a> {
@@ -79,6 +80,7 @@ impl Page {
             resource_base_path,
             licensing_coverage,
             locale,
+            localization,
         } = inputs;
         let mut facts = BTreeMap::new();
         let mut renderer_requests = BTreeMap::new();
@@ -158,9 +160,10 @@ impl Page {
                 .as_ref()
                 .is_some_and(|plan| plan.content == *name)
             {
-                Some(crate::markdown::citation::Collector::with_headings(
-                    fragments.is_some(),
-                ))
+                Some(
+                    crate::markdown::citation::Collector::with_headings(fragments.is_some())
+                        .enable_prose(self.citations.as_ref().is_some_and(|plan| plan.prose)),
+                )
             } else if needs_heading_texts {
                 Some(crate::markdown::citation::Collector::headings_only())
             } else {
@@ -203,9 +206,18 @@ impl Page {
                     return Err(Box::new(crate::markdown::source_error(
                         &source.display_path,
                         authored,
-                        crate::markdown::RenderError::Citation {
-                            message: problem.message.to_owned(),
-                            span: problem.span.clone(),
+                        match problem.kind {
+                            crate::markdown::citation::ProblemKind::Message(message) => {
+                                crate::markdown::RenderError::Citation {
+                                    message: message.to_owned(),
+                                    span: problem.span.clone(),
+                                }
+                            }
+                            crate::markdown::citation::ProblemKind::AmbiguousBracket => {
+                                crate::markdown::RenderError::CitationAmbiguousBracket {
+                                    span: problem.span.clone(),
+                                }
+                            }
                         },
                     )));
                 }
@@ -226,8 +238,36 @@ impl Page {
                         }
                     }
                     plan.groups = collector.groups;
-                    plan.format(input, &locale.to_string()).map_err(|error| {
-                        if let Some(span) = error.citation_span() {
+                    let margin_footnotes = self
+                        .footnotes
+                        .as_ref()
+                        .filter(|footnotes| footnotes.content() == name);
+                    plan.format(
+                        input,
+                        &locale.to_string(),
+                        margin_footnotes,
+                        Some((localization, locale)),
+                    )
+                    .map_err(|error| {
+                        if let crate::site::citation_inputs::processor::Error::LocatorNotRendered {
+                            ref span,
+                        } = error
+                        {
+                            Box::new(crate::markdown::source_error(
+                                &source.display_path,
+                                authored,
+                                crate::markdown::RenderError::CitationLocatorNotRendered {
+                                    span: span.clone(),
+                                },
+                            ))
+                        } else if let Some(span) = error.configuration_span() {
+                            Box::new(crate::markdown::citation_configuration_error(
+                                &plan.declaration_path,
+                                &plan.declaration_source,
+                                span,
+                                error.to_string(),
+                            ))
+                        } else if let Some(span) = error.citation_span() {
                             Box::new(crate::markdown::source_error(
                                 &source.display_path,
                                 authored,
@@ -256,7 +296,18 @@ impl Page {
                         }
                     })?;
                     if let Some(toc) = self.toc.as_mut().filter(|toc| toc.content() == name) {
-                        toc.update_heading_texts(&plan.heading_texts(&collector.headings));
+                        let headings = plan.heading_texts(&collector.headings).map_err(|span| {
+                            Box::new(crate::markdown::source_error(
+                                &source.display_path,
+                                authored,
+                                crate::markdown::RenderError::Citation {
+                                    message: "citation crosses a Markdown heading text boundary"
+                                        .into(),
+                                    span,
+                                },
+                            ))
+                        })?;
+                        toc.update_heading_texts(&headings);
                     }
                 } else if needs_heading_texts
                     && let Some(toc) = self.toc.as_mut().filter(|toc| toc.content() == name)

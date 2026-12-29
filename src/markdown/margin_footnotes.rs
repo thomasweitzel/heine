@@ -92,6 +92,12 @@ impl MarginFootnotePlan {
             .max()
             .unwrap_or_default()
     }
+
+    pub(crate) fn citation_targets(&self) -> impl Iterator<Item = (&str, usize, usize)> {
+        self.references.iter().map(|(position, reference)| {
+            (reference.definition.as_str(), *position, reference.instance)
+        })
+    }
 }
 
 #[derive(Debug, Error)]
@@ -923,11 +929,17 @@ fn push_event(output: &mut String, event: Event<'static>) {
 
 fn push_marker(output: &mut String, reference: &Reference) {
     let toggle_id = toggle_id(reference.instance);
-    output.push_str("<sup class=\"heine-footnote-marker\"><label for=\"");
+    output.push_str("<sup class=\"heine-footnote-marker\" id=\"");
+    output.push_str(&marker_id(reference.instance));
+    output.push_str("\"><label for=\"");
     output.push_str(&toggle_id);
     output.push_str("\">");
     output.push_str(&reference.number.to_string());
     output.push_str("</label></sup>");
+}
+
+pub(crate) fn marker_id(instance: usize) -> String {
+    format!("{GENERATED_FOOTNOTE_ID_PREFIX}-marker-{instance}")
 }
 
 fn push_toggle(output: &mut String, reference: &Reference, label: &str) {

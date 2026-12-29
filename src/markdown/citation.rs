@@ -10,6 +10,7 @@ pub(crate) struct Group {
     pub(crate) keys: Vec<Range<usize>>,
     pub(crate) locators: Vec<Option<Locator>>,
     pub(crate) footnote: Option<String>,
+    pub(crate) prose: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,12 +29,19 @@ pub(crate) enum LocatorKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Problem {
     pub(crate) span: Range<usize>,
-    pub(crate) message: &'static str,
+    pub(crate) kind: ProblemKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProblemKind {
+    Message(&'static str),
+    AmbiguousBracket,
 }
 
 #[derive(Default)]
 pub(crate) struct Collector {
     opening: Option<usize>,
+    pending_prose: Vec<Range<usize>>,
     structural: bool,
     excluded: usize,
     decoded: Vec<(Range<usize>, String)>,
@@ -41,6 +49,7 @@ pub(crate) struct Collector {
     heading: bool,
     collect_headings: bool,
     headings_only: bool,
+    prose: bool,
     raw_html: Vec<String>,
     pub(crate) headings: Vec<Vec<(Range<usize>, String)>>,
     pub(crate) footnote_references: BTreeMap<String, usize>,
@@ -56,6 +65,11 @@ impl Collector {
         }
     }
 
+    pub(crate) fn enable_prose(mut self, enabled: bool) -> Self {
+        self.prose = enabled;
+        self
+    }
+
     pub(crate) fn headings_only() -> Self {
         Self {
             collect_headings: true,
@@ -66,8 +80,26 @@ impl Collector {
 
     pub(crate) fn clear_pending(&mut self) {
         self.opening = None;
+        self.pending_prose.clear();
         self.structural = false;
         self.decoded.clear();
+    }
+
+    fn finish_unclosed_bracket(&mut self, source: &str) {
+        if !self.pending_prose.is_empty()
+            && self
+                .opening
+                .is_some_and(|start| !source[start + 1..].trim_start().starts_with('@'))
+        {
+            self.collect_pending_prose(source);
+        }
+        self.clear_pending();
+    }
+
+    fn collect_pending_prose(&mut self, source: &str) {
+        for span in std::mem::take(&mut self.pending_prose) {
+            self.prose_groups(source, &span);
+        }
     }
 
     pub(crate) fn finish(&mut self) {
@@ -126,6 +158,44 @@ impl Collector {
         if !self.raw_html.is_empty() {
             return;
         }
+        if self.prose
+            && matches!(event, Event::Start(Tag::Link { .. } | Tag::Image { .. }))
+            && !self.pending_prose.is_empty()
+            && self
+                .opening
+                .is_some_and(|start| !source[start + 1..].trim_start().starts_with('@'))
+        {
+            // Resolve deferred prose before checking whether its locator
+            // overlaps the Markdown link that starts here.
+            self.collect_pending_prose(source);
+        }
+        if self.prose
+            && matches!(event, Event::Start(Tag::Link { .. } | Tag::Image { .. }))
+            && let Some(group) = self.groups.last()
+            && group.prose
+            && group.span.start < span.end
+            && span.start < group.span.end
+        {
+            self.problems.push(Problem {
+                span: group.span.clone(),
+                kind: ProblemKind::Message("prose citation locator conflicts with a Markdown link"),
+            });
+        }
+        if self.prose
+            && self.excluded == 0
+            && let Event::Text(text) = event
+            && source.get(span.clone()) == Some(text.as_ref())
+        {
+            if self.opening.is_some() {
+                // A closing bracket can make this text part of a bracketed
+                // citation, which takes precedence over prose citations.
+                if text.contains('@') {
+                    self.pending_prose.push(span.clone());
+                }
+            } else {
+                self.prose_groups(source, span);
+            }
+        }
         match event {
             Event::End(
                 TagEnd::Paragraph
@@ -134,7 +204,7 @@ impl Collector {
                 | TagEnd::TableCell
                 | TagEnd::BlockQuote(_),
             ) => {
-                self.clear_pending();
+                self.finish_unclosed_bracket(source);
             }
             Event::Start(Tag::FootnoteDefinition(label)) => self.footnote = Some(label.to_string()),
             Event::End(TagEnd::FootnoteDefinition) => self.footnote = None,
@@ -150,7 +220,7 @@ impl Collector {
             }) if self.excluded == 0 && citation_marker(id) => {
                 self.problems.push(Problem {
                     span: span.clone(),
-                    message: "citation conflicts with a reference link",
+                    kind: ProblemKind::Message("citation conflicts with a reference link"),
                 });
                 self.excluded += 1;
                 self.opening = None;
@@ -169,14 +239,32 @@ impl Collector {
                     && text.as_ref() == "["
                     && source.get(span.clone()) == Some("[") =>
             {
-                if let Some(start) = self.opening
-                    && citation_marker(&source[start + 1..span.start])
-                {
-                    self.problems.push(Problem {
-                        span: start..span.end,
-                        message: "citation contains unsupported Markdown",
-                    });
+                if let Some(start) = self.opening {
+                    let prefix = &source[start + 1..span.start];
+                    let prose_context = self.prose && !prefix.trim_start().starts_with('@');
+                    let has_prose = prose_context
+                        && (self
+                            .pending_prose
+                            .iter()
+                            .any(|span| prose_keys(source, span).next().is_some())
+                            || self.groups.last().is_some_and(|group| {
+                                group.prose
+                                    && group.span.start > start
+                                    && group.span.start < span.start
+                            }));
+                    if has_prose {
+                        self.problems.push(Problem {
+                            span: start..start + 1,
+                            kind: ProblemKind::AmbiguousBracket,
+                        });
+                    } else if !prose_context && citation_marker(prefix) {
+                        self.problems.push(Problem {
+                            span: start..span.end,
+                            kind: ProblemKind::Message("citation contains unsupported Markdown"),
+                        });
+                    }
                 }
+                self.finish_unclosed_bracket(source);
                 self.opening = Some(span.start);
                 self.structural = false;
                 self.decoded.clear();
@@ -192,7 +280,15 @@ impl Collector {
                     && source.get(span.clone()) == Some("]") =>
             {
                 if let Some(start) = self.opening.take() {
+                    let is_citation = source[start + 1..span.start]
+                        .split(';')
+                        .any(citation_marker);
                     self.group(source, start..span.end);
+                    if is_citation {
+                        self.pending_prose.clear();
+                    } else {
+                        self.collect_pending_prose(source);
+                    }
                 }
             }
             Event::Start(_)
@@ -221,7 +317,7 @@ impl Collector {
         if self.structural {
             self.problems.push(Problem {
                 span,
-                message: "citation contains unsupported Markdown",
+                kind: ProblemKind::Message("citation contains unsupported Markdown"),
             });
             return;
         }
@@ -254,7 +350,7 @@ impl Collector {
             let Some(key_and_locator) = trimmed.strip_prefix('@') else {
                 self.problems.push(Problem {
                     span,
-                    message: "citation item must begin with @",
+                    kind: ProblemKind::Message("citation item must begin with @"),
                 });
                 return;
             };
@@ -273,7 +369,7 @@ impl Collector {
             {
                 self.problems.push(Problem {
                     span,
-                    message: "invalid citation key or locator",
+                    kind: ProblemKind::Message("invalid citation key or locator"),
                 });
                 return;
             }
@@ -284,50 +380,13 @@ impl Collector {
                     + 1;
                 let left = raw_start + locator.len() - locator.trim_start().len();
                 let right = left + locator.trim().len();
-                let raw = &source[left..right];
-                let found = [
-                    ("pp.", LocatorKind::Page),
-                    ("p.", LocatorKind::Page),
-                    ("chap.", LocatorKind::Chapter),
-                    ("chapter", LocatorKind::Chapter),
-                ]
-                .into_iter()
-                .find_map(|(label, kind)| {
-                    raw.strip_prefix(label)
-                        .filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
-                        .map(|rest| (label, kind, rest))
-                });
-                let Some((label, kind, rest)) = found else {
-                    self.problems.push(Problem {
-                        span,
-                        message: "unsupported citation locator",
-                    });
-                    return;
-                };
-                let value_start = left + label.len() + rest.len() - rest.trim_start().len();
-                let value_span = value_start..right;
-                if value_span.is_empty() {
-                    self.problems.push(Problem {
-                        span: left..right,
-                        message: "citation locator requires a value",
-                    });
-                    return;
-                }
-                let mut value = String::new();
-                let mut position = value_start;
-                for (change, text) in &self.decoded {
-                    if change.start >= value_start && change.end <= right {
-                        value.push_str(&source[position..change.start]);
-                        value.push_str(text);
-                        position = change.end;
+                match parse_locator(source, left..right, &self.decoded) {
+                    Ok(locator) => locators.push(Some(locator)),
+                    Err(problem) => {
+                        self.problems.push(problem);
+                        return;
                     }
                 }
-                value.push_str(&source[position..right]);
-                locators.push(Some(Locator {
-                    kind,
-                    value,
-                    span: value_span,
-                }));
             } else {
                 locators.push(None);
             }
@@ -339,8 +398,196 @@ impl Collector {
             keys,
             locators,
             footnote: self.footnote.clone(),
+            prose: false,
         });
     }
+
+    fn prose_groups(&mut self, source: &str, span: &Range<usize>) {
+        for key in prose_keys(source, span) {
+            let start = key.start - 1;
+            let key_end = key.end;
+            let mut end = key_end;
+            let mut locator = None;
+            let following = &source[key_end..];
+            let spaces = following
+                .bytes()
+                .take_while(|byte| matches!(byte, b' ' | b'\t'))
+                .count();
+            if following[spaces..].starts_with('[')
+                && let Some(close) = locator_closing_bracket(&following[spaces + 1..])
+            {
+                let left = key_end + spaces + 1;
+                let right = left + close;
+                let candidate = source[left..right].trim();
+                if ["pp.", "p.", "chap.", "chapter"]
+                    .iter()
+                    .any(|label| candidate.starts_with(label))
+                    && !source[right + 1..].starts_with(['(', '['])
+                {
+                    let trimmed_left =
+                        left + source[left..right].len() - source[left..right].trim_start().len();
+                    let trimmed_right = trimmed_left + candidate.len();
+                    let decoded = match prose_locator_text(candidate, trimmed_left) {
+                        Ok(decoded) => decoded,
+                        Err(()) => {
+                            self.problems.push(Problem {
+                                span: left..right,
+                                kind: ProblemKind::Message(
+                                    "citation contains unsupported Markdown",
+                                ),
+                            });
+                            continue;
+                        }
+                    };
+                    match parse_locator(source, trimmed_left..trimmed_right, &decoded) {
+                        Ok(value) => {
+                            locator = Some(value);
+                            end = right + 1;
+                        }
+                        Err(problem) => {
+                            self.problems.push(problem);
+                            continue;
+                        }
+                    }
+                }
+            }
+            self.groups.push(Group {
+                span: start..end,
+                keys: std::iter::once(key).collect(),
+                locators: vec![locator],
+                footnote: self.footnote.clone(),
+                prose: true,
+            });
+        }
+    }
+}
+
+fn prose_keys<'a>(
+    source: &'a str,
+    span: &'a Range<usize>,
+) -> impl Iterator<Item = Range<usize>> + 'a {
+    source[span.clone()]
+        .match_indices('@')
+        .filter_map(move |(relative, _)| {
+            let start = span.start + relative;
+            let before = source[..start].chars().next_back();
+            if before.is_some_and(|c| {
+                c.is_alphanumeric() || matches!(c, '_' | '@' | '.' | '+' | '-' | '%' | '/' | ':')
+            }) || super::is_escaped_markdown_character(source, start)
+            {
+                return None;
+            }
+            let after = &source[start + 1..span.end];
+            if !after
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+            {
+                return None;
+            }
+            let length = after
+                .char_indices()
+                .take_while(|(_, c)| {
+                    c.is_alphanumeric() || matches!(c, '_' | '-' | ':' | '.' | '/' | '+')
+                })
+                .map(|(index, c)| index + c.len_utf8())
+                .last()
+                .unwrap_or_default();
+            let key = after[..length].trim_end_matches(['.', ':', '/', '+', '-']);
+            (!key.is_empty()).then_some(start + 1..start + 1 + key.len())
+        })
+}
+
+fn locator_closing_bracket(input: &str) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut escaped = false;
+    for (offset, character) in input.char_indices() {
+        if character == '\n' || character == '\r' {
+            return None;
+        }
+        if character == '\\' {
+            escaped = !escaped;
+            continue;
+        }
+        if !escaped {
+            match character {
+                '[' => depth += 1,
+                ']' if depth == 0 => return Some(offset),
+                ']' => depth -= 1,
+                _ => {}
+            }
+        }
+        escaped = false;
+    }
+    None
+}
+
+fn prose_locator_text(input: &str, source_start: usize) -> Result<Vec<(Range<usize>, String)>, ()> {
+    // A locator spans multiple Markdown events, so decode it consistently
+    // while rejecting markup that cannot be part of a locator.
+    let mut decoded = Vec::new();
+    for (event, span) in pulldown_cmark::Parser::new(input).into_offset_iter() {
+        match event {
+            Event::Start(Tag::Paragraph) | Event::End(TagEnd::Paragraph) => {}
+            Event::Text(text) => {
+                if input.get(span.clone()) != Some(text.as_ref()) {
+                    decoded.push((
+                        source_start + span.start..source_start + span.end,
+                        text.into_string(),
+                    ));
+                }
+            }
+            _ => return Err(()),
+        }
+    }
+    Ok(decoded)
+}
+
+fn parse_locator(
+    source: &str,
+    span: Range<usize>,
+    decoded: &[(Range<usize>, String)],
+) -> Result<Locator, Problem> {
+    let raw = &source[span.clone()];
+    let (label, kind, rest) = [
+        ("pp.", LocatorKind::Page),
+        ("p.", LocatorKind::Page),
+        ("chap.", LocatorKind::Chapter),
+        ("chapter", LocatorKind::Chapter),
+    ]
+    .into_iter()
+    .find_map(|(label, kind)| {
+        raw.strip_prefix(label)
+            .filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
+            .map(|rest| (label, kind, rest))
+    })
+    .ok_or_else(|| Problem {
+        span: span.clone(),
+        kind: ProblemKind::Message("unsupported citation locator"),
+    })?;
+    let value_start = span.start + label.len() + rest.len() - rest.trim_start().len();
+    let value_span = value_start..span.end;
+    if value_span.is_empty() {
+        return Err(Problem {
+            span,
+            kind: ProblemKind::Message("citation locator requires a value"),
+        });
+    }
+    let mut value = String::new();
+    let mut position = value_start;
+    for (change, text) in decoded {
+        if change.start >= value_start && change.end <= span.end {
+            value.push_str(&source[position..change.start]);
+            value.push_str(text);
+            position = change.end;
+        }
+    }
+    value.push_str(&source[position..span.end]);
+    Ok(Locator {
+        kind,
+        value,
+        span: value_span,
+    })
 }
 
 /// Track raw inline element boundaries without interpreting their contents as
@@ -545,10 +792,10 @@ pub(crate) fn replace_events(
     let mut index = 0;
     let mut inserted = false;
     for (event, span) in events {
-        if !matches!(event, Event::Text(_)) {
+        let Event::Text(text) = event else {
             output.push((event, span));
             continue;
-        }
+        };
         while index < ordered.len() && span.start >= ordered[index].span.end {
             if !inserted {
                 return Err(super::RenderError::Citation {
@@ -559,15 +806,28 @@ pub(crate) fn replace_events(
             index += 1;
             inserted = false;
         }
-        if let Some(replacement) = ordered.get(index)
-            && span.start < replacement.span.end
-            && span.end > replacement.span.start
+        if ordered
+            .get(index)
+            .is_none_or(|replacement| replacement.span.start >= span.end)
         {
-            if span.start < replacement.span.start || span.end > replacement.span.end {
-                return Err(super::RenderError::Citation {
-                    message: "citation crosses a Markdown event boundary".into(),
-                    span: replacement.span.clone(),
-                });
+            output.push((Event::Text(text), span));
+            continue;
+        }
+        let mut cursor = span.start;
+        while cursor < span.end {
+            let Some(replacement) = ordered.get(index) else {
+                push_text_remainder(&mut output, &text, &span, cursor..span.end)?;
+                break;
+            };
+            if replacement.span.start >= span.end {
+                push_text_remainder(&mut output, &text, &span, cursor..span.end)?;
+                break;
+            }
+            if cursor < replacement.span.start {
+                let end = replacement.span.start.min(span.end);
+                push_text_remainder(&mut output, &text, &span, cursor..end)?;
+                cursor = end;
+                continue;
             }
             if !inserted {
                 output.push((
@@ -576,17 +836,48 @@ pub(crate) fn replace_events(
                 ));
                 inserted = true;
             }
-            continue;
+            cursor = replacement.span.end.min(span.end);
+            if cursor == replacement.span.end {
+                index += 1;
+                inserted = false;
+            }
         }
-        output.push((event, span));
     }
-    if index < ordered.len() && (!inserted || index + 1 != ordered.len()) {
+    if index < ordered.len() {
         return Err(super::RenderError::Citation {
             message: "citation could not be placed in the Markdown event stream".into(),
             span: ordered[index].span.clone(),
         });
     }
     Ok(output)
+}
+
+fn push_text_remainder(
+    output: &mut Vec<(Event<'static>, Range<usize>)>,
+    text: &str,
+    source_span: &Range<usize>,
+    part: Range<usize>,
+) -> Result<(), super::RenderError> {
+    if part == *source_span {
+        output.push((Event::Text(text.to_owned().into()), part));
+        return Ok(());
+    }
+    if source_span.len() != text.len() {
+        return Err(super::RenderError::Citation {
+            message: "citation crosses a decoded Markdown text boundary".into(),
+            span: part,
+        });
+    }
+    let start = part.start - source_span.start;
+    let end = part.end - source_span.start;
+    let Some(value) = text.get(start..end) else {
+        return Err(super::RenderError::Citation {
+            message: "citation crosses a Markdown text boundary".into(),
+            span: part,
+        });
+    };
+    output.push((Event::Text(value.to_owned().into()), part));
+    Ok(())
 }
 
 #[cfg(test)]

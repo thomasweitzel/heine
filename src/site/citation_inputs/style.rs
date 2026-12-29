@@ -23,6 +23,7 @@ pub(in crate::site) enum Error {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct StyleFacts {
     pub(super) strips_locator_periods: bool,
+    pub(super) can_render_locator: bool,
 }
 
 #[derive(Default)]
@@ -109,6 +110,8 @@ pub(super) fn check(style: &IndependentStyle) -> Result<StyleFacts, Error> {
         }
     }
     let mut citation = inspect(&style.citation.layout.elements, true)?;
+    let citation_has_locator = citation.has_locator;
+    let citation_render_macros = citation.macros.clone();
     if let Some(sort) = &style.citation.sort {
         for key in &sort.keys {
             if let SortKey::MacroName { name, .. } = key {
@@ -212,5 +215,9 @@ pub(super) fn check(style: &IndependentStyle) -> Result<StyleFacts, Error> {
     }
     Ok(StyleFacts {
         strips_locator_periods: strips_periods,
+        can_render_locator: citation_has_locator
+            || citation_render_macros
+                .iter()
+                .any(|name| direct_locator.get(name).copied().unwrap_or(false)),
     })
 }

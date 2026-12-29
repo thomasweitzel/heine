@@ -657,7 +657,7 @@ mod tests {
         assert_eq!(probe.walks, 1);
         let output = std::fs::read_to_string(root.join("public/index.html")).unwrap();
         assert!(
-            output.contains("href=\"#__heine-bibliography\""),
+            output.contains("href=\"#__heine-bibliography-entry-1\""),
             "{output}"
         );
     }
