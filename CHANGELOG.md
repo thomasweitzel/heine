@@ -32,6 +32,8 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-29
+
 ### Added
 
 - **Citation navigation and prose.** Bibliography entries link back to citation
