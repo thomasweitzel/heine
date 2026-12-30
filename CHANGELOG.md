@@ -32,6 +32,11 @@ are corrected only to repair an error or explain a missed material migration.
 
 ## [Unreleased]
 
+### Changed
+
+- **Math documentation.** The numbering guide brings equations, statements,
+  and their checked references together on a separate page.
+
 ## [0.16.4] - 2026-12-29
 
 ### Added
@@ -43,7 +48,7 @@ are corrected only to repair an error or explain a missed material migration.
 - **Numbered statements.** Define localized statement kinds, share counters
   with equations, and reference results within or across pages. Statements can
   have titles and custom tags; `stmt-number:` and `eq-number:` links show a
-  value without a kind or parentheses. See the [math guide](docs/math.md#number-and-reference-statements).
+  value without a kind or parentheses. See the [numbering guide](docs/numbered-equations-and-statements.md#number-and-reference-statements).
 
 ### Changed
 
@@ -140,7 +145,7 @@ are corrected only to repair an error or explain a missed material migration.
 - **Equation references.** Number labeled display equations and link to them
   within a selected Markdown input. Page and directory settings select the
   input, and Heine checks references before rendering. See the
-  [math guide](docs/math.md#number-and-reference-equations).
+  [numbering guide](docs/numbered-equations-and-statements.md#number-and-reference-equations).
 
 ### Changed
 

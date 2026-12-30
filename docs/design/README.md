@@ -41,6 +41,8 @@ guides and the [reference](../reference.md) instead.
 
 ## Exploratory records
 
+- [Aligned equations with individual references](aligned-equation-references.md):
+  the boundary between shared mathematical layout and checked row references.
 - [Dependency-aware incremental builds](incremental-builds.md): a shared
   correctness model for the development server and CLI, with an evaluation
   of Heine-owned state and Salsa.

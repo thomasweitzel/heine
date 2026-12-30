@@ -16,9 +16,9 @@ Authors also use citations as part of a sentence, as in “Smith (2020) shows
 that …”. Heine previously recognized bracketed citation groups, so authors
 had to write the name separately when it belonged in the sentence.
 
-The Bayesian Decision-making Algorithms book provides concrete examples of
-repeated citations, multiple works by one author, citations in footnotes, and
-prose citations. Its reference list links back to each citation.
+Readers may encounter repeated citations, multiple works by one author, and
+citations in footnotes. Backlinks let them find each occurrence from the
+reference list.
 
 ## Scope
 
@@ -138,8 +138,9 @@ For a single work, the same probe produced “Smith (2020, p. 12)” and “Smit
 locale and “p.” in English and French. The existing style checks still apply,
 including the restriction on locators whose periods a style can strip.
 
-The book uses “Blackwell (1951, 1953)”, which the sampled grouped output did
-not reproduce. The first version formats one work per prose citation.
+The sampled grouped output repeated the author's name. A compact form such as
+“Blackwell (1951, 1953)” remains a separate problem. The first version formats
+one work per prose citation.
 
 A separate prototype tested repeated margin-note markers in the starter kit at
 wide and narrow viewports. On a narrow screen, following the backlink reached
@@ -150,8 +151,8 @@ the marker and activating it revealed the note.
 Tests cover sorted bibliography entries, aliases, grouped and repeated
 citations, collapsed groups, ordinary and repeated margin footnotes, citations
 inside components and headings, localized link names, HTML escaping, and
-deterministic output. A temporary version of a representative book page builds
-one reference list without a separate manually maintained backlink list.
+deterministic output. A temporary mathematical publication page also built
+with one reference list and generated backlinks for its citations.
 
 ## References
 

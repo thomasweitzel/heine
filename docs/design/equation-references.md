@@ -3,7 +3,7 @@
 ## Status
 
 Implemented. The authoring rules and the checked source relationship are
-described below. The [math guide](../math.md#number-and-reference-equations)
+described below. The [numbering guide](../numbered-equations-and-statements.md#number-and-reference-equations)
 covers how to use them. The later [numbered statements design](numbered-statements.md)
 extends equation placement and numbering.
 

@@ -577,14 +577,14 @@ the site default. The `markdown(content="…")` function reads one named,
 unsegmented Markdown declaration from the current authored page and uses its
 effective mode. Use the function for a page's selected
 [table of contents](table-of-contents.md), [margin footnotes](margin-footnotes.md),
-[citations](citations.md), [equation references](math.md#number-and-reference-equations), or
-[statements](math.md#number-and-reference-statements),
+[citations](citations.md), [equation references](numbered-equations-and-statements.md#number-and-reference-equations), or
+[statements](numbered-equations-and-statements.md#number-and-reference-statements),
 and for inputs containing [block components](markdown-components.md) or renderer
 directives. This applies the page's source-aware plans and renderer results.
 The function reads from the current page. Content obtained from another page
 must not contain renderer directives when passed to the filter.
 
-For [equation references](math.md#number-and-reference-equations), the selected
+For [equation references](numbered-equations-and-statements.md#number-and-reference-equations), the selected
 input may contain display math followed by `{#eq-label}` on the same line as
 its closing `$$`. Links use `eq:label` or `eq-number:label`; both also accept
 `page-id#label` as a cross-page target. Labeled equations require `katex` or
@@ -615,7 +615,7 @@ prefix. A labeled expression must omit its own TeX tag or automatic numbering;
 Heine does not check for a conflict. Templates and trusted raw HTML must avoid
 the reserved target prefix.
 
-A [statement](math.md#number-and-reference-statements) uses
+A [statement](numbered-equations-and-statements.md#number-and-reference-statements) uses
 `:::statement[kind ...]` and a matching colon fence. Kinds and labels start
 with an ASCII letter and continue with ASCII letters, digits, `_`, or `-`.
 The optional `label`, `tag`, and `title` arguments are strings; `numbered` is

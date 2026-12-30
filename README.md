@@ -127,8 +127,9 @@ task. Use the [glossary](docs/glossary.md) for Heine terms, the
 The [citations guide](docs/citations.md) shows how to build a reference list
 from local BibTeX and CSL files. The [publication catalogs guide](docs/publications.md)
 shows how to present works from those files in templates.
-The [math guide](docs/math.md) covers mathematical rendering, shared macros,
-and checked references to equations and statements.
+The [math guide](docs/math.md) covers mathematical rendering and shared macros.
+The [numbering guide](docs/numbered-equations-and-statements.md) covers checked
+references to equations and statements.
 
 ## Starter site
 
