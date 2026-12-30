@@ -273,19 +273,19 @@ descriptor. Templates read `page.toc` and render the selected source with
 
 An author-chosen identifier attached to a display equation in one selected
 Markdown input. Heine checks references to the equation and displays an
-automatic number or an author-supplied tag. See [equation references](math.md#number-and-reference-equations).
+automatic number or an author-supplied tag. See [equation references](numbered-equations-and-statements.md#number-and-reference-equations).
 
 ### Statement
 
 A Markdown block for a configured kind of result, such as a theorem or lemma.
 It can have a localized heading, number, title, tag, and label. See
-[numbered statements](math.md#number-and-reference-statements).
+[numbered statements](numbered-equations-and-statements.md#number-and-reference-statements).
 
 ### Counter group
 
 A set of equation and statement kinds that share one page-local numbering
 sequence. Each unlisted kind has its own counter. See
-[statement counters](math.md#number-and-reference-statements).
+[statement counters](numbered-equations-and-statements.md#share-counters-and-set-prefixes).
 
 ### Margin footnote
 

@@ -29,6 +29,12 @@ a concrete Heine use case.
 
 ## Under consideration
 
+### Aligned equation references
+
+The [exploratory record](design/aligned-equation-references.md) examines
+individually numbered and referenced rows in one aligned display. Renderer
+capabilities and the appropriate document boundary remain open questions.
+
 ### Localized value formatting
 
 [Localized values](localized-values.md) now give Tera and Fluent one

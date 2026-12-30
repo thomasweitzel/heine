@@ -29,8 +29,9 @@ the rendered example, its authored files, and the relevant guide.
 
 ## Write and present pages
 
-- [Mathematics in Markdown](math.md): render TeX and add checked references
-  to equations and statements.
+- [Mathematics in Markdown](math.md): render TeX and share macro definitions.
+- [Numbered equations and statements](numbered-equations-and-statements.md):
+  number results and link to them across pages.
 - [Declared content](declared-content.md): choose ordinary Markdown, named
   prose segments, structured data, or several page inputs.
 - [Table of contents](table-of-contents.md): add navigation from a page's
